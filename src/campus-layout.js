@@ -1,3 +1,4 @@
+import { outsideStage } from './xmu-siming/stage-layout.js';
 import plan from './campus-plan.json' with { type: 'json' };
 import { inRing } from './scenery-mesh.js';
 import { inRect, localFrame } from './landmark-forms.js';
@@ -10,7 +11,10 @@ export const jiageng = {p: [-3305, 4433], a: -1.153, tower: [-23.4, -6.4]};
 export const baicheng = {p: [-2814.7, 4921.6], a: .125};
 export const furongHouses = plan.furong;
 export const yanwuCourts = plan.courts;
-export const campusRoads = plan.roads.map(([id, width, points]) => ({id, width, path: measuredPath(points)}));
+export const yanwuPickleballIds = new Set([1116456166, 1116456167, 1116456168]);
+export const campusRoads = plan.roads.flatMap(([id,width,points]) =>
+  (id===300460810 ? outsideStage(points) : [points]).map(segment=>({id,width,path:measuredPath(segment)})));
+const oldRearLane=measuredPath([[-3288.5,4735.7],[-3274.2,4738.1],[-3262.1,4735.4],[-3246,4733.5],[-3239.5,4732.4],[-3228.6,4734.5],[-3221.5,4738.1]]);
 export const inCampus = (x,z) => inRing(x,z,plan.boundary);
 
 const toLocal = (x, z, {p,a}) => {
@@ -37,6 +41,10 @@ export function campusInfillReserved(x,z) {
 export function replacesCampusStreet(x,z,dx,dz) {
   if (x < -3680 || x > -2760 || z < 4230 || z > 4937) return false;
   if (!inCampus(x,z)) return false;
+  if(x>=-3291 && x<=-3220 && z>4728 && z<4743){
+    const p=oldRearLane.nearest(x,z);
+    if(p.distance<3 && Math.abs(p.ux*dx+p.uz*dz)>.86)return true;
+  }
   return campusRoads.some(({path,width}) => {
     const p=path.nearest(x,z);
     return p.distance < width/2 + 1.8 && Math.abs(p.ux*dx+p.uz*dz) > .79;

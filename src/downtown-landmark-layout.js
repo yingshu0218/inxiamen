@@ -2,7 +2,7 @@ import { localFrame } from './landmark-forms.js';
 import { inRing } from './scenery-mesh.js';
 
 export const gymPoint = localFrame([-1973.5, -1053], 1.257);
-export const sportsGym = [[-74.2, -25.8], [106.1, -20.7], [107, 39.6], [-75.7, 34.5]]
+export const sportsGym = [[-74.2, -25.45], [106.1, -20.35], [107, 39.6], [-75.7, 34.5]]
   .map(([u, v]) => gymPoint(u, v));
 export const sportsCentre = [-2091, -991];
 

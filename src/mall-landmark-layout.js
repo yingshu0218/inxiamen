@@ -3,7 +3,7 @@ import { inRing } from './scenery-mesh.js';
 // Phase I/II outlines follow the bundled building survey. Jiahe Road
 // lies between the plots, and Xianyue Road runs along their southern edge.
 export const smOne = [
-  [-282.5,-2527],[-283.5,-2531],[-236,-2539.5],[-253.5,-2632],[-238,-2634.5],[-241,-2648.5],
+  [-282.5,-2527],[-283.5,-2531],[-236,-2539.5],[-253.5,-2632],
   [-255,-2646.5],[-271,-2730],[-317.5,-2721],[-318.5,-2726],[-379,-2714.5],[-342,-2516],
 ];
 export const smTwo = [
@@ -26,9 +26,10 @@ export const smThree = [
 ];
 export const smThreeBridge = [[-456,-2679],[-373,-2694]];
 export const smFourB = [[-265,-2750],[-200,-2762],[-164.5,-2531],[-215,-2521.5]];
-export const smFourC = [[-395,-2827],[-214.5,-2862],[-200,-2762],[-375,-2733.5]];
+export const smFourParking = [[-267,-2818.5],[-225,-2826.5],[-215,-2775],[-257,-2767]];
+export const smFourC = [[-395,-2827],[-273,-2851],[-256.5,-2756],[-375,-2733.5]];
 const smFourSurvey = [[-215,-2521.5],[-164.5,-2531],[-214.5,-2862],[-395,-2827],[-375,-2733.5],[-262.5,-2753]];
-const smGrounds = [smOne,smTwo,smTwoBridgeWing,smThree,smFourSurvey];
+const smGrounds = [smOne,smTwo,smTwoBridgeWing,smThree,smFourSurvey,smFourParking];
 export const smReserved = (x,z) =>
   x > -615 && x < -160 && z > -2870 && z < -2355 &&
   (smGrounds.some(ring=>inRing(x,z,ring)) ||
@@ -42,7 +43,7 @@ export const smMallViews = [
     portraitView: { x: -462, z: -1973, y: 355 },
   },
   {
-    id: 'sm-xiamen-top', name: 'SM 商圈俯视', viewOnly: true, kind: '看一至四期的位置与两条跨嘉禾路天桥',
+    id: 'sm-xiamen-top', name: 'SM 商圈俯视', viewOnly: true, kind: '看跨嘉禾路天桥、四期停车楼及北侧工地',
     x: -389, z: -2604, focusHeight: 20, fov: 52, portraitFovBoost: 27,
     view: { x: -383, z: -2491, y: 656 },
     portraitView: { x: -380, z: -2400, y: 735 },
@@ -55,9 +56,15 @@ export const smMallViews = [
   },
   {
     id: 'sm-chao-walk', name: 'CHAO BLOCK 蓝色内街', kind: '沿一期东侧看首开区和空中连桥',
-    x: -244, z: -2612, focusHeight: 9, fov: 44, portraitFovBoost: 29,
+    x: -236, z: -2600, focusHeight: 12, fov: 58, portraitFovBoost: 15,
     view: { x: -202, z: -2475, y: 50 },
     portraitView: { x: -195, z: -2434, y: 74 },
+  },
+  {
+    id: 'sm-chao-blue', name: 'SM 四期 · BIG BLUE 大步路', kind: '看中央蓝色楼梯、两层连桥和一期到四期的内街',
+    x: -245, z: -2627, focusHeight: 24, fov: 53, portraitFovBoost: 21,
+    view: { x: -244, z: -2574, y: 102 },
+    portraitView: { x: -243, z: -2554, y: 124 },
   },
 ];
 
@@ -110,7 +117,7 @@ export const seaPromenade = [
   [-5475,-1817],[-5496,-1670],[-5518,-1532],[-5540,-1380],[-5556,-1251],
   [-5582,-1104],[-5597,-1003],[-5614,-887],[-5625,-789],[-5613,-747],[-5597,-727],
 ];
-export const seaWheel = [-5432,-1510];
+export const seaWheel = [-5424,-1508];
 // These split records straddle the commercial shells' mapped edges.
 const seaEdgeParts = [[-5483.17,-1579.92],[-5454.43,-1125.29],[-5447.83,-1167.58],[-5532.2,-1264.5]];
 export const seaReserved = (x,z) =>
@@ -120,14 +127,26 @@ export const seaReserved = (x,z) =>
 
 export const seaMallViews = [
   {
-    id: 'sea-world', name: '东渡海上世界', kind: '从西港看潮汐之眼、商业屋顶和滨水岸线',
+    id: 'sea-world', name: '东渡海上世界', chartName:'海上世界', chartOffset:[-8,11], kind: '从西港看潮汐之眼、商业屋顶和滨水岸线',
     x: -5464, z: -1510, focusHeight: 33, fov: 40, portraitFovBoost: 35,
     view: { x: -5950, z: -1110, y: 300 },
     portraitView: { x: -6010, z: -1014, y: 416 },
   },
   {
+    id: 'sea-world-street', name: '海上世界 · 远航路与双狮北路', kind: '从办公区看商场入口、潮汐之眼与双狮西路楼群',
+    x: -5378, z: -1516, focusHeight: 38, fov: 52, portraitFovBoost: 28,
+    view: { x: -5055, z: -1280, y: 190 },
+    portraitView: { x: -5060, z: -1130, y: 277 },
+  },
+  {
+    id: 'sea-world-tower', name: '海上世界 · 邮轮母港旁 6 号楼', kind: '从西港看办公塔、临港裙房与岸线接口',
+    x: -5384, z: -985, focusHeight: 68, fov: 51,
+    view: { x: -5870, z: -951, y: 223 },
+    portraitView: { x: -6010, z: -993, y: 293 },
+  },
+  {
     id: 'sea-world-top', name: '海上世界与东渡码头俯视', viewOnly: true, kind: '沿滨水线核对商场、摩天轮和客运码头',
-    x: -5517, z: -1153, focusHeight: 14, fov: 61, portraitFovBoost: 11,
+    x: -5517, z: -1153, focusHeight: 14, fov: 61, portraitFovBoost: 22,
     view: { x: -5798, z: -1228, y: 762 },
     portraitView: { x: -5850, z: -1046, y: 1050 },
   },

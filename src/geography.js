@@ -1,4 +1,12 @@
+import {readTerrainBase} from './streaming/terrain-base.js';
+import {packedNormal,redTexture,compactIndexed} from './render-memory.js';
+import { gradeGulangyuBays } from './gulangyu-coastal-ground.js';
+import { gradeGulangyuSports, gulangyuSportsGroundWeight } from './sports/gulangyu-ground.js';
+import { gradePortAprons } from './dongdu-port-layout.js';
+import { gradeTradeSites } from './free-trade-layout.js';
 import { mazeWater } from './parks/layout.js';
+import { terrainMaskUniforms } from './terrain-mask-atlas.js';
+import { parkGroundAtlas, parkGroundUniforms, parkGroundFragment } from './parks/island-base/ground.js';
 import { inRing } from './scenery-mesh.js';
 import { gradeShapoweiBank } from './shapowei-bank.js';
 import { gradeOldTown } from './old-town-layout.js';
@@ -12,6 +20,9 @@ import { gradeCampusPlayingFields } from './campus-layout.js';
 import * as THREE from 'three';
 import {readLakes} from './inland-water.js';
 import { refineShoreTerrain, tidalSite } from './shore-grading.js';
+import { clipExhibitionTerrainFace, exhibitionCutsAtCell } from './coast/exhibition-underpass.js';
+import { createJimeiCivicTraversal } from './jimei-civic-traversal.js';
+import { civicUnderpassCutsAtCell, civicUnderpassRampHeight, clipCivicUnderpassTerrain } from './jimei-civic-underpass.js';
 
 async function resource(name, format) {
   const response = await fetch('/geo/' + name);
@@ -52,7 +63,7 @@ export function reliefCoverage(grid) {
   };
 }
 
-export async function loadGeography(renderer, runway) {
+export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
   const textureLoader = new THREE.TextureLoader();
   const boundsRequest = resource('manifest.json', 'json');
   const [
@@ -62,7 +73,7 @@ export async function loadGeography(renderer, runway) {
     coverBuffer,
     islands,
     ground,
-    coastTexture, huandaoBeaches,
+    coastSource, terrainMasks,
     nightMap,
     islandGround, relief, reliefBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround,
   ] = await Promise.all([
@@ -72,8 +83,11 @@ export async function loadGeography(renderer, runway) {
     resource('landcover.bin', 'arrayBuffer'),
     resource('islands.json', 'json'),
     textureLoader.loadAsync('/geo/ground.webp'),
-    textureLoader.loadAsync('/geo/coast-distance.png'),
-    textureLoader.loadAsync('/scenery/huandao-beaches.png'),
+    packed ? readTerrainBase().catch(error=>{
+      console.warn('回退到原始高程网格',error);
+      return textureLoader.loadAsync('/geo/coast-distance.png');
+    }) : textureLoader.loadAsync('/geo/coast-distance.png'),
+    textureLoader.loadAsync('/scenery/terrain-masks.png'),
     textureLoader.loadAsync('/scenery/night-lights.webp'),
     textureLoader.loadAsync('/scenery/gulangyu-ground.webp'),
     resource('xiamen-relief.json','json'),
@@ -99,8 +113,11 @@ export async function loadGeography(renderer, runway) {
   gradeRailway(bounds, samples);
   gradeGaoqiRailway(bounds, samples);
   gradeCampusPlayingFields(bounds, samples);
+  gradeTradeSites(bounds, samples);
+  gradePortAprons(bounds,samples);
   gradeOldTown(detail, localSamples);
   gradeNeicuoaoEntrance(detail, localSamples);
+  gradeGulangyuSports(detail, localSamples);
   const mainHeight = elevationField(bounds, samples),
     localHeight = elevationField(detail, localSamples, detail.metresPerUnit);
   const inDetail = (x, z) => x >= detail.xmin && x < detail.xmax && z >= detail.zmin && z < detail.zmax;
@@ -112,6 +129,8 @@ export async function loadGeography(renderer, runway) {
   gradeRailway(relief, terrainPatch);
   gradeGaoqiRailway(relief, terrainPatch);
   gradeCampusPlayingFields(relief, terrainPatch);
+  gradeTradeSites(relief, terrainPatch);
+  gradePortAprons(relief,terrainPatch);
   const xiamenHeight=elevationField(relief,terrainPatch,relief.metresPerUnit);
   const inXiamen=reliefCoverage(relief);
   const {lakes,waterAt,isletAt}=readLakes([...waterRecords.water,mazeWater]);
@@ -126,25 +145,29 @@ export async function loadGeography(renderer, runway) {
   }
   // Extend the terrain mesh beneath the fine shoreline mask. Land then ends at the
   // surveyed waterline instead of the edges of the coarser elevation triangles.
-  const maskCanvas = document.createElement('canvas');
-  maskCanvas.width = width;
-  maskCanvas.height = height;
-  const maskContext = maskCanvas.getContext('2d', { willReadFrequently: true });
-  maskContext.drawImage(coastTexture.image, 0, 0, width, height);
-  const coastSamples = maskContext.getImageData(0, 0, width, height).data;
-  const image = coastTexture.image;
-  const coastCanvas = document.createElement('canvas');
-  const coastWidth = coastCanvas.width = image.width;
-  const coastHeight = coastCanvas.height = image.height;
-  const coastContext = coastCanvas.getContext('2d', { willReadFrequently: true });
-  coastContext.drawImage(image, 0, 0);
-  const distanceField = new Uint8Array(coastWidth * coastHeight);
-  const pixels = coastContext.getImageData(0, 0, coastWidth, coastHeight).data;
-  for (let i = 0; i < distanceField.length; i++) distanceField[i] = pixels[i * 4];
+  const base=coastSource.isTexture ? null : coastSource;
+  const {width:coastWidth,height:coastHeight}=base??coastSource.image;
+  const distanceField=base?.coast??new Uint8Array(coastWidth*coastHeight);
+  if(!base){
+    const canvas=document.createElement('canvas');
+    canvas.width=coastWidth;canvas.height=coastHeight;
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    context.drawImage(coastSource.image,0,0);
+    const pixels=context.getImageData(0,0,coastWidth,coastHeight).data;
+    for(let i=0;i<distanceField.length;i++)distanceField[i]=pixels[i*4];
+    canvas.width=1;
+    coastSource.dispose();
+  }
+  const coastTexture=redTexture(distanceField,coastWidth,coastHeight);
   const distanceAt = elevationField({ xmin, xmax, zmin, zmax, width: coastWidth, height: coastHeight }, distanceField);
   const coastDistance = (x, z) => (distanceAt(x, z) - 128) * 2;
-  const outerDisplay = Float32Array.from(samples, (y, i) => {
-    const shore = (coastSamples[i * 4] - 128) * 2;
+  gradeGulangyuBays(detail, localSamples, coastDistance);
+  if(base && base.outer.length!==samples.length)throw Error('外缘高程不匹配');
+  const outerDisplay = base?.outer??Float32Array.from(samples, (y, i) => {
+    // Match the exact pixel centres for both offline and fallback generation.
+    const u=Math.floor((i%width+.5)*coastWidth/width);
+    const v=Math.floor((Math.floor(i/width)+.5)*coastHeight/height);
+    const shore = (distanceField[v*coastWidth+u] - 128) * 2;
     return shore > -115 && shore < 48 ? Math.max(.88, y) : Math.max(-12, y);
   });
   const reliefStep = (relief.xmax - relief.xmin) / (relief.width - 1);
@@ -160,19 +183,31 @@ export async function loadGeography(renderer, runway) {
   const renderedHeight = (x, z) => inXiamen(x, z) ? islandRendered(x, z) : outerRendered(x, z);
   const refinements = refineShoreTerrain(lakes, coastDistance, renderedHeight, elevationField);
   const refinementAt = (x, z) => refinements.find(patch => patch.contains(x, z));
-  const rawHeightAt = (x, z) => refinementAt(x, z)?.sample(x, z) ?? baseHeightAt(x, z);
+  const uncutHeightAt = (x, z) => refinementAt(x, z)?.sample(x, z) ?? baseHeightAt(x, z);
+  const rawHeightAt = (x, z) => civicUnderpassRampHeight(x, z, uncutHeightAt(x, z), uncutHeightAt);
+  function roadTerrainAt(x,z) {
+    const refined=refinementAt(x,z);
+    if(refined)return rawHeightAt(x,z);
+    const weight=gulangyuSportsGroundWeight(x,z);
+    return weight ? renderedHeight(x,z)*(1-weight)+localHeight(x,z)*weight : renderedHeight(x,z);
+  }
   ground.colorSpace = THREE.SRGBColorSpace;
   ground.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  nightMap.anisotropy = islandGround.anisotropy = urbanSurface.anisotropy = ground.anisotropy;
+  nightMap.anisotropy = islandGround.anisotropy = terrainMasks.anisotropy = urbanSurface.anisotropy = ground.anisotropy;
   bridgeCourtGround.colorSpace = hubinGround.colorSpace = wucunGround.colorSpace = THREE.SRGBColorSpace;
   bridgeCourtGround.anisotropy = hubinGround.anisotropy = wucunGround.anisotropy = ground.anisotropy;
   const coverTexture = new THREE.DataTexture(cover, width, height, THREE.RedFormat);
   coverTexture.needsUpdate = true;
+  // The emissive branch is not sampled in daylight. Reuse an existing
+  // binding until twilight starts, including on direct night links.
+  const lightTexture={value:coastTexture};
   const uniforms = { night: { value: 0 } };
   const material = new THREE.MeshStandardMaterial({ map: ground, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.gNight = uniforms.night;
     shader.uniforms.gUrbanSurface={value:urbanSurface};
+    shader.uniforms.gTerrainMasks={value:terrainMasks};
+    shader.uniforms.gParkBounds={value:parkGroundAtlas.sites.map(site=>new THREE.Vector4(...site.bounds))};
     shader.uniforms.gHubin={value:hubinGround};
     const [hx,hz,he,hs]=hubin.groundBounds;
     shader.uniforms.gHubinBounds={value:new THREE.Vector4(hx,hz,he-hx,hs-hz)};
@@ -181,7 +216,7 @@ export async function loadGeography(renderer, runway) {
     const [wx,wz,we,ws]=wucun.groundBounds;
     shader.uniforms.gWucunBounds={value:new THREE.Vector4(wx,wz,we-wx,ws-wz)};
     shader.uniforms.gUrbanBounds={value:urbanBounds};
-    shader.uniforms.gNightMap = { value: nightMap };
+    shader.uniforms.gNightMap = lightTexture;
     shader.uniforms.gIsland = { value: islandGround };
     shader.uniforms.gIslandBounds = {
       value: new THREE.Vector4(
@@ -192,21 +227,52 @@ export async function loadGeography(renderer, runway) {
       ),
     };
     shader.uniforms.gCover = { value: coverTexture };
-    shader.uniforms.gHuandaoBeaches = { value: huandaoBeaches };
     shader.uniforms.gCoast = { value: coastTexture };
     shader.uniforms.gTidalSite = { value: new THREE.Vector4(...tidalSite) };
     shader.uniforms.gBounds = { value: new THREE.Vector4(xmin, zmin, xmax - xmin, zmax - zmin) };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 gXZ; varying float gElevation;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ngXZ=position.xz; gElevation=position.y;');
+      .replace('#include <common>', `#include <common>
+        uniform vec4 gBounds;
+        varying vec2 gXZ; varying float gElevation;
+        #ifdef EXPO_NATIVE_COAST
+          attribute float nativeShore; varying float vNativeShore;
+        #endif`)
+      .replace('#include <uv_vertex>',`
+        vec2 groundUV=(position.xz-gBounds.xy)/gBounds.zw;
+        groundUV.y=1.-groundUV.y;
+        #ifdef USE_MAP
+          vMapUv=(mapTransform*vec3(groundUV,1.)).xy;
+        #endif
+        #ifdef USE_AOMAP
+          vAoMapUv=(aoMapTransform*vec3(groundUV,1.)).xy;
+        #endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        gXZ=position.xz; gElevation=position.y;
+        #ifdef EXPO_NATIVE_COAST
+          vNativeShore=nativeShore;
+        #endif`);
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
-      varying vec2 gXZ; varying float gElevation; uniform sampler2D gCover; uniform sampler2D gHuandaoBeaches; uniform sampler2D gCoast; uniform vec4 gBounds;
+      varying vec2 gXZ; varying float gElevation; uniform sampler2D gCover; uniform sampler2D gCoast; uniform vec4 gBounds;
+      #ifdef EXPO_NATIVE_COAST
+        varying float vNativeShore;
+      #endif
       uniform sampler2D gHubin; uniform vec4 gHubinBounds; uniform vec4 gTidalSite;
       uniform sampler2D gBridgeCourts; uniform sampler2D gWucun; uniform vec4 gWucunBounds;
       uniform sampler2D gUrbanSurface;uniform vec4 gUrbanBounds; uniform float gNight; uniform sampler2D gNightMap; uniform sampler2D gIsland; uniform vec4 gIslandBounds;
+      ${terrainMaskUniforms}
+      ${parkGroundUniforms}
+      #ifdef FILTER_COAST_EDGE
+      float shoreArea(float distance, vec2 span){
+        float major=max(.00001,max(span.x,span.y)),minor=min(span.x,span.y);
+        float reach=.5*(major+minor)-abs(distance);
+        if(reach<=0.)return step(0.,distance);
+        float tail=reach<minor ? .5*reach*reach/(major*minor) : (reach-.5*minor)/major;
+        return distance>=0. ? 1.-tail : tail;
+      }
+      #endif
       float geoHash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
       float geoNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(geoHash(i),geoHash(i+vec2(1,0)),f.x),mix(geoHash(i+vec2(0,1)),geoHash(i+vec2(1,1)),f.x),f.y);}
       `
@@ -221,12 +287,33 @@ export async function loadGeography(renderer, runway) {
       vec3 urban=surface.rgb;
       bool lakeDistrict=surface.a<.90;
       float coastMetres=(texture2D(gCoast,vec2(geoUV.x,1.-geoUV.y)).r*255.-128.)*2.;
+      #ifdef EXPO_NATIVE_COAST
+        coastMetres=mix(coastMetres,(gElevation-.12)*11.,min(vNativeShore,1.));
+        if(vNativeShore>.5)lakeDistrict=false;
+      #endif
+      // Integrate a locally straight signed-distance contour over the pixel.
+      // Projecting a square pixel onto the coastal normal convolves two boxes.
+      #ifdef FILTER_COAST_EDGE
+        vec2 coastSpan=abs(vec2(dFdx(coastMetres),dFdy(coastMetres)));
+        vec2 heightSpan=abs(vec2(dFdx(gElevation),dFdy(gElevation)));
+      #endif
       if(lakeDistrict){
         bool gradedBank=all(greaterThan(gXZ,gTidalSite.xy+vec2(45.)))
                      && all(lessThan(gXZ,gTidalSite.zw-vec2(45.)));
         if(!gradedBank && gElevation<7. && urban.g>.245 && urban.g<.72)discard;
         coastMetres=max(coastMetres,12.);
-      }else if(coastMetres<0.)discard;
+      }else{
+        #ifdef FILTER_COAST_EDGE
+          float coastArea=shoreArea(coastMetres,coastSpan);
+          // A graded beach can intersect sea level on the land side of the
+          // chart contour. Use the tighter boundary of the two projected slopes.
+          if(coastMetres<120.)coastArea=min(coastArea,shoreArea(gElevation-.12,heightSpan));
+          if(coastArea<=0.)discard;
+          diffuseColor.a=coastArea;
+        #else
+          if(coastMetres<0.)discard;
+        #endif
+      }
       float kind=texture2D(gCover,geoUV).r*255.;
       float nearDetail=1.-smoothstep(.75,8.,max(fwidth(gXZ.x),fwidth(gXZ.y)));
       float footprint=max(length(dFdx(gXZ)),length(dFdy(gXZ)));
@@ -255,6 +342,18 @@ export async function loadGeography(renderer, runway) {
         diffuseColor.rgb=mix(diffuseColor.rgb,courtyard,.90*block);
         if(lakeDistrict && urban.g<.245) diffuseColor.rgb=mix(diffuseColor.rgb,courtyard,.64*(1.-green));
       }
+      vec2 maskDx=dFdx(gXZ)*vec2(1.,-1.);
+      vec2 maskDy=dFdy(gXZ)*vec2(1.,-1.);
+      ${parkGroundFragment}
+      #ifdef EXPO_NATIVE_COAST
+        if(vNativeShore>.5 && gXZ.x > -5340. && gXZ.y < -10240. && gElevation < 1.6){
+          float dry=smoothstep(.12,1.25,gElevation);
+          vec3 sediment=mix(vec3(.091,.095,.063),vec3(.29,.26,.17),dry);
+          diffuseColor.rgb=mix(diffuseColor.rgb,sediment*(.85+.22*thicket),.72);
+        }
+        float exposedEarth=smoothstep(1.05,1.85,vNativeShore);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.275,.135)*(.81+.24*grain),.82*exposedEarth);
+      #endif
       vec2 hubinUV=(gXZ-gHubinBounds.xy)/gHubinBounds.zw;
       vec4 hubinBlock=vec4(0.);
       if(all(greaterThan(hubinUV,vec2(0.))) && all(lessThan(hubinUV,vec2(1.)))){
@@ -279,18 +378,56 @@ export async function loadGeography(renderer, runway) {
         vec3 gardens=mix(vec3(.026,.059,.027),vec3(.130,.164,.066),thicket*.68+grain*.32);
         vec3 court=mix(vec3(.164,.147,.123),vec3(.30,.267,.214),grain*.55+.45*geoNoise(gXZ*.05));
         vec3 shoreRock=mix(vec3(.18,.16,.149),vec3(.35,.308,.259),thicket);
+        vec3 park=terrainMask(vec2(islandUV.x,1.-islandUV.y),maskDx/gIslandBounds.zw,
+          maskDy/gIslandBounds.zw,gGulangyuMask,gGulangyuMaskLimits);
         vec3 local=mix(court,gardens,mapped.r);
-        float drySand=smoothstep(2.,22.,coastMetres+3.*(grain-.5));
+        // Near the Anhai stairs, resolve the existing garden/courtyard mask
+        // down to paving joints and fine aggregate without a second ground mesh.
+        float courtDetail=(1.-smoothstep(.085,.51,footprint))
+          *(1.-smoothstep(80.,128.,length((gXZ-vec2(-6277.,3486.))*vec2(.92,1.52))));
+        if(courtDetail>.001){
+          vec2 offset=gXZ-vec2(-6269.,3477.);
+          vec2 tile=mat2(.894,.447,-.447,.894)*offset/vec2(.83,.46);
+          tile.x+=.5*mod(floor(tile.y),2.);
+          vec2 rim=abs(fract(tile)-.5);
+          float seam=smoothstep(.444,.49,max(rim.x,rim.y));
+          float specks=(geoNoise(offset*7.7)-.5)*(1.-smoothstep(.03,.16,footprint));
+          float cover=smoothstep(.26,.65,mapped.r+(.14*grain-.07));
+          vec3 stones=court*(.81+.24*geoHash(floor(tile))-.28*seam+.20*specks);
+          vec3 leaves=gardens*(.84+.32*grain+.54*specks);
+          local=mix(local,mix(stones,leaves,cover),courtDetail);
+        }
+        local=mix(local, gardens, park.g*(.15+.37*mapped.r)*(1.-mapped.b));
+        float drySand=smoothstep(.35,2.7,gElevation+.22*(grain-.5));
         vec3 beach=mix(vec3(.30,.247,.174),vec3(.62,.514,.365),drySand);
-        local=mix(local,beach*(.90+.18*grain),mapped.g);
-        local=mix(local,shoreRock,mapped.b);
-        diffuseColor.rgb=mix(diffuseColor.rgb,local,.78)*(.48+.52*mapped.a);
+        float sandMask=max(mapped.g,park.r);
+        local=mix(local,beach*(.90+.18*grain),sandMask);
+        local=mix(local,shoreRock,mapped.b*(1.-park.r));
+        float pathMix=smoothstep(.13,.56,park.b);
+        vec3 pathColor=mix(vec3(.33,.295,.24),vec3(.27,.253,.218),smoothstep(.62,.91,park.b));
+        local=mix(local,pathColor*(.91+.18*grain),pathMix*.90);
+        float shade=mix(mapped.a,1.,park.r*.77);
+        diffuseColor.rgb=mix(diffuseColor.rgb,local,mix(.78,.92,max(park.r,pathMix)))*(.48+.52*shade);
       }
-      vec2 huandaoUV=(gXZ-vec2(-3150.,-6500.))/vec2(10500.,12800.);
+      vec2 huandaoSize=vec2(11550.,12850.);
+      vec2 huandaoUV=(gXZ-vec2(-4100.,-6500.))/huandaoSize;
       if(all(greaterThan(huandaoUV,vec2(0.))) && all(lessThan(huandaoUV,vec2(1.)))){
-        float sand=texture2D(gHuandaoBeaches,vec2(huandaoUV.x,1.-huandaoUV.y)).r;
-        vec3 tint=mix(vec3(.30,.237,.167),vec3(.66,.55,.389),smoothstep(0.,25.,coastMetres));
-        diffuseColor.rgb=mix(diffuseColor.rgb,tint*(.91+.12*grain+.04*thicket),.79*sand);
+        vec3 shoreSurface=terrainMask(vec2(huandaoUV.x,1.-huandaoUV.y),maskDx/huandaoSize,
+          maskDy/huandaoSize,gHuandaoMask,gHuandaoMaskLimits);
+        float distanceFromWater=coastMetres+1.8*(grain-.5);
+        float dry=smoothstep(1.,23.,distanceFromWater);
+        float wetWidth=mix(29.,14.,smoothstep(.35,2.25,gElevation));
+        float drySand=smoothstep(1.,wetWidth,distanceFromWater);
+        vec3 sand=mix(vec3(.29,.222,.151),vec3(.65,.53,.364),drySand);
+        vec3 shingle=mix(vec3(.165,.15,.133),vec3(.32,.285,.236),dry);
+        vec3 reef=mix(vec3(.107,.108,.097),vec3(.245,.218,.171),grain*.66+thicket*.28);
+        float mud=min(shoreSurface.g,shoreSurface.b);
+        vec3 mudTone=mix(vec3(.096,.085,.064),vec3(.239,.212,.159),dry)
+          *(.85+.20*grain+.13*thicket);
+        diffuseColor.rgb=mix(diffuseColor.rgb,sand*(.92+.12*grain+.035*thicket),.91*shoreSurface.r);
+        diffuseColor.rgb=mix(diffuseColor.rgb,shingle*(.80+.27*grain+.11*thicket),.93*(shoreSurface.g-mud));
+        diffuseColor.rgb=mix(diffuseColor.rgb,reef,.92*(shoreSurface.b-mud));
+        diffuseColor.rgb=mix(diffuseColor.rgb,mudTone,.94*mud);
       }
       diffuseColor.rgb*=mix(.73,1.,smoothstep(0.,19.,coastMetres));
       `
@@ -310,19 +447,59 @@ export async function loadGeography(renderer, runway) {
           nightGround*=1.-islandWeight*(.34+.34*green);
           nightGround*=1.-.65*urban.r;
           nightGround*=1.-.77*hubinBlock.a;
-          totalEmissiveRadiance+=nightGround*gNight*smoothstep(0.,9.,coastMetres);
+          // This district raster covers about 12 m per texel. At eye level
+          // its orange road corridors would fill exposed medians and the
+          // earth under flyovers. Use actual asphalt and lamp lighting there.
+          float rangeToGround=distance(cameraPosition,vec3(gXZ.x,gElevation,gXZ.y));
+          float mapGain=mix(.018,1.,smoothstep(220.,1650.,rangeToGround));
+          totalEmissiveRadiance+=nightGround*mapGain*gNight*smoothstep(0.,9.,coastMetres);
         }`
       );
   };
+  // Draw only the shoreline strip after the opaque sea. Subpixel land then
+  // covers its actual water colour, including the moving sunset reflection.
+  const shoreMaterial = material.clone();
+  shoreMaterial.onBeforeCompile = material.onBeforeCompile;
+  shoreMaterial.defines = { ...material.defines, FILTER_COAST_EDGE: 1 };
+  shoreMaterial.blending = THREE.CustomBlending;
+  shoreMaterial.blendSrc = THREE.SrcAlphaFactor;
+  shoreMaterial.blendDst = THREE.OneMinusSrcAlphaFactor;
+  shoreMaterial.blendSrcAlpha = THREE.OneFactor;
+  shoreMaterial.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  const expoMaterial=shoreMaterial.clone();
+  expoMaterial.onBeforeCompile=shoreMaterial.onBeforeCompile;
+  expoMaterial.defines={...shoreMaterial.defines,EXPO_NATIVE_COAST:1};
+  function touchesCoast(x0,z0,x1,z1) {
+    // At 100 m spacing every point is within 71 m of a probe. Include the
+    // coast texture's clipped distance range for grazing camera footprints.
+    for(let z=z0; z<z1+100; z+=100)
+      for(let x=x0; x<x1+100; x+=100)
+        if(Math.abs(coastDistance(Math.min(x,x1),Math.min(z,z1)))<210) return true;
+    return false;
+  }
   const group = new THREE.Group();
   group.name = '厦门海岸与山地';
-  function addTerrain(grid, data, heightScale, region) {
+  function terrainMesh(geometry, surface, order, name) {
+    compactIndexed(geometry);
+    geometry.setAttribute('normal',packedNormal(geometry.attributes.normal.array));
+    geometry.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geometry,surface);
+    mesh.name=name;
+    mesh.renderOrder=order;
+    mesh.receiveShadow=true;
+    group.add(mesh);
+  }
+  function addTerrain(grid, data, heightScale, region, nativeCoast, patchName) {
     const isIsland=region==='gulangyu', isMain=region==='xiamen';
     const refined=region==='shore';
     const stepX = (grid.xmax - grid.xmin) / (grid.width - 1);
     const stepZ = (grid.zmax - grid.zmin) / (grid.height - 1);
     const stride = region!=='outer' ? 1 : Math.max(1, Math.round((grid.width - 1) / 650));
     const chunk = stride * (isIsland ? 80 : 72);
+    const name=patchName ?? (nativeCoast ? '杏林湾 · 园博苑水陆地形' : refined ? '水库岸坡与桥头地表' : isIsland ? '鼓浪屿山地与湾岸' : isMain ? '厦门本岛山地与平原' : '海湾远山');
+    // Keep the original normals across the material boundary. Batch the short
+    // coastal runs from neighbouring chunks without doubling their draw calls.
+    const banks=new Map();
     for (let startZ = 0; startZ < grid.height - 1; startZ += chunk)
       for (let startX = 0; startX < grid.width - 1; startX += chunk) {
         const endX = Math.min(grid.width - 1, startX + chunk),
@@ -330,7 +507,6 @@ export async function loadGeography(renderer, runway) {
         const cols = Math.ceil((endX - startX) / stride) + 1,
           rows = Math.ceil((endZ - startZ) / stride) + 1;
         const positions = [],
-          uv = [],
           indices = [];
         for (let rz = 0; rz < rows; rz++)
           for (let cx = 0; cx < cols; cx++) {
@@ -341,7 +517,6 @@ export async function loadGeography(renderer, runway) {
               z = grid.zmin + row * stepZ;
             const y = Math.max(-12, data[i] * heightScale);
             positions.push(x, y, z);
-            uv.push((x - xmin) / (xmax - xmin), 1 - (z - zmin) / (zmax - zmin));
           }
         for (let rz = 0; rz < rows - 1; rz++)
           for (let cx = 0; cx < cols - 1; cx++) {
@@ -355,7 +530,9 @@ export async function loadGeography(renderer, runway) {
             if (!isIsland && inDetail(x,z)) continue;
             if (isMain && !inXiamen(x,z)) continue;
             if (region==='outer' && inXiamen(x,z)) continue;
-            if (!isMain &&
+            const cuts=exhibitionCutsAtCell(x,z,positions[d*3],positions[d*3+2]);
+            const civicCuts=civicUnderpassCutsAtCell(x,z,positions[d*3],positions[d*3+2]);
+            if (!isMain && !cuts && !civicCuts &&
               Math.max(
                 positions[a * 3 + 1],
                 positions[b * 3 + 1],
@@ -364,36 +541,109 @@ export async function loadGeography(renderer, runway) {
               ) < 0
             )
               continue;
-            indices.push(a, c, b, b, c, d);
+            if(!cuts && !civicCuts){
+              indices.push(a,c,b,b,c,d);
+              continue;
+            }
+            for(const tri of [[a,c,b],[b,c,d]]){
+              const points=tri.map(i=>positions.slice(i*3,i*3+3));
+              const polygons = civicCuts ? clipCivicUnderpassTerrain(points,civicCuts) : clipExhibitionTerrainFace(points,cuts);
+              for(const polygon of polygons){
+                const first=positions.length/3;
+                for(const [px,py,pz] of polygon){
+                  positions.push(px,py,pz);
+                }
+                for(let j=1;j<polygon.length-1;j++)indices.push(first,first+j,first+j+1);
+              }
+            }
           }
         if (!indices.length) continue;
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
         geometry.setIndex(indices);
         geometry.computeVertexNormals();
-        geometry.computeBoundingSphere();
-        const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = refined ? '水库岸坡与桥头地表' : isIsland ? '鼓浪屿山地与湾岸' : isMain ? '厦门本岛山地与平原' : '海湾远山';
-        mesh.receiveShadow = true;
-        group.add(mesh);
+        if(nativeCoast){
+          const weights=new Float32Array(positions.length/3);
+          for(let i=0;i<weights.length;i++)weights[i]=nativeCoast(positions[i*3],positions[i*3+2]);
+          geometry.setAttribute('nativeShore',new THREE.BufferAttribute(weights,1));
+          terrainMesh(geometry,expoMaterial,-1,name);
+          continue;
+        }
+        const x0=grid.xmin+startX*stepX, z0=grid.zmin+startZ*stepZ;
+        const x1=grid.xmin+endX*stepX, z1=grid.zmin+endZ*stepZ;
+        if(!touchesCoast(x0,z0,x1,z1)){
+          terrainMesh(geometry,material,-4,name);
+          continue;
+        }
+        // Classify small blocks once at load time. Outside this band even the
+        // clipped shore-distance field is solid; it can occlude the water early.
+        const block=8, blocksX=Math.ceil((cols-1)/block), blocksZ=Math.ceil((rows-1)/block);
+        const mask=new Uint8Array(blocksX*blocksZ);
+        const dx=block*stepX*stride, dz=block*stepZ*stride;
+        for(let j=0;j<blocksZ;j++)for(let i=0;i<blocksX;i++)
+          mask[j*blocksX+i]=touchesCoast(x0+i*dx,z0+j*dz,Math.min(x1,x0+(i+1)*dx),Math.min(z1,z0+(j+1)*dz));
+        const key=Math.floor((x0+x1)/6400)+','+Math.floor((z0+z1)/6400);
+        let bank=banks.get(key);
+        if(!bank){bank={positions:[],normals:[],indices:[]};banks.set(key,bank);}
+        const remap=new Int32Array(positions.length/3).fill(-1), solid=[];
+        const normals=geometry.attributes.normal.array;
+        for(let k=0;k<indices.length;k+=3){
+          const a=indices[k], b=indices[k+1], c=indices[k+2];
+          const minX=Math.min(positions[a*3],positions[b*3],positions[c*3]);
+          const minZ=Math.min(positions[a*3+2],positions[b*3+2],positions[c*3+2]);
+          const i=Math.min(blocksX-1,Math.max(0,Math.floor((minX-x0)/dx+1e-7)));
+          const j=Math.min(blocksZ-1,Math.max(0,Math.floor((minZ-z0)/dz+1e-7)));
+          if(!mask[j*blocksX+i]){solid.push(a,b,c);continue;}
+          for(let corner=k;corner<k+3;corner++){
+            const v=indices[corner];
+            if(remap[v]<0){
+              remap[v]=bank.positions.length/3;
+              bank.positions.push(positions[v*3],positions[v*3+1],positions[v*3+2]);
+              bank.normals.push(normals[v*3],normals[v*3+1],normals[v*3+2]);
+            }
+            bank.indices.push(remap[v]);
+          }
+        }
+        if(solid.length){
+          geometry.setIndex(solid);
+          terrainMesh(geometry,material,-4,name);
+        }
       }
+    for(const bank of banks.values()){
+      if(!bank.indices.length)continue;
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(bank.positions,3));
+      geometry.setAttribute('normal',new THREE.Float32BufferAttribute(bank.normals,3));
+      geometry.setIndex(bank.indices);
+      terrainMesh(geometry,shoreMaterial,-1,name);
+    }
   }
-  addTerrain(bounds,outerDisplay,1,'outer');
-  addTerrain(relief,islandDisplay,1,'xiamen');
-  addTerrain(detail,localSamples,detail.metresPerUnit,'gulangyu');
-  for(const { grid, data } of refinements) addTerrain(grid,data,1,'shore');
-  return {
+  const materials=[material,shoreMaterial,expoMaterial];
+  if(base)base.add(group,materials);
+  else{
+    addTerrain(bounds,outerDisplay,1,'outer');
+    addTerrain(relief,islandDisplay,1,'xiamen');
+    addTerrain(detail,localSamples,detail.metresPerUnit,'gulangyu');
+    for(const { grid, data, nativeCoast, name } of refinements) addTerrain(grid,data,1,'shore',nativeCoast,name);
+    bake?.({group,materials,coast:distanceField,width:coastWidth,height:coastHeight,outer:outerDisplay});
+  }
+  const geography = {
     bounds,
     islands,
     coastTexture, urbanSurface, urbanBounds, lakes, waterAt, isletAt,
     group,
+    selectTerrain:base?.selectTerrain,terrainStats:base?.terrainStats,
     uniforms,
+    setNight(value) {
+      uniforms.night.value=value;
+      if(value>.001)lightTexture.value=nightMap;
+    },
     rawHeightAt,
-    coastDistance,
+    uncutHeightAt,
+    coastDistance, touchesCoast,
     onMainland: (x, z) => inRing(x, z, islands.xiamen),
-    roadTerrainAt: (x, z) => refinementAt(x, z)?.sample(x, z) ?? renderedHeight(x, z),
-    islandSurfaceHeightAt: islandRendered,
+    roadTerrainAt,
+    islandSurfaceHeightAt: islandRendered, rimHeightAt:outerRendered,
     coverAt,
     heightAt(x,z) {
       const lake=waterAt(x,z);
@@ -402,4 +652,6 @@ export async function loadGeography(renderer, runway) {
       return ground<.88 && isletAt(x,z)? .88 : Math.max(0,ground);
     },
   };
+  geography.resolveFreeCameraStep = createJimeiCivicTraversal(geography);
+  return geography;
 }

@@ -1,3 +1,7 @@
+import neicuo from './gulangyu-neicuo-block.json' with { type: 'json' };
+import { huangyanHome, huangyanRoofParts } from './gulangyu-huangyan.js';
+import { drawLongtouRoof, longtouCorner } from './gulangyu-longtou-block.js';
+import { islandOpenSand } from './gulangyu-coastal-ground.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { litSurface, prism, signedArea } from './scenery-mesh.js';
 import { up } from './landmark-forms.js';
@@ -21,7 +25,7 @@ function clipRoof(points, signedDistance) {
 
 // Intersect each roof plane with the surveyed footprint. This also covers L-shaped
 // houses without extending the roof across their open courtyards.
-function tiledRoof(batch, ring, cx, cz, ax, az, eaves, rise, color, seed, hip, raisedGable) {
+export function tiledRoof(batch, ring, cx, cz, ax, az, eaves, rise, color, seed, hip, raisedGable, ridgeCap=true) {
   const local = ring.map(([x, z]) => [(x - cx) * ax + (z - cz) * az, (z - cz) * ax - (x - cx) * az]);
   const us = local.map((p) => p[0]),
     vs = local.map((p) => p[1]);
@@ -111,6 +115,7 @@ function tiledRoof(batch, ring, cx, cz, ax, az, eaves, rise, color, seed, hip, r
       }
     }
   }
+  if (!ridgeCap) return;
   const mid = (front + back) * 0.5;
   for (const [a, b] of sections) {
     if (b - a < 0.5) continue;
@@ -238,9 +243,11 @@ export function neicuoaoGrade(polygon,heightAt,wallHeight) {
   return {boundary,ground,datum,eaves:Math.max(datum+wallHeight,high+2.4),grade:high-low};
 }
 
-function surveyedHouse(batch,polygon,cx,cz,seed,index,holes,profile,heightAt) {
+function surveyedHouse(batch,polygon,cx,cz,seed,index,holes,profile,heightAt,review) {
   const [degrees,wallHeight,rise,form,finish] = profile;
-  const {boundary,ground,datum,eaves}=neicuoaoGrade(polygon,heightAt,wallHeight);
+  const grade=neicuoaoGrade(polygon,heightAt,wallHeight);
+  const {boundary,ground,datum}=grade;
+  const eaves=review ? review.top-rise : grade.eaves;
   const angle=degrees*Math.PI/180;
   const {wall,tiles} = neicuoaoFinishes[finish];
   const fascia=form==='flat'?'#b4ad9f':'#c7b192';
@@ -260,14 +267,44 @@ function surveyedHouse(batch,polygon,cx,cz,seed,index,holes,profile,heightAt) {
     station+=len;
   }
   prism(batch,polygon,eaves-.25,eaves,fascia,rise ? null : tiles,0,seed,0,22,holes);
-  if (rise) tiledRoof(batch,polygon,cx,cz,Math.cos(angle),Math.sin(angle),eaves,rise,
+  const parts=review && huangyanRoofParts(review.home);
+  if(parts){
+    for(const part of parts){
+      const theta=part.axis*Math.PI/180;
+      tiledRoof(batch,part.ring,cx,cz,Math.cos(theta),Math.sin(theta),eaves,part.rise,part.color,seed,false,false);
+    }
+  } else if (rise) tiledRoof(batch,polygon,cx,cz,Math.cos(angle),Math.sin(angle),eaves,rise,
     tiles,seed,form==='hip',false);
-  index.add(polygon,eaves+rise+(rise?.24:0),holes);
+  index.add(review?.collisionRing ?? polygon, review?.collisionTop ?? eaves+rise+(rise?.24:0), holes);
+}
+
+function neicuoBlockHome(cx,cz,ring){
+  return cx > -6860 && cx < -6800 && cz > 3295 && cz < 3358
+    ? neicuo.homes.find(h => ring.length === h.corners.length &&
+      h.corners.every(([x,z]) => ring.some(p => p[0] === x && p[1] === z))) : undefined;
+}
+
+// Keep the same five measured roof directions at mid and far ranges.
+// Distant bands need only plain faces and the outer roof silhouette.
+export function drawDistantNeicuoHome(batch,b,geo,seed){
+  const ring=b.rings[0],home=neicuoBlockHome(b.x,b.z,ring);
+  if(!home)return false;
+  const levels=ring.map(p=>geo.heightAt(...p)).sort((a,b)=>a-b);
+  const top=(b.datum??levels[levels.length>>1])+b.height;
+  const eaves=top-home.rise, finish=neicuoaoFinishes[home.tone];
+  prism(batch,ring,levels[0]-.65,eaves,finish.wall,home.rise?null:finish.tiles);
+  if(home.rise){
+    const theta=home.angle*Math.PI/180,polygon=signedArea(ring)<0?ring.toReversed():ring;
+    tiledRoof(batch,polygon,b.x,b.z,Math.cos(theta),Math.sin(theta),eaves,home.rise,
+      finish.tiles,seed,home.form==='hip',false,false);
+  }
+  return true;
 }
 
 export function islandHouse(batch, ring, cx, cz, floor, top, base, h, area, wall, roof, seed, index, holes = [], profile, heightAt) {
   const polygon = signedArea(ring) < 0 ? ring.toReversed() : ring;
-  if (profile) {
+  const home=huangyanHome(cx,cz,ring) ?? neicuoBlockHome(cx,cz,ring);
+  if (profile && !home) {
     surveyedHouse(batch,polygon,cx,cz,seed,index,holes,profile,heightAt);
     return;
   }
@@ -289,8 +326,27 @@ export function islandHouse(batch, ring, cx, cz, floor, top, base, h, area, wall
   if (!a || longest < 0.1) return;
   const ax = (b[0] - a[0]) / longest,
     az = (b[1] - a[1]) / longest;
-  const lip = Math.min(0.042, 0.56 / Math.max(4, Math.sqrt(area) * 0.58));
-  const cornice = polygon.map(([x, z]) => [x + (x - cx) * lip, z + (z - cz) * lip]);
+  const cornerShop=cx>-5940 && cx< -5920 && cz>3670 && cz<3705 && longtouCorner(ring);
+  const lip = cornerShop ? 0 : Math.min(0.042, 0.56 / Math.max(4, Math.sqrt(area) * 0.58));
+  // The mapped seven-corner house beside the east lane has an open passage
+  // along its south facade. Keep that eave and its contact hull at the wall.
+  const laneFront=cx > -6772 && cx < -6770 && cz > 3325 && cz < 3327 && ring.length===7 &&
+    ring.some(([x,z])=>x===-6783.5 && z===3318);
+  const cornice = polygon.map(([x,z]) => laneFront &&
+    ((x===-6778.5 && z===3337) || (x===-6770.5 && z===3335))
+    ? [x,z] : [x+(x-cx)*lip,z+(z-cz)*lip]);
+  const collisionTop = top + (village ? .73 : tiled ? .26 : 0);
+  if (home) {
+    // These roof surveys refine the near visuals while retaining the collision envelope.
+    surveyedHouse(batch,polygon,cx,cz,seed,index,holes,
+      [home.angle,h-home.rise,home.rise,home.form,home.tone],heightAt,{home,top,collisionRing:cornice,collisionTop});
+    if(home.verandaEdge){
+      const [start,end]=home.verandaEdge;
+      const balcony=veranda(batch,start,end,base,h,seed);
+      index.add(balcony,base+Math.min(4.15,h*.46)+.95);
+    }
+    return;
+  }
   const trim = seed > 0.7 ? '#dfc9a8' : '#d2bc9e';
   const across = polygon.map(([x, z]) => (z - cz) * ax - (x - cx) * az);
   const rise = tiled
@@ -300,8 +356,10 @@ export function islandHouse(batch, ring, cx, cz, floor, top, base, h, area, wall
   if(sill>floor) prism(batch,polygon,floor,sill,'#ab9f8e',null,13,seed,0,0,holes);
   prism(batch, polygon, Math.max(sill,floor), eaves-.04, village?'#b6775c':wall, null, litSurface.islandHouse, seed,0,0,holes);
   prism(batch, cornice, eaves-.32, eaves, trim, tiled ? null : roof,0,seed,0,0,holes);
-  if (tiled) tiledRoof(batch, cornice, cx, cz, ax, az, eaves, rise, village && seed<.43?'#82796b':roof, seed, !village && seed>.31, village);
-  index.add(cornice,top+(village?.73:tiled?.26:0),holes);
+  if (cornerShop) {
+    drawLongtouRoof(batch,ring,eaves,top,seed);
+  } else if (tiled) tiledRoof(batch, cornice, cx, cz, ax, az, eaves, rise, village && seed<.43?'#82796b':roof, seed, !village && seed>.31, village);
+  index.add(cornice,collisionTop,holes);
   const road=cx>-6240 && cz>3410 && cz<3880 ? market.nearest(cx,cz) : null;
   const shop=road?.distance<26 && eaves-base>3.8 && shopAwning(batch,polygon,market.sample(road.s),base,seed,index);
   if (!shop && !village && longest > 12 && area > 118 && area < 690 && h >= 6 && h < 21 && seed > 0.64) {
@@ -332,7 +390,10 @@ export function islandForeshore(batch, packed, geo, index) {
     const x = packed[i],
       z = packed[i + 1],
       r = (bits & 255) / 8;
-    if(islandSiteReserved(x,z)) continue;
+    // This cover sample sits on the mapped side flight at Hall I. The two
+    // exposed rocks along the actual waterline are drawn in the garden mesh.
+    if(x===-6122 && z===4341)continue;
+    if(islandSiteReserved(x,z) || islandOpenSand(x,z)) continue;
     const seed = Math.abs(Math.sin(x * 5.73 + z * 0.17));
     const axis = seed * 4.78,
       c = Math.cos(axis),

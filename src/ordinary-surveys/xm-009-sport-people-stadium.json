@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "district": "思明区",
+  "label": "厦门市人民体育场",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0816884%2C24.4632133&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-03-20",
+    "coverageXZ": [
+      -4451.13,
+      1787.13,
+      -4335.14,
+      1961.99
+    ],
+    "verifiedSite": "sport-people-stadium",
+    "openingDate": "2023-06-19"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            -4429.5,
+            1896
+          ],
+          [
+            -4430.5,
+            1884.5
+          ],
+          [
+            -4437,
+            1884.5
+          ],
+          [
+            -4436,
+            1895.5
+          ]
+        ]
+      ],
+      "reason": "原18.6米泛化白顶跨跑道；实际低白顶与两组看台由幸福路体育场专模保留。",
+      "legacyTile": "-5_1",
+      "legacyRow": 397
+    }
+  ]
+}

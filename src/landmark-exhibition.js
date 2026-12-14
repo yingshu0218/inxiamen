@@ -1,7 +1,10 @@
+import { hallRoof, plazaHallFront, rainGalleries, seaEntrance, tiledPlaza } from './exhibition-forecourt.js';
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
+import { buildWestHall } from './landmark-jfc.js';
 import { cylinder, groundY, litSurface, mix, prism } from './scenery-mesh.js';
 import { ellipse, groundPaving, localFrame, rect, up } from './landmark-forms.js';
 import {
-  exhibitionPoint as xy, exhibitionMain, exhibitionHalls, exhibitionLink,
+  exhibitionPoint as xy, exhibitionMain, exhibitionHalls, exhibitionLink, exhibitionNorthLink, hotelArrivalCanopy,
   theatreCentre, theatreCourt, theatreFootprint, waterfrontFootprint, waterfrontSections,
 } from './venue-layout.js';
 
@@ -16,10 +19,13 @@ function block(batch, u, v, width, depth, bottom, top, wall, roof = wall, style 
   prism(batch, rect(xy, u, v, width, depth), bottom, top, wall, roof, style, seed, 0, roofStyle);
 }
 
+function plinthLevel(geo, ring, rise = .4) {
+  const samples=ring.map(p=>groundY(geo,...p)).sort((a,b)=>a-b);
+  return samples[samples.length >> 1]+rise;
+}
 function plinth(batch, geo, ring, rise = .4) {
-  const samples = ring.map(([x, z]) => groundY(geo, x, z)).sort((a, b) => a - b);
-  const level = samples[samples.length >> 1] + rise;
-  prism(batch, ring, samples[0] - 1, level, '#aaa393', '#c0b8a8', 22);
+  const level = plinthLevel(geo, ring, rise);
+  prism(batch, ring, Math.min(...ring.map(p=>groundY(geo,...p))) - 1, level, '#aaa393', '#c0b8a8', 22);
   return level;
 }
 
@@ -38,33 +44,29 @@ function fascia(batch, lower, upper, color, style) {
 }
 
 function exhibitionHall(batch, geo, lights, obstacles, signs, hall) {
-  const { ring, height, roof, skylights, entry, label } = hall;
+  const { ring, height, entry, label } = hall;
+  const index = exhibitionHalls.indexOf(hall);
+  const tier = landmarkTier(batch);
   const base = plinth(batch, geo, ring);
   const eave = base + height;
   prism(batch, ring, base, base + 8.5, glass, null, litSurface.railGlass, .37);
   prism(batch, ring, base + 8.5, base + 9.3, trim, null, litSurface.railEave);
   prism(batch, ring, base + 9.3, eave - 2.2, '#b3b0a9', null, litSurface.studioRibbon, .3);
   prism(batch, ring, eave - 2.2, eave, '#bfc4be', metal, litSurface.crownMetal, .24, 0, litSurface.railRoof);
-  const [u, v, width, depth] = roof;
-  block(batch, u, v, width, depth, eave, eave + .48, '#a3acaa', '#d9dedb', 0, .86, litSurface.railRoof);
-  block(batch, u, v, width * .93, 2.9, eave + .49, eave + .82, '#909b9c');
-  for (let j = 0; j < skylights; j++) {
-    const along = u + (j + .5 - skylights * .5) * width / skylights;
-    block(batch, along, v, Math.min(8, width * .1), 3.3, eave + .82, eave + 1.85, '#a0abaa', '#aebbbd');
-    block(batch, along, v + 2.7, 3.0, 1.3, eave + .49, eave + 1.4, '#79878b', '#adb9b8');
-  }
+  hallRoof(batch, index, eave, tier);
+  if (index === 4) seaEntrance(batch, geo, base, tier, obstacles);
   if (entry !== undefined) {
+    const [u, v] = hall.roof;
     const side = Math.sign(v - entry);
-    block(batch, u, entry - side * 1.8, width + 2, 4.3, base + 5.8, base + 6.6, trim, metal);
-    for (let i = -5; i <= 5; i++) {
-      const x = u + i * 9.4, z = entry - side * 2.5;
-      block(batch, x, z, .68, .8, base, base + 5.85, limestone);
-      lights.add(...p(x + 2.7, z, base + 5.65), '#ffe5bf', 1.12);
-    }
-    signs.push({ label, a: xy(u + side * 4.5, entry - side * .7), b: xy(u - side * 4.5, entry - side * .7),
+    plazaHallFront(batch, geo, u, entry, -side, base, tier);
+    obstacles.add(rect(xy,u,entry-side*.58,105,1.5),base+15.2);
+    obstacles.add(rect(xy,u,entry-side*3,84,5.3),base+6.55);
+    for (let i = -3; i <= 3; i++)
+      lights.add(...p(u + i*12,entry-side*4.5,base+5.9),'#ffe5bf',1.12);
+    signs.push({ label, a: xy(u + side * 4.5, entry - side * 1.48), b: xy(u - side * 4.5, entry - side * 1.48),
       y: base + 10.8, height: 4.8, ink: '#d8a64a' });
   }
-  obstacles.add(ring, eave + 1.9);
+  obstacles.add(ring, eave + (index === 1 ? 2.7 : 1.8));
 }
 
 function mainHall(batch, geo, lights, obstacles, signs) {
@@ -103,61 +105,133 @@ function mainHall(batch, geo, lights, obstacles, signs) {
     for (const offset of [-.33, 0, .33])
       block(batch, 30, v + offset * depth, 6.7, 3.5, base + 24.5, base + 26.15, '#939d98', '#c3c9c2');
   }
-  const oval = (rx, rz, y) => ellipse(xy, 12, 18, rx, rz, 48).map((point) => up(point, base + y));
-  const shoulder = oval(44, 68, 29.4);
-  const lower = oval(38, 61, 24.1);
-  roofBand(batch, shoulder, lower, trim);
-  fascia(batch, shoulder, oval(44, 68, 30.1), '#b9c2c1', litSurface.railEave);
-  prism(batch, ellipse(xy, 12, 18, 37.4, 56.7, 48), base + 28, base + 40.7,
-    darkGlass, null, litSurface.railGlass, .78);
-  roofBand(batch, oval(34, 54, 42.6), oval(42, 63, 38), '#bbbfaf', litSurface.railRoof);
-  batch.top(oval(34, 54, 42.6), '#bfc2b6', litSurface.railRoof);
-  block(batch, -9, 18, 5.5, 26, base + 42.6, base + 43.35, '#a9b2ae', '#c9ceca');
+  // The longitudinal crown reads as a clipped, long ridge in the overhead survey.
+  const crown=(rx,rz)=>[[-.86,-1],[.85,-1],[1,-.89],[1,.89],[.86,1],[-.86,1],[-1,.88],[-1,-.89]]
+    .map(([u,v])=>xy(12+u*rx,18+v*rz));
+  const rim=(rx,rz,y)=>crown(rx,rz).map(q=>up(q,base+y));
+  roofBand(batch,rim(42,78,29.4),rim(38,74,24.1),trim);
+  fascia(batch,rim(42,78,29.4),rim(42,78,30.1),'#b9c2c1',litSurface.railEave);
+  prism(batch,crown(34,63),base+28,base+39.7,darkGlass,null,litSurface.railGlass,.78);
+  // The upper shell rises at both ends of the long elevation. A recessed
+  // glazing strip remains visible between the scooped fascia and the cap.
+  for (const side of [-1,1]) {
+    const profile=t=>{
+      const end=Math.abs(t)**2.4, v=18+76*t;
+      const half=41-5*Math.max(0,(Math.abs(t)-.85)/.15);
+      return [p(12+side*(half-5),v,base+29.7+12.6*end),
+        p(12+side*half,v,base+34.0+8.35*end)];
+    };
+    for(let i=0;i<16;i++) {
+      const [a,b]=profile(-1+2*i/16),[c,d]=profile(-1+2*(i+1)/16);
+      const face=[a,b,d,c];
+      batch.face(side>0?face:face.toReversed(),'#d4d0c2',litSurface.railEave);
+      batch.top([b,d,[d[0]-side*dx*2.7,d[1],d[2]-side*dz*2.7],
+        [b[0]-side*dx*2.7,b[1],b[2]-side*dz*2.7]],trim);
+    }
+  }
+  roofBand(batch,rim(34,63,39.7),rim(41,76,42.25),'#bdb9ac',litSurface.railRoof);
+  fascia(batch,rim(41,76,42.25),rim(41,76,42.6),'#e3dfd1',litSurface.railEave);
+  batch.top(rim(41,76,42.6),'#c3beb0',litSurface.railRoof);
+  block(batch, -9, 18, 5.5, 26, base + 42.6, base + 43.32, '#a9b2ae', '#c9ceca');
   for (const v of [-17, 4, 29, 50]) lights.add(...p(52.1, v, base + 29.5), '#e6eff0', 1.45);
 
-  block(batch, -103.5, 19, 3.3, 67, base + 16.7, base + 21.8, '#c2ad91', trim);
-  block(batch, -111, 19, 14.8, 72, base + 7.1, base + 8.3, trim, metal, litSurface.railEave);
-  for (let i = -4; i <= 4; i++) {
-    block(batch, -116.8, 19 + i * 8, 1.05, 1.2, base, base + 7.18, limestone);
-    lights.add(...p(-115.4, 22 + i * 8, base + 6.9), '#ffdfaa', 1.4);
+  // The mapped C3L projects into the forecourt. Its apron faces the west gate.
+  block(batch,-103.7,19,4,87,base+.1,base+16.9,glass,trim,litSurface.railGlass);
+  block(batch,-108.8,19,9.3,96,base+10.2,base+11.1,trim,metal,litSurface.railEave);
+  block(batch,-105.9,19,1.3,66,base+13.9,base+17.6,'#cec7b6',trim);
+  for (let i=-5;i<=5;i++) {
+    block(batch,-112,19+i*8.6,.95,1.05,Math.min(base,groundY(geo,...xy(-112,19+i*8.6))-.3),base+10.2,limestone);
+    if(landmarkTier(batch)===2) block(batch,-106,19+i*7.9,.55,5.65,base+.1,base+3.6,
+      '#688389',trim,litSurface.shopfront);
+    if(i%2===0) lights.add(...p(-111.4,19+i*8.6,base+9.9),'#ffdfaa',1.4);
   }
-  signs.push({ label: '厦门国际会议展览中心', a: xy(-105.21, -3), b: xy(-105.21, 41),
-    y: base + 17, height: 4.55, ink: '#8c3131' });
+  signs.push({ label:'厦门国际会议展览中心',a:xy(-106.6,-5),b:xy(-106.6,43),
+    y:base+14.25,height:2.95,ink:'#853e38' });
+  obstacles.add(rect(xy,-108.8,19,9.3,96),base+11.1);
   obstacles.add(exhibitionMain, base + 26.3);
-  obstacles.add(ellipse(xy, 12, 18, 44, 68, 48), base + 43.35);
+  obstacles.add(crown(42,78), base + 43.32);
 }
 
-function waterfront(batch, geo, lights, obstacles, signs) {
+function waterfront(batch, geo, lights, obstacles) {
   const base = plinth(batch, geo, waterfrontFootprint);
   prism(batch, waterfrontFootprint, base, base + 4.2, glass, '#c9c6b9', litSurface.railGlass, .76);
-  for (let level = 0; level < 3; level++) {
+  obstacles.add(waterfrontFootprint,base+4.2);
+  for (let level = 0; level < 4; level++) {
     const ring = [
       ...waterfrontSections.map(([v, west]) => xy(west + 1, v)),
-      ...waterfrontSections.toReversed().map(([v, west, east]) => xy(mix(east, west, .18 + level * .235), v)),
+      ...waterfrontSections.toReversed().map(([v, west, east]) => xy(mix(east, west, .15 + level * .205), v)),
     ];
     const y = base + 4.2 + level * 3.2;
     prism(batch, ring, y, y + .64, trim, null, litSurface.railEave);
     prism(batch, ring, y + .64, y + 3.2, glass, '#b6bcad', litSurface.railGlass, .12 * level, 0, 22);
+    if (landmarkTier(batch)===2) {
+      // The white side screens divide the exposed sea-view terraces. Keep the
+      // entrance clear, and interpolate the stepped edge on the curved facade.
+      for(let section=1;section<waterfrontSections.length;section++) {
+        const [start,w0,e0]=waterfrontSections[section-1],[end,w1,e1]=waterfrontSections[section];
+        const bays=Math.round((end-start)/8);
+        for(let i=0;i<bays;i++) {
+          const t=(i+.5)/bays,v=mix(start,end,t);
+          if(v>5 && v<41) continue;
+          const west=mix(w0,w1,t),east=mix(e0,e1,t);
+          const back=mix(east,west,.15+level*.205),depth=Math.min(3.2,(east-west)*.13);
+          block(batch,back+depth/2,v,depth,.27,y,y+.78,'#dcdccd',trim);
+        }
+      }
+    }
     obstacles.add(ring, y + 3.2);
   }
   for (const [v, , east] of waterfrontSections.slice(1, -1)) {
     const [x, z] = xy(east - 2, v);
     lights.add(x, base + 4.36, z, '#ffedc6', 1.35);
   }
-  block(batch, 94, 20, 91, 26, base + 7.8, base + 13.8, glass, metal, litSurface.railGlass, .49);
+  block(batch, 94, 21.5, 91, 20, base + 7.8, base + 13.8, glass, metal, litSurface.railGlass, .49);
   block(batch, 132, 20, 19.5, 28, base, base + 14.4, '#77989e', '#9cabaa', litSurface.railGlass, .66);
-  block(batch, 141.6, 20, 3.6, 31.5, base + 9.8, base + 13.2, trim, metal);
-  signs.push({ label: '厦门国际会议展览中心', a: xy(143.43, 34), b: xy(143.43, 6),
-    y: base + 10.06, height: 2.5, ink: '#8c3131' });
+  // The hotel porte-cochère has a planted rectangular cover over its driveway.
+  // Measured independently of the enclosed bridge, which is higher and narrower.
+  const entrance=hotelArrivalCanopy;
+  prism(batch,entrance,base+6.05,base+6.7,trim,'#ced0bc',litSurface.railEave);
+  block(batch,143.6,24.25,12.9,23.5,base+6.7,base+6.84,'#88996b','#81955f');
+  for(const v of [11.5,23.5,35.5])
+    block(batch,150.6,v,.95,.95,groundY(geo,...xy(150.6,v))-.4,base+6.05,limestone);
+  obstacles.add(entrance,base+6.7);
+  obstacles.add(rect(xy,143.6,24.25,12.9,23.5),base+6.84);
   obstacles.add(exhibitionLink, base + 14.4);
 }
 
 export function buildExhibition(batch, geo, lights, obstacles, signs) {
-  groundPaving(batch, geo, xy, [-281, -104, -35, 71], '#b0aea2');
-  groundPaving(batch, geo, xy, [143, 296, 6, 35], '#b8b4a6');
-  for (const hall of exhibitionHalls) exhibitionHall(batch, geo, lights, obstacles, signs, hall);
-  mainHall(batch, geo, lights, obstacles, signs);
-  waterfront(batch, geo, lights, obstacles, signs);
+  tiledPlaza(batch,geo,plinthLevel(geo,exhibitionMain,.75),
+    plinthLevel(geo,exhibitionHalls[2].ring),plinthLevel(geo,exhibitionHalls[3].ring));
+  // The two public approaches pass through the planted strip at its ends.
+  for (const v of [-27.5,74]) groundPaving(batch,geo,xy,[-333,-308,v-2,v+2],'#c4c0b5');
+  // Hall-side pedestrian opening opposite the south bus yard; the actual
+  // zebra is outside the parcel on Huizhan South Rd.
+  groundPaving(batch,geo,xy,[116,123,338,354],'#c6c3b4');
+  drawLandmarkPart(batch,'D馆',(mesh,first)=>
+    buildWestHall(mesh,geo,first?obstacles:skipLandmarkRegistration,landmarkTier(mesh)),1.15);
+  groundPaving(batch, geo, xy, [143, 307, 6, 35], '#b8b4a6');
+  for (const [i,hall] of exhibitionHalls.entries()) {
+    drawLandmarkPart(batch,['北展翼','南展翼','A1、A2','B1、B2','A7、A8'][i],(mesh,first)=>
+      exhibitionHall(mesh,geo,first?lights:skipLandmarkRegistration,
+        first?obstacles:skipLandmarkRegistration,first?signs:skipLandmarkRegistration,hall),1.25);
+  }
+  // The C5/B6 connection occupies the narrow roofed neck between the wings.
+  const linkBase=plinth(batch,geo,exhibitionNorthLink);
+  prism(batch,exhibitionNorthLink,linkBase,linkBase+8.9,glass,null,litSurface.railGlass);
+  prism(batch,exhibitionNorthLink,linkBase+8.9,linkBase+9.65,trim,metal,litSurface.railEave);
+  obstacles.add(exhibitionNorthLink,linkBase+9.65);
+  drawLandmarkPart(batch,'C馆雨廊',(mesh,first)=>
+    rainGalleries(mesh,geo,first?obstacles:skipLandmarkRegistration,landmarkTier(mesh)),.9);
+  // Circular lawn interrupts the east-west ceremonial walk before the coastal carriageway.
+  const lawn=ellipse(xy,251,21,11.5,11.5,32);
+  const y=Math.max(...lawn.map(p=>groundY(geo,...p)))+.29;
+  prism(batch,lawn,y-.55,y+.12,'#a9a491','#96a575');
+  for(const side of [-1,1]) groundPaving(batch,geo,xy,[235,266,side<0?-43:35,side<0?6:86],'#c3c0ad');
+  drawLandmarkPart(batch,'C馆正门与屋盖',(mesh,first)=>mainHall(mesh,geo,
+    first?lights:skipLandmarkRegistration,first?obstacles:skipLandmarkRegistration,
+    first?signs:skipLandmarkRegistration),1.25);
+  drawLandmarkPart(batch,'滨海悦华酒店与玻璃连廊',(mesh,first)=>waterfront(mesh,geo,
+    first?lights:skipLandmarkRegistration,first?obstacles:skipLandmarkRegistration),1.1);
 }
 
 // Each edge of the theatre rises gently toward the two corner tips.

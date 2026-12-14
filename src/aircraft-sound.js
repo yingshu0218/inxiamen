@@ -154,7 +154,7 @@ export class AircraftSound {
     const rpm = Math.max(load, .74 * reverse);
     const realDt = last ? clamp(now - last.time, 0, .5) : 0;
     this.spool = last ? this.spool + (rpm - this.spool) * (1 - Math.exp(-realDt / (rpm > this.spool ? .65 : 1.4))) : rpm;
-    this.bus.gain.setTargetAtTime((mode === 'aerial' ? .42 : cabin ? .71 : 1) * (speech ? .45 : 1), now, speech ? .08 : .32);
+    this.bus.gain.setTargetAtTime((mode === 'aerial' ? .42 : cabin ? .71 : 1) * (speech ? .68 : 1), now, speech ? .08 : .32);
     this.cabinFilter.frequency.setTargetAtTime(cabin ? 1400 : 8700, now, .18);
     if (jet) {
       const n = this.spool;

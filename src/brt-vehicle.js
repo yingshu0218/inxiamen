@@ -220,7 +220,7 @@ function bellows(material) {
 }
 
 function flexibleSleeve(geometry) {
-  const original = geometry.attributes.position.array, normals = geometry.attributes.normal.array;
+  const original = geometry.attributes.position.array, normals = geometry.attributes.normal;
   const t = new Float32Array(original.length / 3), rows = new Map();
   for (let i=0; i<t.length; i++) {
     t[i] = original[i*3] / jointLength + .5;
@@ -241,7 +241,7 @@ function flexibleSleeve(geometry) {
         const { q, centre } = rows.get(t[i]), j=i*3;
         point.set(0,original[j+1],original[j+2]).applyQuaternion(q).add(centre);
         position.setXYZ(i,point.x,point.y,point.z);
-        point.set(normals[j],normals[j+1],normals[j+2]).applyQuaternion(q);
+        point.fromBufferAttribute(normals,i).applyQuaternion(q);
         normal.setXYZ(i,point.x,point.y,point.z);
       }
       position.needsUpdate = normal.needsUpdate = true;

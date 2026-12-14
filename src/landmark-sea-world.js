@@ -1,3 +1,5 @@
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
+import { buildSeaCampus, seaRoofAtriums, seaStreetFront } from './sea-world-campus.js';
 import { box, cylinder, groundY, litSurface, mix, prism, TAU } from './scenery-mesh.js';
 import { ellipse, localFrame, rect, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
@@ -75,8 +77,6 @@ function roofDecks(batch,roof) {
     const pad=rect(localFrame([x,z],1.718),0,0,depth,width);
     prism(batch,pad,roof,roof+height,metal,finish,litSurface.railEave);
   }
-  const pavilion=localFrame([-5449,-1478],-.145);
-  prism(batch,ellipse(pavilion,0,0,14.6,19.65,36),roof,roof+2.8,glass,'#758e88',litSurface.railGlass);
   const court=localFrame([-5481,-1300],1.718);
   for(const u of [-11.8,11.8]){
     const footing=rect(court,u,0,22.7,19.1);
@@ -91,26 +91,35 @@ function roofDecks(batch,roof) {
 function ferrisWheel(batch,roof,lamps,obstacles) {
   const xy=localFrame(seaWheel,.68), hub=roof+31.45, radius=28.7;
   const at=(angle,r=radius,face=0) => up(xy(Math.cos(angle)*r,face),hub+Math.sin(angle)*r);
-  const rows=Array.from({length:97},(_,i)=>i*TAU/96);
+  const tier = landmarkTier(batch);
+  const steps = [36, 64, 96][tier];
+  const rows = Array.from({ length: steps + 1 }, (_, i) => i * TAU / steps);
   const white='#d8ddd3', grey='#b6c4c1';
-  for(const face of [-.76,.76]){
-    pathTube(batch,rows.map(t=>at(t,radius,face)),.36,white,7,litSurface.crownMetal);
-    pathTube(batch,rows.map(t=>at(t,radius-1.29,face)),.19,grey,6);
+  for (const face of tier ? [-.76,.76] : [0]) {
+    pathTube(batch, rows.map(t=>at(t,radius,face)), tier ? .36 : .64, white, tier === 2 ? 7 : 5, litSurface.crownMetal);
+    if (tier === 2) pathTube(batch,rows.map(t=>at(t,radius-1.29,face)),.19,grey,6);
   }
-  for(let i=1;i<rows.length;i++){
-    const a=rows[i-1],b=rows[i];
+  for (let i = 1; tier === 2 && i < rows.length; i++) {
+    const a = rows[i-1], b = rows[i];
     pathTube(batch,[at(a,radius-.03,-.74),at(b,radius-1.3,-.74)],.135,white,5);
     pathTube(batch,[at(a,radius-.03,.74),at(b,radius-1.3,.74)],.135,white,5);
-    if(i%3!==1)continue;
-    for(const face of [-1,1]){
+  }
+  for (let i = 0; i < 32; i++) {
+    const a = i * 3 * TAU / 96;
+    const [x,y,z] = at(a), pod = y + .5;
+    lamps.add(x,pod-.62,z,'#ffe6c1',.53);
+    if (tier === 0 && i % 4 !== 0) continue;
+    for (const face of tier === 2 ? [-1,1] : [0]) {
       pathTube(batch,[up(xy(Math.cos(a)*2.3,face*2.7),hub+Math.sin(a)*2.3),
-        at(a,radius-1.28,face*.73)],.105,grey,5);
+        at(a,radius-1.28,face*.73)],.105,grey,tier === 2 ? 5 : 4);
     }
-    const [x,y,z]=at(a), pod=y+.5;
+    if (tier < 2) {
+      cylinder(batch,x,z,pod-1.4,pod+1.1,1.12,1.25,'#9aaead',5,0,white);
+      continue;
+    }
     cylinder(batch,x,z,pod-1.53,pod-1.0,.82,1.48,'#a6b1ab',10,.11,'#c4c4b5');
     cylinder(batch,x,z,pod-1.0,pod+.68,1.48,1.5,'#789799',12,.11,'#8caaac',litSurface.railGlass);
     cylinder(batch,x,z,pod+.68,pod+1.18,1.5,.71,white,10,.11,white);
-    lamps.add(x,pod-.62,z,'#ffe6c1',.53);
   }
   for(const side of [-1,1]){
     const p=(u,v,y)=>up(xy(u,side*v),y);
@@ -134,8 +143,13 @@ export function buildSeaWorld(batch,geo,lamps,obstacles,signs) {
   waterfront(batch,geo,seaAnnex,base,13.2,'#b8bdb2');
   waterfront(batch,geo,seaDeck,base,8.5,'#b0b8b1');
   seaFront(batch,base,lamps,signs);
+  seaStreetFront(batch,base,seaMall.slice(3,12),signs);
   roofDecks(batch,roof);
-  ferrisWheel(batch,roof,lamps,obstacles);
+  seaRoofAtriums(batch,obstacles,roof);
+  buildSeaCampus(batch,geo,obstacles);
+  drawLandmarkPart(batch, '潮汐之眼轮体', (part, initial) =>
+    ferrisWheel(part, roof, initial ? lamps : skipLandmarkRegistration,
+      initial ? obstacles : skipLandmarkRegistration), 2.8);
   const walk=measuredPath(seaPromenade), rows=walk.sections(8);
   const top=(x,z)=>Math.max(2,groundY(geo,x,z)+.28);
   ribbon(batch,rows,-6.45,6.45,top,'#b2a999',22);

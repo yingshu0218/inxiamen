@@ -1,8 +1,12 @@
+import { buildLaneEdges, masonryEdge } from './gulangyu-lane-edges.js';
 import { cylinder, groundY, litSurface, prism, signedArea, TAU } from './scenery-mesh.js';
 import { ellipse, foundation, groundPaving, localFrame, rect, sweptRoof, terrace, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
 import { archWindow, gardenWalk, hipRoof, monolith, stairFlight, stoneLookout } from './landmark-gulangyu.js';
-import { bearing, estateCourt, huangFrame, footprintFrame, plan, trinityFrame } from './gulangyu-layout.js';
+import { bearing, consulateFrame, estateCourt, huangFrame, footprintFrame, plan, trinityFrame } from './gulangyu-layout.js';
+import { buildBritishResidence } from './landmark-gulangyu-british.js';
+import { buildFilmForecourt, buildIslandMuseums, filmStairFoot, registerFilmStair } from './gulangyu-museums.js';
+import { buildHaitianGateway } from './gulangyu-estate-approaches.js';
 
 const brick = '#aa604c', ivory = '#e7deca', tile = '#b36a4d', stone = '#b7aa96';
 
@@ -36,6 +40,65 @@ function medallion(batch,xy,u,v,y,r) {
   }
 }
 
+// Facade frames run left to right around a positive footprint. Negative depth
+// projects out over the sill. Panes and mouldings share the scenery batch.
+function panel(batch,frame,u,v,y,w,h,color) {
+  const left=frame(u-w/2,v),right=frame(u+w/2,v);
+  batch.face([up(left,y),up(left,y+h),up(right,y+h),up(right,y)],color);
+}
+
+function churchWindow(batch,frame,u,base){
+  const sill=base+1.38, top=base+6.26;
+  panel(batch,frame,u,-.05,sill,1.48,top-sill,'#493e39');
+  for(const dx of [-.35,.35])
+    panel(batch,frame,u+dx,-.07,sill+.13,.58,top-sill-.28,'#414747');
+  for(const y of [sill+1.8,sill+3.5])panel(batch,frame,u,-.08,y,1.47,.1,'#503731');
+  const trim=[up(frame(u-1.08,-.18),top+.18),up(frame(u,-.18),top+.96),up(frame(u+1.08,-.18),top+.18)];
+  pathTube(batch,trim,.12,ivory,5);
+  prism(batch,rect(frame,u,-.12,2.18,.35),top,top+.2,'#c5b29b',ivory);
+}
+
+function trinityEntrance(batch,a,b,len,base,eave,plaques) {
+  const frame=localFrame([(a[0]+b[0])/2,(a[1]+b[1])/2],bearing(a,b));
+  const bay=len*.167, timber='#503731', pale='#e6dfd2';
+  for(const k of [-1.5,-.5,.5,1.5]){
+    const u=k*bay;
+    prism(batch,rect(frame,u,-.24,.68,.58),base+.18,eave-.56,'#884a40',null,14);
+    prism(batch,rect(frame,u,-.25,.78,.64),base,base+.24,'#a59a8b',pale);
+  }
+  for(const k of [-1,0,1]){
+    const u=k*bay;
+    panel(batch,frame,u,-.06,base+.08,1.68,5.72,timber);
+    for(const dx of [-.39,.39])
+      panel(batch,frame,u+dx,-.075,base+1.68,.64,3.32,'#394044');
+    panel(batch,frame,u,-.085,base+4.06,1.52,.13,timber);
+    prism(batch,rect(frame,u,-.14,1.86,.32),base+5.78,base+6.04,'#ccbdac',pale);
+    if(plaques){
+      const disk=Array.from({length:16},(_,j)=>{
+        const t=-TAU*j/16;
+        return up(frame(u+.64*Math.cos(t),-.065),base+7.04+.64*Math.sin(t));
+      });
+      batch.face(disk,pale);
+    }
+  }
+  for(const side of [-1,1])churchWindow(batch,frame,side*len*.395,base);
+  // The white entrance pediment projects over the central three bays. The
+  // window bays beside it end in a horizontal moulded brick-and-stone cornice.
+  const half=bay*1.83, shoulder=eave+.52, peak=eave+3.62;
+  const triangle=(v,inset)=>[
+    up(frame(-half+inset,v),shoulder+inset*.16),
+    up(frame(0,v),peak-inset*.44),up(frame(half-inset,v),shoulder+inset*.16)];
+  const outer=triangle(-.91,0), back=triangle(.30,0);
+  batch.face(outer,'#d9d3c9');
+  for(let i=0;i<2;i++)batch.top([outer[i],outer[i+1],back[i+1],back[i]],'#bda994');
+  pathTube(batch,outer,.19,pale,5);
+  pathTube(batch,triangle(-.96,.57),.09,'#f5ecdf',5);
+  for(const [bottom,top,depth] of [[eave-.65,eave-.44,.45],[eave-.35,eave+.02,.65]])
+    prism(batch,rect(frame,0,-.12,len+.36,depth),bottom,top,pale,pale);
+  prism(batch,rect(frame,0,-.35,half*2+.35,1.30),eave-.51,shoulder,pale,pale);
+
+}
+
 function trinity(batch,geo,lamps,obstacles) {
   const ring = plan.trinity, { xy,width,depth,center,angle } = trinityFrame;
   const base = Math.max(...ring.map(p=>groundY(geo,...p)))+.45, eave=base+9.1, ridge=eave+3.4;
@@ -63,33 +126,38 @@ function trinity(batch,geo,lamps,obstacles) {
   const bounds= signedArea(ring)>0 ? ring : ring.toReversed();
   for(let i=0;i<bounds.length;i++) {
     const a=bounds[i], b=bounds[(i+1)%bounds.length], len=Math.hypot(b[0]-a[0],b[1]-a[1]);
-    const bays=Math.max(1,Math.floor(len/3.75));
-    if(len>6) for(let k=0;k<bays;k++) {
-      const t=(k+.5)/bays;
-      archWindow(batch,a,b,t,base+.75,1.75,5.95,ivory);
-      const jamb = localFrame([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],bearing(a,b));
-      const crown = eave-1.62;
-      batch.face([up(jamb(-1.2,-.17),crown),up(jamb(0,-.17),crown+.65),up(jamb(1.2,-.17),crown)],ivory);
-      if(k>0) {
-        const p=[a[0]+(b[0]-a[0])*k/bays,a[1]+(b[1]-a[1])*k/bays];
-        prism(batch,rect(localFrame(p,bearing(a,b)),0,0,.71,.62),base,eave-.32,'#aa634e',ivory,14);
-      }
+    if(len>13){
+      trinityEntrance(batch,a,b,len,base,eave,(a[0]+b[0])/2<center[0]-9);
+      continue;
     }
+    const frame=localFrame([(a[0]+b[0])/2,(a[1]+b[1])/2],bearing(a,b));
+    churchWindow(batch,frame,0,base);
     pathTube(batch,[up(a,eave-.4),up(b,eave-.4)],.25,ivory,4);
   }
   // The two roof ridges cross at the octagonal lantern, leaving all four
   // triangular pediments visible instead of roofing across the re-entrant corners.
-  gable(batch,xy,width+.6,14.95,eave,3.4,ivory,tile);
-  gable(batch,(u,v)=>xy(-v,u),depth+.6,16.55,eave,3.4,ivory,'#bc7554');
+  gable(batch,xy,width+.6,14.95,eave,3.4,'#c9c0b1',tile);
+  gable(batch,(u,v)=>xy(-v,u),depth+.6,16.55,eave,3.4,'#c9c0b1','#bc7554');
   const lantern=ellipse(xy,0,0,3.8,3.8,8,Math.PI/8);
   prism(batch,lantern,ridge-.5,ridge+.32,ivory,ivory);
-  cylinder(batch,...center,ridge+.3,ridge+2.72,3.45,3.45,'#724f40',8,angle+Math.PI/8,'#baa083',litSurface.hallWindow);
-  for(const p of lantern)cylinder(batch,...p,ridge+.26,ridge+2.78,.17,.16,ivory,6);
-  cylinder(batch,...center,ridge+2.72,ridge+2.96,4.0,4.0,ivory,8,angle+Math.PI/8);
-  cylinder(batch,...center,ridge+2.95,ridge+4.77,4.04,.34,tile,8,angle+Math.PI/8);
-  cross(batch,xy,0,0,ridge+4.74,1.7);
+  // The daylight lantern has red-brick jambs and shuttered openings in all
+  // eight faces. The cream bands and short tipped roof read above the trees.
+  prism(batch,lantern,ridge+.31,ridge+2.82,'#994e40',ivory,14);
+  for(let i=0;i<8;i++){
+    const a=lantern[i],b=lantern[(i+1)%8];
+    const frame=localFrame([(a[0]+b[0])/2,(a[1]+b[1])/2],bearing(a,b));
+    panel(batch,frame,0,-.035,ridge+.56,1.92,1.88,'#60372e');
+    for(let j=0;j<6;j++)panel(batch,frame,0,-.055,ridge+.68+.28*j,1.80,.12,'#ac6553');
+  }
+  cylinder(batch,...center,ridge+2.78,ridge+3.03,4.01,4.09,ivory,8,angle+Math.PI/8);
+  cylinder(batch,...center,ridge+3.02,ridge+4.34,4.06,1.04,'#a66c55',8,angle+Math.PI/8);
+  cylinder(batch,...center,ridge+4.34,ridge+4.84,1.04,.26,'#95664e',8,angle+Math.PI/8);
+  const crossBase=ridge+4.82;
+  prism(batch,rect(xy,0,0,.25,.25),crossBase,crossBase+1.85,'#a83732','#ad4338');
+  // The real cross has a distinct broad face and narrow return.
+  prism(batch,rect(xy,0,0,1.11,.24),crossBase+1.10,crossBase+1.34,'#a83732','#ad4338');
   obstacles.add(ring,ridge);
-  obstacles.add(lantern,ridge+6.44);
+  obstacles.add(lantern,ridge+6.67);
   for(const p of [xy(0,depth/2),xy(width/2,0)])lamps.add(...up(p,eave-.7),'#ffdab0',.95);
 }
 
@@ -131,6 +199,7 @@ function column(batch,p,base,height,r) {
 }
 
 function haitian(batch,geo,lamps,obstacles) {
+  buildHaitianGateway(batch,geo,obstacles);
   groundPaving(batch,geo,estateCourt,[-2.9,2.9,-52,-12],'#b9aa95');
   for (const [a,b] of [[-31,-2.9],[2.9,31]])
     groundPaving(batch,geo,estateCourt,[a,b,-22,-18],'#c0b19d');
@@ -252,24 +321,118 @@ function huangVilla(batch,geo,lamps,obstacles) {
     for(let j=0;j<bays;j++){
       if(i===1 || (i===0 && j===bays-1))continue;
       const p=frame(j*len/bays,0),q=frame((j+1)*len/bays,0),h=groundY(geo,...p),k=groundY(geo,...q);
-      batch.face([up(p,h-.25),up(q,k-.25),up(q,k+.66),up(p,h+.66)],'#ab9e8b');
-      pathTube(batch,[up(p,h+.74),up(q,k+.74)],.13,ivory,5);
+      if(i===0 || i===2) {
+        masonryEdge(batch,geo,obstacles,p,q,.65,.38);
+      } else batch.face([up(p,h-.25),up(q,k-.25),up(q,k+.66),up(p,h+.66)],'#ab9e8b');
+      if(i!==0 && i!==2)pathTube(batch,[up(p,h+.74),up(q,k+.74)],.13,ivory,5);
       prism(batch,rect(frame,j*len/bays,0,.46,.48),h-.2,h+1.16,stone,ivory);
     }
   }
   lamps.add(...up(porch[3],eave-.42),'#ffdbaf',.8);
 }
 
-function consulate(batch,geo,lamps,obstacles) {
-  const ring=plan.consulate,{xy,width:w,depth:d}=footprintFrame(ring,bearing(ring[0],ring[1]));
-  const y=terrace(batch,geo,ring,.6), cornice=y+10.2;
-  prism(batch,rect(xy,0,1.2,w-.75,d-2.9),y,cornice,'#c99b81',null,4,.3);
-  for (const h of [y+.35,y+5.0,cornice]) prism(batch,ring,h-.32,h,ivory,'#caba9c');
-  for(let i=0;i<8;i++)column(batch,xy((i/7-.5)*(w-1.25),-d/2+.44),y+.35,9.83,.35);
-  hipRoof(batch,xy,0,0,w+1.1,d+.95,cornice,3.8,'#a6634c','#c09471');
-  gable(batch,(u,v)=>xy(v,-d*.40+u),d*.3,w*.46,cornice+.08,2.65,ivory,tile);
-  obstacles.add(ring,cornice+4);
-  lamps.add(...up(xy(0,-d*.45),y+8.3),'#fbd5a3',1.12);
+function consularWindow(batch,frame,u,base,w,h) {
+  const glass='#536767', frameColor='#e2dbcd';
+  panel(batch,frame,u,-.04,base,w+.26,h+.22,frameColor);
+  panel(batch,frame,u,-.065,base+.11,w,h,glass);
+  panel(batch,frame,u,-.085,base+.1,.065,h,frameColor);
+  for(const f of [.36,.68])panel(batch,frame,u,-.09,base+h*f,w,.07,frameColor);
+  for(const sign of [-1,1]){
+    const sx=u+sign*w*.70;
+    panel(batch,frame,sx,-.10,base+.07,w*.32,h,'#c4c9bb');
+    for(let i=1;i<9;i++)panel(batch,frame,sx,-.115,base+i*h/9,w*.31,.06,'#99a397');
+  }
+}
+
+function consularPediment(batch,frame,span,y,rise,run) {
+  const half=span/2, roof='#77736b';
+  const ends=[0,run].map(v=>[up(frame(-half,v),y),up(frame(0,v),y+rise),up(frame(half,v),y)]);
+  batch.face(ends[0],ivory);
+  for(let i=0;i<2;i++)batch.top([ends[0][i],ends[0][i+1],ends[1][i+1],ends[1][i]],roof,16);
+  pathTube(batch,ends[0],.13,'#f3ecdf',5);
+  prism(batch,rect(frame,0,.13,span+.18,.48),y-.28,y,ivory,'#f3ecdf');
+}
+
+function consulate(batch,geo,lamps,obstacles,signs) {
+  const {xy,width:w,depth:d}=consulateFrame, ring=plan.consulate;
+  const y=terrace(batch,geo,ring,.60), floor=y+.27, eave=floor+9.7;
+  const front=-d/2, wing=w*.235, clear=w-2*wing, recess=3.05;
+  const east=(u,v)=>xy(u,front+v), south=(u,v)=>xy(w/2-v,u);
+  const wall='#975e55', pale='#e8e1d3';
+  // The two full-depth brick wings project from a narrower crossbar on both
+  // sides. The second-floor loggia sits behind the uninterrupted giant order.
+  prism(batch,rect(xy,0,0,clear,d-2*recess),floor,eave,wall,null,14,.53);
+  for(const side of [-1,1]){
+    const u=side*(w-wing)/2;
+    prism(batch,rect(xy,u,0,wing,d),floor,eave,wall,null,14,.53);
+    archWindow(batch,east(u-2,0),east(u+2,0),.5,floor+.66,1.62,3.7,pale);
+    for(const offset of [-.26,0,.26])panel(batch,east,u+wing*offset,-.05,eave-2.54,.76,1.86,pale);
+  }
+  const loggia=(u,v)=>east(u,recess+v);
+  for(let i=0;i<5;i++){
+    const u=(i-2)*clear/5;
+    for(const level of [floor+.43,floor+5.32])consularWindow(batch,loggia,u,level,1.24,2.88);
+  }
+  const balcony=rect(xy,0,front+recess/2,clear,recess);
+  prism(batch,balcony,floor+4.53,floor+4.79,pale,pale);
+  prism(batch,rect(xy,0,front+1.22,clear,.18),floor+4.78,floor+5.79,'#d3cbbd',pale);
+  for(const h of [floor,eave])prism(batch,ring,h-.29,h,pale,'#dbd3c1');
+  function order(frame,span,count){
+    for(let j=0;j<count;j++){
+      const u=(j/(count-1)-.5)*span, p=frame(u,0);
+      column(batch,p,floor,eave-floor-.32,.41);
+      cylinder(batch,...p,eave-.87,eave-.54,.42,.64,pale,10);
+      prism(batch,rect(frame,u,0,1.12,1.06),eave-.54,eave-.30,pale,pale);
+    }
+  }
+  order((u,v)=>east(u,v+.50),clear-.9,6);
+  const portico=(u,v)=>south(u,v-2.68);
+  const pad=rect(portico,0,1.38,10.32,2.82);
+  foundation(batch,geo,pad,floor,'#afa18f','#d7cbbb');
+  prism(batch,rect(portico,0,1.36,10.42,3.04),eave-.38,eave,pale,pale);
+  order((u,v)=>portico(u,v+.48),8.88,4);
+  for(const u of [-d*.38,d*.38]){
+    archWindow(batch,south(u-1.6,0),south(u+1.6,0),.5,floor+.69,1.28,3.58,pale);
+    consularWindow(batch,south,u,eave-3.18,1.14,2.33);
+  }
+  for(const u of [-2.8,0,2.8])for(const h of [floor+.12,floor+5.1])
+    consularWindow(batch,south,u,h,1.28,3.14);
+  const foot=portico(0,-2.45);
+  stairFlight(batch,portico(0,.02),floor,foot,groundY(geo,...foot)+.10,8.65,.33,stone,false,
+    (x,z)=>groundY(geo,x,z),obstacles);
+  const seaLanding=east(2.5,-1.7), seaLevel=groundY(geo,...filmStairFoot)+.13;
+  const landingRing=rect(xy,2.5,front-.85,4.35,1.7), stairWidth=4.25;
+  foundation(batch,geo,landingRing,floor,'#988e7d',stone);
+  const tread=stairFlight(batch,seaLanding,floor,filmStairFoot,seaLevel,stairWidth,.25,stone,true,
+    (x,z)=>groundY(geo,x,z),obstacles);
+  registerFilmStair(geo,seaLanding,stairWidth,tread,landingRing,floor);
+  buildFilmForecourt(batch,geo,obstacles,signs);
+  // The restoration photograph shows a flat centre within a tiled sloping
+  // perimeter, with low brick chimneys above the parapet.
+  const outer=rect(xy,0,0,w+.66,d+.67), inner=rect(xy,0,0,w-5.25,d-5.25);
+  const rooftop=eave+2.14;
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    batch.top([up(outer[i],eave),up(outer[j],eave),up(inner[j],rooftop),up(inner[i],rooftop)],'#817e73',16,.28);
+  }
+  batch.top(inner.map(p=>up(p,rooftop)),'#b1a291');
+  for(let i=0;i<4;i++){
+    const a=inner[i],b=inner[(i+1)%4], length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const frame=localFrame(a,bearing(a,b)), bays=Math.ceil(length/3.0);
+    prism(batch,rect(frame,length/2,0,length,.105),rooftop+.71,rooftop+.79,'#635e57','#726c60');
+    for(let j=0;j<bays;j++)
+      prism(batch,rect(frame,length*j/bays,0,.115,.115),rooftop,rooftop+.78,'#59564f',null);
+  }
+  for(const u of [-w*.33,w*.33])for(const v of [-d*.35,d*.35]){
+    prism(batch,rect(xy,u,v,1.62,1.36),rooftop-.55,rooftop+1.04,wall,ivory,14);
+    prism(batch,rect(xy,u,v,1.84,1.58),rooftop+.96,rooftop+1.17,'#a49380','#796d64');
+  }
+  for(const sign of [-1,1])
+    consularPediment(batch,(u,v)=>east(u+sign*(w-wing)/2,v-.32),wing+.42,eave,2.05,2.92);
+  consularPediment(batch,portico,10.5,eave,2.14,3.18);
+  obstacles.add(ring,rooftop+1.17);
+  obstacles.add(pad,eave+2.14);
+  lamps.add(...up(east(0,2.55),floor+8.2),'#fbd5a3',1.12);
 }
 
 function koxinga(batch,geo,lamps,obstacles) {
@@ -341,11 +504,14 @@ function koxinga(batch,geo,lamps,obstacles) {
   obstacles.add(hut,base+5.24);
 }
 
-export function buildIslandHeritage(batch,geo,lamps,obstacles) {
+export function buildIslandHeritage(batch,geo,lamps,obstacles,signs,plantings) {
+  buildLaneEdges(batch,geo,obstacles,plantings);
   trinity(batch,geo,lamps,obstacles);
   catholic(batch,geo,lamps,obstacles);
   haitian(batch,geo,lamps,obstacles);
   huangVilla(batch,geo,lamps,obstacles);
-  consulate(batch,geo,lamps,obstacles);
+  consulate(batch,geo,lamps,obstacles,signs);
+  buildBritishResidence(batch,geo,obstacles);
+  buildIslandMuseums(batch,geo,obstacles,signs);
   koxinga(batch,geo,lamps,obstacles);
 }

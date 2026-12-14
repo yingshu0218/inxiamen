@@ -1,4 +1,35 @@
+import { expoGardenViews } from './expo/views.js';
+import { eastParkViews } from './east/views.js';
+import {southParkViews} from './south/views.js';
+import { islandParkViews } from './island/views.js';
+import { yunhaiViews, bayAccessViews } from './yunhai/views.js';
+import { linhaiViews } from './linhai/views.js';
+import { islandParkBaseViews } from './island-base/views.js';
+import { islandParkLocationViews } from './island-locations/views.js';
+import { cityGardenCloseViews, cityGardenView } from './city-gardens/views.js';
+import { nanhuDistrictViews } from './nanhu/views.js';
+
 export const parkViews=[
+  ...expoGardenViews,
+  ...eastParkViews,
+  ...islandParkViews,
+  ...islandParkBaseViews.map(cityGardenView),
+  ...islandParkLocationViews.map(cityGardenView).map(site =>
+    /周边定位|项目范围参考|邻近位置参考|门牌定位/.test(site.kind)
+      ? {...site,locationNote:site.locationNote??site.kind+'。可在附近查看，园界及入口待核。'} : site),
+  ...cityGardenCloseViews,
+  ...linhaiViews,
+  ...southParkViews,
+  ...yunhaiViews,
+  ...bayAccessViews,
+  ...nanhuDistrictViews,
+  {id:'jinbang-park',name:'金榜公园',kind:'从厦禾路北门望金榜山西部登山线',
+    x:-2006,z:1271,groundRelative:true,focusHeight:4,view:{x:-1916,z:1031,y:165},
+    portraitView:{x:-1932,z:1003,y:200},fov:51,portraitFovBoost:15},
+  {id:'jinbang-north',name:'金榜公园北门',kind:'厦禾路南侧 · 从树阵广场上金榜山',
+    x:-1992,z:1126,groundRelative:true,focusHeight:1.7,view:{x:-1990,z:1109,y:3.5},fov:63},
+  {id:'jinbang-grotto',name:'金榜山 · 陈黯隐居石室',kind:'西北侧石级、洞口与钓隐题字',
+    x:-1997,z:1326,groundRelative:true,focusHeight:5.2,view:{x:-2011,z:1308,y:10},fov:54},
   {id:'haiwan-park',name:'海湾公园',kind:'西海岸、星光大道与北园草坡',x:-5428,z:436,
     view:{x:-5940,z:603,y:387},portraitView:{x:-5620,z:1045,y:476},focusHeight:6,fov:50,portraitFovBoost:25},
   {id:'haiwan-terraces',name:'海湾公园北园草坡',kind:'沿草阶望向园内林地与海岸',x:-5335,z:239,
@@ -13,9 +44,9 @@ export const parkViews=[
     x:-4123,z:2291,groundRelative:true,focusHeight:6.8,view:{x:-4124,z:2323,y:12},fov:43,portraitFovBoost:32},
   {id:'wuyuan-wetland',name:'五缘湾湿地公园',kind:'迷宫湿地、天鹅湖与内湾',
     x:4550,z:-4300,focusHeight:3,view:{x:4280,z:-3460,y:485},portraitView:{x:4400,z:-3020,y:565},fov:54,portraitFovBoost:23},
-  {id:'wuyuan-maze',name:'五缘湾迷宫湿地',kind:'2025年12月公告暂停参观维修 · 复开待核实',
+  {id:'wuyuan-maze',name:'五缘湾迷宫湿地',kind:'暂停参观维修 · 2026年11月列入招标计划',
     x:4396,z:-4017,focusHeight:4,view:{x:4340,z:-3918,y:61},fov:52,portraitFovBoost:26},
-  {id:'garden-expo',name:'厦门园林博览苑',kind:'主展岛、温泉岛、闽台岛与中华教育岛',
+  {id:'garden-expo',name:'厦门园博苑（厦门园林博览苑）',aliases:['厦门园博苑','园林博览苑','集美园博苑','园博园'],kind:'主展岛、闽台岛、温泉岛、中华教育岛、D 岛及海洋岛',
     x:-5900,z:-11250,focusHeight:8,view:{x:-6670,z:-13100,y:578},portraitView:{x:-6750,z:-13850,y:582},fov:54,portraitFovBoost:25},
   {id:'xinglin-tower',name:'闽台岛杏林阁',kind:'近看七级八面的阁身与出檐',
     x:-5864,z:-11852,groundRelative:true,focusHeight:25,view:{x:-5958,z:-11949,y:67},fov:40,portraitFovBoost:20},

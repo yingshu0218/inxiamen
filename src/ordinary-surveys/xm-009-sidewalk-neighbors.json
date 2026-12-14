@@ -1,0 +1,342 @@
+{
+  "version": 1,
+  "label": "中埔、殿前及官任步道旁四个独立屋面",
+  "district": "湖里、思明",
+  "source": {
+    "surveyDate": "2026-12-02",
+    "originalCapture": "2025-03-20",
+    "reference": "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer/5/query?f=json&geometry=118.1119579%2C24.5395522&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_RES%2CSRC_ACC%2COBJECTID&returnGeometry=false",
+    "coverage": [
+      {
+        "way": 905713994,
+        "xz": [
+          -1320.125,
+          -6616.25
+        ],
+        "source": "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer/5/query?f=json&geometry=118.1119579%2C24.5395522&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_RES%2CSRC_ACC%2COBJECTID&returnGeometry=false",
+        "tiles": [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225259/434156",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225260/434156",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225259/434157",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225260/434157"
+        ]
+      },
+      {
+        "way": 907700673,
+        "xz": [
+          -1401.213,
+          -5358.434
+        ],
+        "source": "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer/5/query?f=json&geometry=118.1111568%2C24.5282307&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_RES%2CSRC_ACC%2COBJECTID&returnGeometry=false",
+        "tiles": [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225277/434155",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225278/434155",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225277/434156",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225278/434156"
+        ]
+      },
+      {
+        "way": 907700673,
+        "xz": [
+          -1456.17,
+          -5236.576
+        ],
+        "source": "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer/5/query?f=json&geometry=118.1106138%2C24.5271339&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_RES%2CSRC_ACC%2COBJECTID&returnGeometry=false",
+        "tiles": [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225279/434154",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225280/434154",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225279/434155",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225280/434155"
+        ]
+      },
+      {
+        "way": 1520546113,
+        "xz": [
+          -4624.571,
+          -61.443
+        ],
+        "source": "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer/5/query?f=json&geometry=118.0793117%2C24.4805530&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_RES%2CSRC_ACC%2COBJECTID&returnGeometry=false",
+        "tiles": [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225353/434108",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225354/434108",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225355/434108",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225353/434109",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225354/434109",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225355/434109",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225353/434110",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225354/434110",
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/19/225355/434110"
+        ]
+      }
+    ],
+    "evidence": "建筑边沿按相邻路缘、铺地和 0.34 米原拍可见屋面估绘。高程无测量值，不据单幅屋面影像推算行人能否从棚底穿过。"
+  },
+  "buildings": [
+    {
+      "id": "xm-009-sidewalk-neighbor-1",
+      "rings": [
+        [
+          [
+            -1330.86,
+            -6624.12
+          ],
+          [
+            -1324.34,
+            -6627.37
+          ],
+          [
+            -1317.28,
+            -6613.28
+          ],
+          [
+            -1324.34,
+            -6610.02
+          ]
+        ]
+      ],
+      "height": 3.5,
+      "heightSource": 1,
+      "roofTone": 1,
+      "use": 0,
+      "roof": {
+        "kind": "flat"
+      },
+      "evidence": "按实见单体屋顶描绘，檐高和立面估绘。"
+    },
+    {
+      "id": "xm-009-sidewalk-neighbor-2",
+      "rings": [
+        [
+          [
+            -1408.24,
+            -5365.99
+          ],
+          [
+            -1406.06,
+            -5367.89
+          ],
+          [
+            -1400.36,
+            -5365.99
+          ],
+          [
+            -1405.79,
+            -5351.9
+          ],
+          [
+            -1408.78,
+            -5352.98
+          ]
+        ]
+      ],
+      "height": 3.5,
+      "heightSource": 1,
+      "roofTone": 1,
+      "use": 0,
+      "roof": {
+        "kind": "flat"
+      },
+      "evidence": "按实见单体屋顶描绘，檐高和立面估绘。"
+    },
+    {
+      "id": "xm-009-sidewalk-neighbor-3",
+      "rings": [
+        [
+          [
+            -1459.82,
+            -5255.66
+          ],
+          [
+            -1451.4,
+            -5252.67
+          ],
+          [
+            -1472.85,
+            -5205.77
+          ],
+          [
+            -1481.54,
+            -5209.57
+          ]
+        ]
+      ],
+      "height": 3.8,
+      "heightSource": 1,
+      "roofTone": 2,
+      "use": 0,
+      "roof": {
+        "kind": "flat"
+      },
+      "evidence": "按实见单体屋顶描绘，檐高和立面估绘。"
+    },
+    {
+      "id": "xm-009-sidewalk-neighbor-4",
+      "rings": [
+        [
+          [
+            -4647.96,
+            -56.55
+          ],
+          [
+            -4633.57,
+            -59.53
+          ],
+          [
+            -4633.85,
+            -64.14
+          ],
+          [
+            -4625.7,
+            -65.5
+          ],
+          [
+            -4625.16,
+            -52.48
+          ],
+          [
+            -4647.69,
+            -49.77
+          ]
+        ]
+      ],
+      "height": 5,
+      "heightSource": 1,
+      "roofTone": 1,
+      "use": 0,
+      "roof": {
+        "kind": "flat"
+      },
+      "evidence": "按实见单体屋顶描绘，檐高和立面估绘。"
+    }
+  ],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            -1315,
+            -6621
+          ],
+          [
+            -1321,
+            -6621
+          ],
+          [
+            -1321,
+            -6614.5
+          ],
+          [
+            -1315,
+            -6614.5
+          ]
+        ]
+      ],
+      "requires": [
+        "xm-009-sidewalk-neighbor-1"
+      ],
+      "reason": "原普通楼矩形错位或超过实见屋顶边沿，保留独立真实屋体。"
+    },
+    {
+      "rings": [
+        [
+          [
+            -1398,
+            -5345
+          ],
+          [
+            -1395,
+            -5364.5
+          ],
+          [
+            -1401.5,
+            -5365
+          ],
+          [
+            -1404,
+            -5356
+          ],
+          [
+            -1404,
+            -5345
+          ]
+        ]
+      ],
+      "requires": [
+        "xm-009-sidewalk-neighbor-2"
+      ],
+      "reason": "原普通楼矩形错位或超过实见屋顶边沿，保留独立真实屋体。"
+    },
+    {
+      "rings": [
+        [
+          [
+            -1454,
+            -5236
+          ],
+          [
+            -1454,
+            -5243
+          ],
+          [
+            -1460.5,
+            -5243
+          ],
+          [
+            -1472.5,
+            -5214
+          ],
+          [
+            -1472.5,
+            -5207.5
+          ],
+          [
+            -1466,
+            -5207.5
+          ]
+        ]
+      ],
+      "requires": [
+        "xm-009-sidewalk-neighbor-3"
+      ],
+      "reason": "原普通楼矩形错位或超过实见屋顶边沿，保留独立真实屋体。"
+    },
+    {
+      "rings": [
+        [
+          [
+            -4617.5,
+            -49.5
+          ],
+          [
+            -4617.5,
+            -61.5
+          ],
+          [
+            -4625,
+            -61.5
+          ],
+          [
+            -4627.5,
+            -59.5
+          ],
+          [
+            -4637,
+            -58.5
+          ],
+          [
+            -4639.5,
+            -55.5
+          ],
+          [
+            -4639.5,
+            -48.5
+          ]
+        ]
+      ],
+      "requires": [
+        "xm-009-sidewalk-neighbor-4"
+      ],
+      "reason": "原普通楼矩形错位或超过实见屋顶边沿，保留独立真实屋体。"
+    }
+  ]
+}

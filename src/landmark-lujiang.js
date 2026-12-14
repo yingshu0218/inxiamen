@@ -1,3 +1,5 @@
+import { drivableRibbon } from './road-pavement.js';
+import { offsetLane } from './measured-path.js';
 import { cylinder, groundY, inRing, litSurface, prism, randomSource } from './scenery-mesh.js';
 import { localFrame, rect, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
@@ -124,26 +126,23 @@ for(let s=14;s<shore.length-6;s+=15.7){
   waterfrontTrees.push([...p,.86+.14*parkRandom(),true]);
 }
 
-function avenueTraffic(geo) {
+function avenueTraffic(geo,floors) {
   const length=carriageways[0].length;
-  // At bends, pair each seaward sample with the nearest point on the inland
-  // carriageway rather than using a fixed-size parallel offset.
-  const rows=carriageways[0].sections(12).map(r=>{
-    const p=carriageways[0].sample(r.s), near=carriageways[1].nearest(p.x,p.z), q=carriageways[1].sample(near.s);
-    return {...r, innerX:q.x,innerZ:q.z,h:roadLevel(geo,r.x,r.z),innerH:roadLevel(geo,q.x,q.z),rx:-p.uz,rz:p.ux};
-  });
   function step(t){
-    const target=t*length;
-    let lo=0,hi=rows.length-1;
-    while(hi-lo>1){const m=(lo+hi)>>1; if(rows[m].s<=target)lo=m;else hi=m;}
-    const a=rows[lo],b=rows[hi],f=(target-a.s)/(b.s-a.s), mix=k=>a[k]+f*(b[k]-a[k]);
-    return {x:mix('x'),z:mix('z'),innerX:mix('innerX'),innerZ:mix('innerZ'),h:mix('h'),innerH:mix('innerH'),rx:mix('rx'),rz:mix('rz')};
+    const p=carriageways[0].sample(t*length);
+    return {...p,t,rx:-p.uz,rz:p.ux};
+  }
+  const lanes=carriageways.map((path,i)=>[path,offsetLane(path,i===0?3.48:-3.48)]);
+  function lanePoint(t,offset){
+    const lane=lanes[Number(offset<0)][Number(Math.abs(offset)>4.5)];
+    return lane.sample(t*lane.length);
   }
   function at(p,offset,extra){
-    const sea=offset>0, lateral=(Math.abs(offset)>4.5?3.48:0)*(sea?1:-1);
-    return [(sea?p.x:p.innerX)+lateral*p.rx,(sea?p.h:p.innerH)+extra,(sea?p.z:p.innerZ)+lateral*p.rz];
+    const {x,z}=lanePoint(p.t,offset);
+    return [x,roadLevel(geo,x,z)+extra,z];
   }
-  return {length,step,at,center:step(.5),surfaceStreet:true};
+  const floorAt=(x,z,offset)=>floors[Number(offset<0)](x,z);
+  return {length,step,at,lanePoint,floorAt,center:step(.5),surfaceStreet:true};
 }
 
 // Clip sidewalks at mapped intersections. Use
@@ -191,10 +190,11 @@ function avenueSidewalk(batch, lane, sections, curb, outer, width) {
 }
 
 function avenuePaving(batch,geo){
+  const floors=[];
   const asphalt=(x,z)=>roadLevel(geo,x,z), curb=(x,z)=>asphalt(x,z)+.115;
   for(const [i,lane] of carriageways.entries()){
     const sections=lane.sections(7);
-    ribbon(batch,sections,-5.32,5.32,asphalt,'#666b69',litSurface.carriageway);
+    floors.push(drivableRibbon(batch,sections,-5.32,5.32,asphalt,'#666b69',litSurface.carriageway));
     const outer=i===0?1:-1;
     avenueSidewalk(batch, lane, sections, curb, outer, 6.76);
     avenueSidewalk(batch, lane, sections, curb, -outer, 5.65);
@@ -221,6 +221,7 @@ function avenuePaving(batch,geo){
     const color=junction?'#777b73':b.width>1.25?'#7f8b62':'#b5aa96';
     batch.top([a.a,a.b,b.b,b.a],color);
   }
+  return floors;
 }
 
 function customsClock(batch,geo,lamps,obstacles){
@@ -291,7 +292,7 @@ export function buildLujiang(batch,geo,lamps,obstacles,signs) {
     light(batch,lamps,xy,top(x,z),1);
     prism(batch,rect(xy,2.8,-.55,2.36,.68),top(x,z)+.16,top(x,z)+.52,'#8c806a','#a38b70');
   }
-  avenuePaving(batch,geo);
+  const floors=avenuePaving(batch,geo);
   customsClock(batch,geo,lamps,obstacles);
   for(let s=17;s<carriageways[0].length-10;s+=43){
     const p=carriageways[0].sample(s),[x,z]=offset(p,6.18),xy=alongFrame({...p,x,z});
@@ -300,5 +301,5 @@ export function buildLujiang(batch,geo,lamps,obstacles,signs) {
       signs.push({label:'鹭江道',a:xy(-.94,.16),b:xy(.94,.16),y:road(x,z)+3.54,height:.57});
     }
   }
-  return [avenueTraffic(geo)];
+  return [avenueTraffic(geo,floors)];
 }

@@ -42,7 +42,7 @@ function touches([a, b], [c, d]) {
   );
 }
 
-function covers(block, ring) {
+export function containsResidentialFootprint(block, ring) {
   const { west, east, north, south } = block.bounds;
   return ring.every(([x, z]) => x > west && x < east && z > north && z < south &&
     inRing(x, z, block.ring) && !block.holes?.some(hole => inRing(x, z, hole))) &&
@@ -79,13 +79,17 @@ function spatialIndex(items) {
   return index;
 }
 
-export function* applyResidentialBlocks(buildings, plans) {
-  const blocks = plans.map(plan => ({
+export function prepareResidentialParcel(plan) {
+  return {
     ...plan, bounds: bounds(plan.ring),
     edges: [plan.ring, ...(plan.holes ?? [])].flatMap(edges), finish: finishes[plan.style],
-  }));
+  };
+}
+
+export function* applyResidentialBlocks(buildings, plans) {
+  const blocks = plans.map(prepareResidentialParcel);
   const additions = blocks.flatMap(block => block.roofs
-    .filter(roof => covers(block, roof.rings[0]))
+    .filter(roof => containsResidentialFootprint(block, roof.rings[0]))
     .map(roof => ({ roof, block, bounds: bounds(roof.rings[0]), occupied: false })));
   const blocksByCell = spatialIndex(blocks);
   const roofsByCell = spatialIndex(additions);
@@ -94,7 +98,7 @@ export function* applyResidentialBlocks(buildings, plans) {
     const ring = building.rings[0];
     const [x, z] = ring[0];
     const local = blocksByCell.get(key(Math.floor(x / cellSize), Math.floor(z / cellSize)));
-    const block = local?.find(block => covers(block, ring));
+    const block = local?.find(block => containsResidentialFootprint(block, ring));
     if (block && !block.keepFrontage && building.streetFrontage && building.use === 1 && !building.base) continue;
 
     // A later base dataset may already contain this building. Keep the base geometry.

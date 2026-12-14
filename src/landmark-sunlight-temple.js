@@ -70,10 +70,96 @@ function lantern(batch, lamps, p, top, size) {
   lamps.add(x,top-.5*size,z,'#ff9457',.55*size);
 }
 
-function hall(batch, geo, lamps, obstacles, ring, facadeAngle, mainHall) {
+// The lower skirt turns all four corners; the upper roof terminates in two
+// upright gables. Three eave samples per long side leave the tips upswept.
+function gabledRoof(batch, xy, centerV, width, depth, base, rise) {
+  const a=width/2, b=depth/2, shoulder=a-b*.42;
+  const pt=(u,v,h)=>up(xy(u,centerV+v),base+h);
+  for (const side of [-1,1]) {
+    const outer=[pt(-a,side*b,.36),pt(0,side*b,0),pt(a,side*b,.36)];
+    const inner=[pt(-shoulder,side*b*.49,rise*.39),pt(0,side*b*.49,rise*.34),
+      pt(shoulder,side*b*.49,rise*.39)];
+    for(let i=0;i<2;i++) {
+      const ends=[i===0?-shoulder:0,i===0?0:shoulder];
+      batch.top([outer[i],outer[i+1],inner[i+1],inner[i]],tile);
+      batch.top([inner[i],inner[i+1],pt(ends[1],0,rise),pt(ends[0],0,rise)],tile);
+    }
+    const end=side*shoulder;
+    batch.top([pt(side*a,-b,.36),pt(side*a,b,.36),pt(end,b*.49,rise*.39),
+      pt(end,-b*.49,rise*.39)],tile);
+    const gable=[pt(end,-b*.49,rise*.39),pt(end,b*.49,rise*.39),pt(end,0,rise)];
+    batch.face(side>0?gable.reverse():gable,timber);
+  }
+  prism(batch,rect(xy,0,centerV,2*shoulder+.16,.19),base+rise-.07,base+rise+.12,ridge);
+}
+
+function rockSanctuary(batch, geo, lamps, obstacles, ring) {
+  const {xy,width:w,depth:d}=footprintFrame(ring,angle);
+  const floor=Math.max(...ring.map(p=>groundY(geo,...p)))+.28;
+  foundation(batch,geo,ring,floor,stone,'#c9bba6');
+  // Leave a recessed opening under the granite canopy.
+  prism(batch,rect(xy,0,-d*.40,w*.86,d*.16),floor,floor+3.45,'#39352e');
+  for(const side of [-1,1])
+    prism(batch,rect(xy,side*w*.411,-d*.23,w*.115,d*.45),floor,floor+3.48,'#918578');
+  // Rounded exposed granite behind the ridge. Offset successive contours
+  // towards the west flank, matching the asymmetric crown in the courtyard view.
+  const capBase=floor+3.55, relief=3.20;
+  const summit=xy(-.115*w,-.28*d);
+  const edge=(j,t)=>{
+    const a=2*Math.PI*j/24, scale=Math.cos(t*Math.PI/2);
+    const uneven=1+.041*Math.cos(3*a+.3)+.02*Math.sin(5*a);
+    const p=xy(w*(-.04-.075*t+.49*scale*uneven*Math.cos(a)),
+      d*(-.23-.05*t+.28*scale*uneven*Math.sin(a)));
+    return up(p,capBase+relief*Math.sin(t*Math.PI/2)+scale*.11*Math.sin(3*a));
+  };
+  for(let j=0;j<24;j++) {
+    const rim=edge(j,0), next=edge(j+1,0);
+    batch.face([rim,next,[next[0],next[1]-.48,next[2]],[rim[0],rim[1]-.48,rim[2]]],'#837666',13);
+    for(let k=0;k<5;k++)
+      batch.top([edge(j,k/6),edge(j+1,k/6),edge(j+1,(k+1)/6),edge(j,(k+1)/6)],'#aa9985',13);
+    batch.top([edge(j,5/6),edge(j+1,5/6),up(summit,capBase+relief)],'#ad9c88',13);
+  }
+  // A white-robed standing figure on a coloured lotus pedestal.
+  const base=capBase+relief;
+  for(const [low,high,rb,rt,color] of [
+    [-.10,.06,.49,.44,'#a9452b'],[.06,.16,.42,.36,'#d2a15f'],
+    [.16,.33,.32,.28,'#e3dfcf'],[.33,1.05,.29,.16,'#eee8d7'],
+    [1.05,1.30,.16,.23,'#e8e2d5'],[1.30,1.42,.23,.10,'#e8e2d5'],
+    [1.42,1.59,.10,.14,'#f1eadb'],[1.59,1.75,.14,.06,'#e9e4d7']
+  ]) cylinder(batch,...summit,base+low,base+high,rb,rt,color,12);
+  for(const side of [-1,1]){
+    const sleeve=xy(-.115*w+side*.17,-.28*d+.05);
+    cylinder(batch,...sleeve,base+.74,base+1.30,.102,.078,'#e5dfd0',9);
+  }
+  for(const v of [-.018,.40]) {
+    for(const u of [-.44,-.18,.18,.44]) {
+      if(v<0) prism(batch,rect(xy,u*w,v*d,.41,.42),floor,floor+3.16,stone);
+      else {
+        cylinder(batch,...xy(u*w,v*d),floor,floor+.29,.23,.205,stone,12);
+        cylinder(batch,...xy(u*w,v*d),floor+.29,floor+3.19,.155,.143,'#ae3c27',12);
+      }
+      prism(batch,rect(xy,u*w,v*d,.52,.49),floor+3.03,floor+3.28,v<0?stone:'#665743');
+    }
+    prism(batch,rect(xy,0,v*d,w*.94,.45),floor+3.15,floor+3.54,v<0?stone:timber);
+  }
+  sweptRoof(batch,xy,0,d*.17,w+1,d*.56,floor+3.48,1.37,'#557d60','#d3cdb4',.64);
+  sweptRoof(batch,xy,0,d*.46,w*.52,d*.32,floor+3.13,.80,'#557d60','#d1c5a6',.39);
+  for(const u of [-.18,.18]) {
+    cylinder(batch,...xy(u*w,d*.56),floor,floor+.25,.22,.20,stone,12);
+    cylinder(batch,...xy(u*w,d*.56),floor+.25,floor+3.25,.15,.14,'#ad3b25',12);
+  }
+  for(const u of [-.12,.12]) lantern(batch,lamps,xy(u*w,d*.49),floor+3.09,.62);
+  const end=xy(0,d*.5+2.5);
+  stairFlight(batch,xy(0,d*.49),floor,end,groundY(geo,...end)+.24,3.75,.72,
+    '#bfb39c',false,(x,z)=>groundY(geo,x,z),obstacles);
+  obstacles.add(ring,base);
+  obstacles.add(rect(xy,-.115*w,-.28*d,.90,.90),base+1.75);
+}
+
+function hall(batch, geo, lamps, obstacles, ring, facadeAngle, tower) {
   const {xy,width:w,depth:d}=footprintFrame(ring,facadeAngle);
   const floor=Math.max(...ring.map(p=>groundY(geo,...p)))+.28;
-  const eave=floor+(mainHall?3.95:3.28), wall=d*.50;
+  const eave=floor+3.28, wall=d*.50;
   foundation(batch,geo,ring,floor,stone,'#c9bba6');
   const core=rect(xy,0,-d*.16,w-.46,wall+.48);
   prism(batch,core,floor,eave-.14,'#ab7057','#797967',14,.77);
@@ -95,13 +181,24 @@ function hall(batch, geo, lamps, obstacles, ring, facadeAngle, mainHall) {
     prism(batch,rect(xy,u,d*.40,.54,.51),eave-.48,eave-.15,'#a28a5a',white);
   }
   prism(batch,rect(xy,0,d*.40,w-.3,.49),eave-.32,eave+.02,'#6e5240',red);
-  sweptRoof(batch,xy,0,0,w+1.30,d+1.32,eave,mainHall?1.68:1.27,tile,ridge,mainHall?.53:.36);
-  obstacles.add(ring,eave+(mainHall?2.52:1.85));
+  if (tower) {
+    sweptRoof(batch,xy,0,0,w+1.30,d+1.32,eave,.93,tile,ridge,.28);
+    const upper=eave+3.22;
+    prism(batch,rect(xy,0,0,w*.68,d*.66),eave+.76,eave+1.30,timber);
+    for(const u of [-.31,0,.31]) for(const v of [-.28,.28])
+      cylinder(batch,...xy(u*w,v*d),eave+1.25,upper,.16,.14,red,10);
+    for(const v of [-.28,.28])
+      prism(batch,rect(xy,0,v*d,w*.70,.31),upper-.23,upper,timber);
+    gabledRoof(batch,xy,0,w*.88,d*.88,upper,1.40);
+    obstacles.add(ring,upper+1.52);
+  } else {
+    sweptRoof(batch,xy,0,0,w+1.30,d+1.32,eave,1.27,tile,ridge,.36);
+    obstacles.add(ring,eave+1.85);
+  }
   const approach=xy(0,d*.5+2.5);
   stairFlight(batch,xy(0,d*.49),floor,approach,groundY(geo,...approach)+.24,
     Math.min(3.75,w*.62),.72,'#bfb39c',false,(x,z)=>groundY(geo,x,z),obstacles);
-  if(mainHall)
-    for(const u of [-w*.28,w*.28]) lantern(batch,lamps,xy(u,d*.45),eave-.25,.85);
+
 }
 
 function templeGate(batch, geo, lamps, obstacles) {
@@ -139,7 +236,11 @@ export function buildSunlightTemple(batch, geo, lamps, obstacles) {
   paveFootprint(batch,sunlight.templeCourt,(x,z)=>groundY(geo,x,z)+.24,'#b1aa99');
   // The main hall looks east. The other three open north or south into the court.
   const facades=[angle,angle-Math.PI/2,angle+Math.PI/2,angle-Math.PI/2];
-  sunlight.templeHalls.forEach((ring,i)=>hall(batch,geo,lamps,obstacles,ring,facades[i],i===0));
-  sunlight.templeAnnexes.forEach((ring,i)=>hall(batch,geo,lamps,obstacles,ring,i===0?angle:angle+Math.PI/2,false));
+  rockSanctuary(batch,geo,lamps,obstacles,sunlight.templeHalls[0]);
+  // The two eastern footprints face each other beyond the side halls.
+  sunlight.templeHalls.slice(1).forEach((ring,i)=>
+    hall(batch,geo,lamps,obstacles,ring,facades[i+1],i===2));
+  sunlight.templeAnnexes.forEach((ring,i)=>
+    hall(batch,geo,lamps,obstacles,ring,i===0?angle:angle+Math.PI/2,i===1));
   templeGate(batch,geo,lamps,obstacles);
 }

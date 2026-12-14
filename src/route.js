@@ -1,3 +1,16 @@
+import { islandMuseumViews } from './island-museums/views.js';
+import { xmuSimingViews } from './xmu-siming/views.js';
+import { residentFerryViews } from './resident-ferry-layout.js';
+import { publicServiceViews } from './public-service-views.js';
+import { ordinaryBuildingViews } from './ordinary-building-views.js';
+import { hubinBroadcastTelecomViews } from './hubin-broadcast-telecom-views.js';
+import { jfcViews } from './jfc-layout.js';
+import { lianqianViews } from './lianqian-views.js';
+import { tradeViews } from './free-trade-views.js';
+import { dongduNeighborhoodViews } from './dongdu-neighborhood-views.js';
+import { yundangViews } from './yundang-corridor-layout.js';
+import { portViews } from './dongdu-port-layout.js';
+import { maritimeViews } from './maritime-routes.js';
 import { neicuoaoViews } from './gulangyu-neicuoao.js';
 import { coastalFlight, coastalViews } from './coast/views.js';
 import { CatmullRomCurve3, Vector3 } from 'three';
@@ -5,19 +18,45 @@ import { stationPoint } from './railway-layout.js';
 import { gaoqiRailwayViews } from './gaoqi-railway-layout.js';
 import { center as haicangCenter, deckDistance, inWestHarborView } from './haicang-layout.js';
 import { airportFrame, terminal3, terminal4 } from './airport-layout.js';
+import { cultureHallViews } from './culture-halls/views.js';
 import { culturePoint, exhibitionPoint, theatreCentre } from './venue-layout.js';
 import { civicPoint, dongduPoint, governmentPoint, pearlCentre } from './west-landmark-layout.js';
-import { mixcCentre, nanhuCentre, sportsCentre } from './downtown-landmark-layout.js';
+import { mixcCentre, nanhuCentre } from './downtown-landmark-layout.js';
+import { sportsViews as citySportsViews } from './sports/city-center-layout.js';
 import { parkViews } from './parks/views.js';
+import { sportsViews } from './sports/index.js';
+import { islandResidentialProfileViews } from './residential/island-profile-views.js';
 import { eastDistrictViews } from './east-district-layout.js';
+import { xianyueViews } from './xianyue-views.js';
+import { talentCenterViews } from './talent-center/views.js';
+import { lujiangBusinessViews } from './lujiang-business/views.js';
+import { commuteViews } from './commute-views.js';
+import { neighborhoodRoadViews } from './neighborhood-road-views.js';
 import { islandWorkplaceViews } from './island-workplace-views.js';
+import { huliCreativeViews } from './huli-creative-views.js';
+import { xianganExpoViews } from './xiangan-expo/views.js';
+import { xianganApproachViews } from './xiangan-expo/approach/views.js';
+import { jimeiCivicSquareViews } from './jimei-civic-square-views.js';
 import { lianbanViews } from './lianban-layout.js';
 import { ccMallViews, seaMallViews, smMallViews } from './mall-landmark-layout.js';
+import { islandCoastViews } from './gulangyu-coast-views.js';
+import { islandHeritageViews } from './gulangyu-heritage-views.js';
 import { sunlight, summitLevel, summitPoint } from './sunlight-layout.js';
 import { yanwuViews } from './yanwu-layout.js';
+import { dayuanStreetView } from './old-town-views.js';
+import { islandScenicViews } from './island-scenic-views.js';
+import { binbeiSkylineViews } from './binbei-skyline-views.js';
+import { expoFlight, expoGroundViews } from './parks/yuanbo-ground/views.js';
+
+const mapOrigin = { longitude: 118.125, latitude: 24.48 };
+const axisMetresPerDegree = { x: 101220, z: 111100 };
 
 export function project(lon, lat) {
-  return { x: (lon - 118.125) * 101220, z: (24.48 - lat) * 111100 };
+  return { x: (lon - mapOrigin.longitude) * axisMetresPerDegree.x, z: (mapOrigin.latitude - lat) * axisMetresPerDegree.z };
+}
+
+export function unproject(x, z) {
+  return { longitude: mapOrigin.longitude + x / axisMetresPerDegree.x, latitude: mapOrigin.latitude - z / axisMetresPerDegree.z };
 }
 
 export const runway = {
@@ -117,10 +156,17 @@ const haicang = waypoint(118.06595, 24.4897, 134);
 waypoint(118.0738, 24.4921, 146);
 waypoint(118.0789, 24.4959, 262);
 waypoint(118.0838, 24.4905, 343);
-waypoint(118.0829, 24.4810, 226);
-waypoint(118.0865, 24.4740, 111);
+const waterfront = cityWaypoint(-3800,-289,179);
+cityWaypoint(-4080,-162,143);
+cityWaypoint(-4492,-54,142);
+cityWaypoint(-4660,127,134);
+cityWaypoint(-4677,355,126);
+cityWaypoint(-4515,575,130);
+cityWaypoint(-4080,756,115);
 const park = waypoint(118.09028, 24.47425, 57);
-waypoint(118.0962, 24.4794, 174);
+cityWaypoint(-3280,203,130);
+cityWaypoint(-3174,-118,105);
+cityWaypoint(-3096,-342,97);
 const broadcast = cityWaypoint(-2860,-505,106);
 const broadcastGate = cityWaypoint(-2723,-562,43);
 cityWaypoint(-2582,-575,48);
@@ -146,9 +192,22 @@ railwayWaypoint(174, -441, 182);
 railwayWaypoint(184, -650, 248);
 waypoint(118.1110, 24.4888, 332);
 waypoint(118.1125, 24.5015, 341);
-waypoint(118.0962, 24.5155, 338);
-waypoint(118.067, 24.532, 375);
+// Swing out over the west harbour before joining the northern return leg.
+cityWaypoint(-4050,-1230,312);
+cityWaypoint(-5510,-370,216);
+const portCruise = cityWaypoint(-5910,-670,175);
+cityWaypoint(-5880,-1410,175);
+cityWaypoint(-5620,-2160,162);
+cityWaypoint(-5275,-2840,145);
+cityWaypoint(-4950,-3505,130);
+cityWaypoint(-4700,-4380,152);
+cityWaypoint(-4500,-5320,168);
+cityWaypoint(-4210,-6090,208);
+cityWaypoint(-3850,-6830,223);
+cityWaypoint(-3500,-7490,260);
 waypoint(118.089, 24.5595, 350);
+const expoCruise=waypoints.length;
+for(const [x,z,height] of expoFlight)cityWaypoint(x,z,height);
 waypoint(118.132, 24.5778, 340);
 waypoint(118.17, 24.59, 335);
 const approach = node(runwayPoint(runway.length + 4370, 266));
@@ -219,6 +278,8 @@ export const stations = [
     focusHeight: 66, fov: 42, portraitFovBoost: 38,
     distance: atNode(haicang), x: haicangCenter[0], z: haicangCenter[1],
   },
+  { id:'yundang-waterfront',name:'湖滨北路至筼筜湖',kind:'从滨北商务街廓经人民会堂、西公园与书院飞向广电',
+    distance:atNode(waterfront),x:-4058,z:-110,focusHeight:4,fov:56,flybyMetres:315,chartOffset:[-10,-18]},
   { id: 'park', name: '白鹭洲公园', kind: '临湖看白鹭女神', distance: atNode(park), x: -3662, z: 462, focusHeight: 7, fov: 33 },
   { id: 'broadcast', name: '广电大楼', kind: '从筼筜湖看广播电视中心', distance: atNode(broadcast),
     x: -2696, z: -689, focusHeight: 53, fov: 40, flybyMetres: 440, followFocus: true },
@@ -230,6 +291,11 @@ export const stations = [
   { id: 'railway', name: '厦门火车站', kind: '从南广场看白鹭展翅站房', distance: atNode(railway),
     ...railwayLocation(0, 0), lookAt: railwayLocation(0, 60),
     focusHeight: 28, fov: 46, portraitFovBoost: 25, flybyMetres: 290, followFocus: true },
+  { id:'dongdu-flight', name:'东渡客货岸线巡航', kind:'从客运码头经海天、象屿飞向现代码头',
+    distance:atNode(portCruise), x:-5490,z:-1140,focusHeight:22,fov:62,chartOffset:[-14,18]},
+  {id:'expo-cruise', name:'园博苑 · 杏林湾巡航', kind:'从南堤沿西岸绕向中华教育岛和海洋岛',
+    distance:atNode(expoCruise), x:-5840,z:-11455,focusHeight:9,fov:58,
+    flybyMetres:atNode(expoCruise+expoFlight.length-1)-atNode(expoCruise),followFocus:true},
   { id: 'arrival', name: '高崎返航', kind: '进近着陆', distance: approachDistance + 350, ...runway.end },
 ];
 const [rockX,rockZ] = summitPoint, [cliffX,cliffZ] = sunlight.inscription;
@@ -251,7 +317,19 @@ export const islandViews = [
     view:{x:-5992,z:2946,y:56},portraitView:{x:-5934,z:2921,y:79}},
   {id:'piano-wharf', name:'钢琴码头', x:-5711,z:3429,focusHeight:5,fov:48,
     view:{x:-5626,z:3453,y:39},portraitView:{x:-5581,z:3468,y:63}},
+  ...islandHeritageViews,
+  ...islandCoastViews,
   ...neicuoaoViews,
+  {id:'anhai-north-lanes', name:'安海路周边 · 北排屋巷', aliases:['安海路','安海路北排民居'],
+    viewOnly:true,x:-6218,z:3515,focusHeight:30,fov:53,
+    view:{x:-6280,z:3482,y:83},portraitFovBoost:18},
+  {id:'anhai-south-terraces', name:'安海路周边 · 南排台地', aliases:['安海路','安海路南排民居'],
+    viewOnly:true,x:-6185,z:3585,focusHeight:27,fov:54,
+    view:{x:-6231,z:3632,y:70},portraitFovBoost:22},
+  {id:'haitan-roofs', name:'泉州路 · 折巷屋脊', viewOnly:true, x:-6161,z:3732,focusHeight:34,fov:53,
+    view:{x:-6260,z:3816,y:105},portraitFovBoost:22},
+  {id:'haitan-courts', name:'海坛路 · 天井与院屋', viewOnly:true, x:-6142,z:3771,focusHeight:32,fov:49,
+    view:{x:-6082,z:3818,y:75},portraitFovBoost:18},
   {id:'neicuoao', name:'内厝澳码头', x:-7239,z:3427,focusHeight:6,fov:47,
     view:{x:-7330,z:3384,y:35},portraitView:{x:-7360,z:3362,y:56}},
   {id:'trinity', name:'三一堂', x:-6366,z:3658,focusHeight:36,fov:43,
@@ -260,7 +338,7 @@ export const islandViews = [
     view:{x:-5857,z:3637,y:16.4},portraitView:{x:-5851,z:3634,y:17.2}},
   {id:'catholic', name:'天主堂', x:-5789,z:3737,focusHeight:30,fov:44,
     view:{x:-5754,z:3764,y:39},portraitView:{x:-5742,z:3780,y:43}},
-  {id:'huangrongyuan', name:'黄荣远堂', x:-5734,z:3768,entryLight:'morning',
+  {id:'huangrongyuan', name:'黄荣远堂 · 中国唱片博物馆', aliases:['黄荣远堂','中国唱片博物馆','福建路32号'], x:-5734,z:3768,entryLight:'morning',
     view:{x:-5744.9,z:3791.7,y:23.4},lookAt:{x:-5740.5,z:3775.0},focusHeight:24,fov:67,
     portraitFocus:{x:-5737.5,z:3772.2,y:24.6},portraitFovBoost:18},
   {id:'bagua-gallery', name:'八卦楼海侧柱廊', x:-6252,z:3319,focusHeight:57,fov:47,
@@ -269,7 +347,7 @@ export const islandViews = [
     view:{x:-6218,z:4252,y:22.4},portraitView:{x:-6236,z:4268,y:27.8}},
   {id:'garden-bridge', name:'四十四桥与渡月亭', x:-6149,z:4292,focusHeight:4,fov:53,
     view:{x:-6185,z:4344,y:20},portraitView:{x:-6199,z:4365,y:25}},
-  {id:'haitiantang', name:'海天堂构', x:-5796,z:3832,focusHeight:27,fov:48,
+  {id:'haitiantang', name:'海天堂构', aliases:['鼓浪屿建筑艺术馆','海天堂构中楼'], x:-5796,z:3832,focusHeight:27,fov:48,
     view:{x:-5737,z:3774,y:63},portraitView:{x:-5720,z:3754,y:88}},
   {id:'haoyue', name:'皓月园', x:-5386,z:4015,focusHeight:31,fov:44,
     view:{x:-5348,z:3969,y:44},portraitView:{x:-5331,z:3953,y:51}},
@@ -283,36 +361,55 @@ export const broadcastViews = [
     x:-2590, z:-692, focusHeight:35, portraitFocus:{x:-2529,z:-699,y:15}, fov:52, flybyMetres:142, followFocus:true},
 ];
 const railwayViews = [
+  { id:'railway-north-square', parent:'railway', name:'厦门站北广场', kind:'地面出站口与上层进站平台', x:-1468,z:996,focusHeight:22,view:{x:-1499,y:16.5,z:914},fov:66,portraitFovBoost:25 },
+  { id:'railway-brt-walk', parent:'railway', name:'梧村 · BRT 进站连廊', kind:'从厦禾路看步桥分岔与站前商住楼', x:-1451,z:918,focusHeight:19,view:{x:-1409,y:49,z:865},fov:62,portraitFovBoost:23 },
   { id: 'railway-yard', parent: 'railway', name: '铁路站场', kind: '俯瞰站台雨棚与动车组', distance: atNode(railwayYard),
     ...railwayLocation(151, 6), focusHeight: 21, fov: 51, portraitFovBoost: 29, flybyMetres: 305, followFocus: true },
   { id: 'wucun', parent: 'railway', name: '梧村街区', kind: '俯瞰厦禾路、高架公交与北广场', distance: atNode(wucun),
     ...railwayLocation(-1, -172), focusHeight: 36, fov: 45, portraitFovBoost: 27, flybyMetres: 220, followFocus: true },
 ];
 const districtViews = [
+  {id:'fuda-court',parent:'broadcast',name:'福达里 · 楼列与院路',x:-3517,z:-1176,focusHeight:31,fov:54,view:{x:-3590,y:172,z:-1020}},
+  {id:'rose-court',parent:'broadcast',name:'玫瑰园 · 凹形院落',x:-3007,z:-1276,focusHeight:20,fov:49,view:{x:-3035,y:146,z:-1183}},
+  {id:'anhua-court',parent:'railway',name:'红星安华 · 东浦三里',x:351,z:271,focusHeight:30,fov:54,view:{x:448,y:139,z:365}},
+  {id:'jinyuan-garden',parent:'railway',name:'金源花园 · 住宅与公园北门',x:-2075,z:982,focusHeight:20,fov:53,view:{x:-2420,y:296,z:760}},
+  {id:'jinyuan-street',parent:'railway',name:'金源花园 · 西侧街口',x:-2206,z:920,focusHeight:14.4,fov:62,view:{x:-2229,y:18.4,z:920}},
   {id:'hubin-sili', parent:'railway', name:'湖滨四里 · 回迁社区', x:-2178,z:139,focusHeight:23,fov:53,view:{x:-2030,y:392,z:350}},
   {id:'sili-court', parent:'railway', name:'湖滨四里 · 院落街口', x:-2170,z:148,focusHeight:25,fov:55,view:{x:-2079,y:102,z:292}},
   {id:'wucun-overhead', parent:'railway', name:'梧村至莲坂 · 千米俯视', viewOnly:true, x:-1140,z:420, view:{x:-1140,y:1015,z:523}},
   {id:'wucun-oblique', parent:'railway', name:'梧村至莲坂 · 沿线航拍', x:-938,z:260, view:{x:-1460,y:315,z:920}},
   {id:'lvquan-row', parent:'railway', name:'绿泉新村 · 住宅楼列', x:-1524,z:480, focusHeight:24,fov:48,view:{x:-1524,y:94,z:553}},
+  {id:'outer-civic',parent:'jimei-civic-square',name:'集美市民广场 · 西侧街区',x:-7275,z:-12814,view:{x:-7700,y:420,z:-12570}},
+  {id:'outer-garden',parent:'garden-expo',name:'园博苑 · 西一门外围道路',x:-6565,z:-10393,view:{x:-6240,y:370,z:-10025}},
+  {id:'outer-expo',parent:'xiangan-international-expo',name:'翔安国博 · 滨海东大道北侧',x:8733,z:-9290,view:{x:9260,y:516,z:-8935}},
+  {id:'outer-bay',parent:'haicang',name:'海沧湾 · 滨水街区',x:-7951,z:-927,view:{x:-7510,y:390,z:-491}},
   {id:'lehai-blocks', parent:'jimei', name:'集美桥头 · 乐海路住宅', x:-2115,z:-11840, focusHeight:18,fov:54,view:{x:-1670,y:289,z:-11490}},
   {id:'xiangan-d07', parent:'xiangan', name:'翔安桥头 · 海屿原', x:7790,z:-10220, focusHeight:49,fov:47,view:{x:7440,y:215,z:-10015}},
   {id:'old-town-blocks', parent:'zhongshan', name:'中山路街坊', x:-4870,z:2670, view:{x:-5290,y:315,z:3060}},
+  dayuanStreetView,
   {id:'huli-blocks', parent:'haicang', name:'湖里工业片区', x:-2200,z:-3790, view:{x:-2690,y:310,z:-3410}},
   {id:'jimei-blocks', parent:'xiamen-bridge', name:'厦门大桥 · 集美岸街区', x:-3680,z:-10200, view:{x:-3450,y:310,z:-9650}},
 ].map(site => ({focusHeight:14,fov:56,...site}));
 const campusViews = [
-  { id: 'campus-overview', name: '厦大 · 校园总览', kind: '白城上空看建南、群贤与芙蓉湖',
+  { id: 'campus-overview', name: '厦门大学 · 思明校区总览', aliases: ['厦大','厦门大学思明校区','厦大思明校区','厦大校园总览'], kind: '白城上空看建南、群贤与芙蓉湖',
     x: -3244, z: 4569, focusHeight: 32, fov: 58, portraitFovBoost: 23,
     view: { x: -2670, z: 5118, y: 392 },
     portraitView: { x: -2820, z: 5610, y: 630 } },
   { id: 'campus-jiannan', name: '厦大 · 上弦场与建南', kind: '越过跑道看弧形看台与大会堂',
+    aliases: ['上弦运动场', '厦门大学上弦场'],
     x: -3260, z: 4794, focusHeight: 20, fov: 58, portraitFovBoost: 24,
     view: { x: -3214, z: 4951, y: 76 },
     portraitView: { x: -3260, z: 5060, y: 105 } },
   { id: 'campus-qunxian', name: '厦大 · 群贤楼群', kind: '从演武场看五栋校舍和贯通木廊',
+    aliases: ['演武场', '演武运动场', '厦门大学演武运动场'],
     x: -3500, z: 4517, focusHeight: 19, fov: 61, portraitFovBoost: 24,
     view: { x: -3583, z: 4684, y: 49 },
     portraitView: { x: -3554, z: 4720, y: 123 } },
+  { id: 'campus-yanwu-pickleball', name: '厦门大学 · 演武运动场匹克球场', kind: '演武运动场西侧球场',
+    aliases: ['厦大匹克球场', '演武匹克球场', '思明校区匹克球场'],
+    x: -3652.2, z: 4686.3, focusHeight: 8, fov: 50, portraitFovBoost: 15,
+    view: { x: -3595, z: 4714, y: 40 },
+    portraitView: { x: -3604, z: 4721, y: 63 } },
   { id: 'campus-furong', name: '厦大 · 芙蓉湖与颂恩楼', kind: '从芙蓉湖东岸看嘉庚广场和主楼',
     x: -3280, z: 4465, focusHeight: 38, fov: 48, portraitFovBoost: 26,
     view: { x: -3060, z: 4543, y: 84 },
@@ -322,8 +419,8 @@ const campusViews = [
     view: { x: -2814, z: 4930, y: 19.5 },
     portraitView: { x: -2814, z: 4930.3, y: 19.7 } },
 ].map(site => ({ parent: 'campus', ...site }));
-export const tourStops = [...stations, ...coastalViews, ...yanwuViews, ...islandViews, ...broadcastViews, ...railwayViews, ...districtViews, ...campusViews,
-  ...eastDistrictViews.filter(site => site.parent)];
+export const tourStops = [...stations, ...residentFerryViews, ...coastalViews, ...yanwuViews, ...islandViews, ...broadcastViews, ...railwayViews, ...districtViews, ...neighborhoodRoadViews, ...campusViews, ...xmuSimingViews, ...maritimeViews,
+  ...eastDistrictViews.filter(site => site.parent), ...xianyueViews.filter(site => site.parent), ...talentCenterViews.slice(1), ...lujiangBusinessViews.slice(1)];
 
 const airport = airportFrame(runway);
 function airportPoint(s, r, y) {
@@ -384,9 +481,29 @@ function venuePoint(frame, u, v, y) {
 const groundPoint = ([x, z]) => ({ x, z });
 
 export const venueViews = [
+  ...islandMuseumViews,
+  talentCenterViews[0],
+  lujiangBusinessViews[0],
+  ...expoGroundViews,
+  ...xianganApproachViews,
+  ...binbeiSkylineViews,
+  ...islandScenicViews,
+  ...ordinaryBuildingViews,
+  {id:'yunding-campus-west',name:'厦门市云顶学校 · 西侧校舍',kind:'思明区 · 西林东路',
+    aliases:['云顶学校','西林东路21号'],x:1758,z:307,focusHeight:9,
+    groundRelative:true,fov:51,portraitFovBoost:19,
+    view:{x:1617,y:161,z:402},portraitView:{x:1764,y:234,z:468},
+    locationNote:'西侧校舍按 2025-08-06 影像估绘。运动场改造后的线形和校园通行情况待核。'},
+  ...hubinBroadcastTelecomViews,
+  ...publicServiceViews,
+  ...jfcViews,
+  ...yundangViews,
+  ...lianqianViews,
+  ...tradeViews,
+  ...portViews,
   ...gaoqiRailwayViews,
   {
-    id: 'exhibition', name: '国际会展中心', kind: '从海上看主馆与两翼展厅',
+    id: 'exhibition', name: '厦门国际会展中心（思明）', aliases: ['国际会展中心','厦门国际会议展览中心','思明会展中心','厦门国际会展中心场馆'], kind: '从海上看 C 馆、南北展翼与东广场',
     ...venuePoint(exhibitionPoint, 7, 20), focusHeight: 31, fov: 41, portraitFovBoost: 35,
     view: venuePoint(exhibitionPoint, 718, 345, 270),
     portraitView: venuePoint(exhibitionPoint, 968, 448, 430),
@@ -394,16 +511,37 @@ export const venueViews = [
     chartName: '会展中心', chartOffset: [10, -7],
   },
   {
-    id: 'theatre', name: '海峡大剧院', kind: '近看三重挑檐与沿海柱廊',
+    id: 'exhibition-c3', name: '会展中心 · C3 主入口', kind: '在西广场正面看雨廊、玻璃门厅和上挑的屋盖',
+    ...venuePoint(exhibitionPoint,-97,19), focusHeight: 28, fov: 63,
+    view: venuePoint(exhibitionPoint,-242,19,30), portraitView: venuePoint(exhibitionPoint,-266,19,33),
+    portraitFovBoost: 18,
+  },
+  {
+    id: 'exhibition-forecourt', name: '会展路 · A1、B1 馆前广场',
+    kind: '从会展路一侧入场，向东穿过 A1 与 B1 之间的露天广场，到 C3 门前',
+    ...venuePoint(exhibitionPoint,-113,19), focusHeight: 20, fov: 75,
+    view: venuePoint(exhibitionPoint,-283,-25,19), portraitView: venuePoint(exhibitionPoint,-283,-25,21),
+    portraitFovBoost: 19,
+  },
+  {
+    id: 'exhibition-seaside-hotel', name: '厦门滨海悦华酒店', aliases: ['厦门国际会展酒店','滨海悦华'],
+    kind: '从东广场看弧形客房露台、绿顶落客雨棚和通往 C 馆的玻璃连廊',
+    ...venuePoint(exhibitionPoint,125,24), focusHeight: 19, fov: 66,
+    view: venuePoint(exhibitionPoint,285,93,43), portraitView: venuePoint(exhibitionPoint,348,110,56),
+    portraitFovBoost: 19,
+  },
+  {
+    id: 'theatre', name: '海峡大剧院', aliases: ['会展 B8 馆','会展中心 B8B9'], kind: '近看三重挑檐与沿海柱廊',
     ...venuePoint(exhibitionPoint, ...theatreCentre), focusHeight: 23, fov: 42, portraitFovBoost: 32,
     view: venuePoint(exhibitionPoint, 425, -105, 99),
     portraitView: venuePoint(exhibitionPoint, 510, -80, 152),
   },
+  ...cultureHallViews,
   {
     id: 'culture', name: '文化艺术中心', kind: '俯瞰四馆与文化长廊',
     ...venuePoint(culturePoint, 23, 9.2), focusHeight: 21, fov: 46, portraitFovBoost: 31,
-    view: venuePoint(culturePoint, 356, 214, 151),
-    portraitView: venuePoint(culturePoint, 445, 288, 254),
+    view: venuePoint(culturePoint, 258, 240, 178),
+    portraitView: venuePoint(culturePoint, 335, 360, 287),
     chartName: '文化艺术中心', chartOffset: [-12, -23],
   },
   {
@@ -434,13 +572,7 @@ export const venueViews = [
     portraitView: venuePoint(governmentPoint, -16, 194, 78),
     portraitFocus: venuePoint(governmentPoint, 10, -4, 24),
   },
-  {
-    id: 'sports', name: '厦门体育中心', kind: '俯瞰体育场跑道与综合健身馆',
-    ...groundPoint(sportsCentre), focusHeight: 10, fov: 42, portraitFovBoost: 36,
-    view: { x: -2180, z: -688, y: 151 },
-    portraitView: { x: -2380, z: -532, y: 271 },
-    portraitFocus: { x: -2132, z: -981, y: 10 },
-  },
+  ...citySportsViews,
   {
     id: 'mixc', name: '厦门万象城', kind: '看一期双塔和屋顶花园、二期裙楼与湖滨南路',
     ...groundPoint(mixcCentre), lookAt: { x: -1968, z: 459 }, focusHeight: 70, fov: 44, portraitFovBoost: 27,
@@ -467,16 +599,24 @@ export const venueViews = [
     portraitView: { x: -2634, z: 8, y: 39 },
   },
   ...parkViews,
+  ...sportsViews,
+  ...islandResidentialProfileViews,
   { id:'torch-huizhi', name:'火炬园 · 荟智空间', kind:'俯看研发楼、光伏屋面和楼间庭院',
     x:-553,z:-4402,focusHeight:40,fov:47,view:{x:-733,y:213,z:-4296},portraitView:{x:-756,y:263,z:-4280} },
   ...eastDistrictViews.filter(site => !site.parent),
+  xianyueViews[0],
+  ...commuteViews,
   { id:'winland-ifc', name:'五通 · 英蓝国际金融中心', kind:'从滨海侧看四塔、裙楼与高空连桥',
     x:6582,z:-3098,focusHeight:100,fov:43,view:{x:7008,y:246,z:-3098},portraitView:{x:7160,y:325,z:-3098} },
   ...islandWorkplaceViews,
+  ...huliCreativeViews,
+  ...jimeiCivicSquareViews,
+  ...xianganExpoViews,
   ...lianbanViews,
   ...smMallViews,
   ...ccMallViews,
   ...seaMallViews,
+  ...dongduNeighborhoodViews,
 ];
 
 const viewpoint = (lon, lat, y) => ({ ...project(lon, lat), y });

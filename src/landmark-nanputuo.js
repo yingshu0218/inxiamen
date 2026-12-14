@@ -1,4 +1,4 @@
-import { cylinder, prism, groundY, litSurface, ringRect } from './scenery-mesh.js';
+import { cylinder, prism, groundY, litSurface, ringRect, randomSource } from './scenery-mesh.js';
 import {
   localFrame,
   up,
@@ -10,6 +10,8 @@ import {
   sweptRoof,
 } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
+import { measuredPath, ribbon } from './measured-path.js';
+import { drawLandmarkPart, skipLandmarkRegistration } from './landmark-detail.js';
 
 // The OSM hall centres and the sides of the square release pond define this axis.
 const angle = 0.466;
@@ -17,7 +19,7 @@ const halls = [
   { center: [-3361, 4064], w: 25, d: 16, height: 5.8, roof: '#678b73' },
   { center: [-3341, 4026], w: 30, d: 23, height: 8.2, roof: '#527f73', double: true },
   { center: [-3318, 3983], w: 22, d: 22, height: 6.4, octagon: true },
-  { center: [-3298, 3943], w: 34, d: 20, height: 10, roof: '#668975', double: true },
+  { center: [-3306, 3956], w: 28, d: 18, height: 9, roof: '#797d65', double: true },
 ];
 const axis = localFrame(halls[1].center, angle);
 const pond = [-3382, 4117];
@@ -29,6 +31,28 @@ const granite = '#c4bbad',
   rail = '#d4cab5',
   wood = '#a64932',
   gold = '#d4aa60';
+const lotusPavilion = [-3456.1, 4105.2];
+const lotusShore = measuredPath([
+  [-3474,4133],[-3467,4119],[-3458,4111],[-3444,4107],[-3431,4107],[-3423,4115],
+  [-3418,4133],[-3410,4139],[-3404,4137],[-3389,4148],[-3382,4147],[-3373,4155],
+  [-3365,4156],[-3338,4143],[-3325,4142],[-3318,4146],[-3311,4159],
+]);
+const lotusCrossings = [
+  measuredPath([[-3467,4119],[-3458,4129],[-3448,4125],[-3435,4127],[-3421,4133]]),
+  measuredPath([[-3353,4150],[-3341,4158],[-3334,4161],[-3326,4159],[-3317,4150]]),
+];
+const forecourtLinks = [
+  measuredPath([[-3422,4095],[-3428,4100],[-3432,4108]]),
+  measuredPath([[-3351,4134],[-3348,4139],[-3338,4143]]),
+];
+const sideHalls = [
+  {center:[-3395,4016],w:22,d:8,roof:'#966a50'},
+  {center:[-3376,3986],w:19,d:8,roof:'#946549'},
+  {center:[-3331,3959],w:14,d:11,roof:'#826751'},
+  {center:[-3309,4036],w:17,d:8,roof:'#88785c',crosswise:true},
+  {center:[-3288,4013],w:23,d:10,roof:'#8a765e',crosswise:true},
+  {center:[-3318,4072],w:10,d:8,roof:'#92664e'},
+];
 export function templeReserved(x, z) {
   if (x < -3435 || x > -3246 || z < 3895 || z > 4148) return false;
   return (
@@ -225,6 +249,45 @@ export const templePlantings = [-60, -18, 22, 57].flatMap((v) =>
   [-1, 1].map((side) => [...axis(side * 17.8, v), 0.85, false])
 );
 
+function buildLotusCourt(batch, geo, index) {
+  const lake = geo.waterAt(-3400,4173);
+  if (!lake) return;
+  const near = batch.landmarkTier===undefined || batch.landmarkTier===2;
+  const level = (x,z) => Math.max(lake.h + .55, groundY(geo,x,z) + .21);
+  const plinth = localFrame(lotusPavilion, angle);
+  const pad = ellipse(plinth, 0, 0, 4.05, 4.05, 12);
+  const y = terrace(batch, geo, pad, .24, '#c6b8a2');
+  for (const [x,z] of ellipse(plinth,0,0,2.4,2.4,8))
+    cylinder(batch,x,z,y,y+2.55,.13,.12,wood,6);
+  cylinder(batch,...lotusPavilion,y+2.47,y+4.35,3.55,.35,'#98755e',12,angle,litSurface.glazedTile);
+  index.add(pad,y+4.35);
+
+  for (const [i, path] of [lotusShore,...lotusCrossings].entries()) {
+    const rows = path.sections(2.8), width = i ? .83 : 1.28;
+    ribbon(batch,rows,-width,width,level,'#c7b9a2',litSurface.stone);
+    for (const side of i ? [-1,1] : [1]) {
+      const points = rows.map(row=>[row.x+side*width*row.rx,row.z+side*width*row.rz]);
+      pathTube(batch,points.map(p=>up(p,level(...p)+.75)),.09,rail,5);
+      for (let j = 0; j < points.length; j += 2) {
+        const [x,z] = points[j], y = level(x,z);
+        cylinder(batch,x,z,y-.15,y+.84,.11,.11,granite,6);
+      }
+    }
+  }
+  for (const path of forecourtLinks)
+    ribbon(batch,path.sections(1.7),-1.35,1.35,level,'#c7b9a2',litSurface.stone);
+  const random = randomSource(10463);
+  for (const [x0,z0] of [[-3452,4147],[-3428,4149],[-3401,4165],[-3360,4171],[-3344,4173]]) {
+    for (let i=0;i<(near?36:12);i++) {
+      const x=x0+(random()-.5)*18, z=z0+(random()-.5)*11;
+      if (geo.waterAt(x,z)!==lake) continue;
+      const radius=.32+random()*.36;
+      const leaf = ellipse(localFrame([x,z]),0,0,radius,radius*.85,7);
+      batch.top(leaf.map(p=>up(p,lake.h+.21)),i%3===0?'#687c41':'#526b3e');
+    }
+  }
+}
+
 export function buildNanputuo(batch, geo, lamps, index) {
   // Contoured paving joins the raised plinths. A narrow granite aisle stays
   // visible between the gates, with small enclosed gardens on either side.
@@ -232,22 +295,20 @@ export function buildNanputuo(batch, geo, lamps, index) {
     const p = axis(u, v);
     return up(p, groundY(geo, ...p) + 0.46);
   };
-  for (let u = -44; u < 44; u += 4)
+  for (let u = -36; u < 36; u += 4)
     for (let v = -101; v < 71; v += 4) {
       const garden =
         Math.abs(u) > 12 && Math.abs(u) < 24 && [-58, -20, 22, 59].some((m) => Math.abs(v - m) < 7);
       const tone = garden ? '#899566' : Math.abs(u + 2) < 5 ? '#c6b89f' : '#b8aa90';
       batch.top([paving(u, v), paving(u + 4, v), paving(u + 4, v + 4), paving(u, v + 4)], tone, 17);
     }
-  for (const side of [-1, 1])
-    for (const v of [-70, -53, -23, -6, 24, 41]) {
-      const xy = localFrame(axis(36 * side, v), angle + Math.PI / 2);
-      const ring = rect(xy, 0, 0, 16.3, 8),
-        y = terrace(batch, geo, ring, 0.62);
-      prism(batch, ring, y, y + 3.7, '#bb8867', '#a78a67', litSurface.portico);
-      sweptRoof(batch, xy, 0, 0, 17.6, 9.8, y + 3.6, 2.3, '#72877a', '#c0a47c', 0.58);
-      index.add(ring, y + 7.1);
-    }
+  for (const {center,w,d,roof,crosswise} of sideHalls) {
+    const xy = localFrame(center, angle + (crosswise ? Math.PI/2 : 0));
+    const ring = rect(xy,0,0,w,d), y = terrace(batch,geo,ring,.35);
+    prism(batch,ring,y,y+3.45,'#bc8b72','#a78a67',litSurface.portico);
+    sweptRoof(batch,xy,0,0,w+1.25,d+1.4,y+3.42,2.1,roof,'#c6a889',.55);
+    index.add(ring,y+5.9);
+  }
   // Colonnaded side galleries frame the central patios.
   for (const sign of [-1, 1])
     for (const [v, length] of [
@@ -302,4 +363,6 @@ export function buildNanputuo(batch, geo, lamps, index) {
   }
   for (const hall of halls) mainHall(batch, geo, lamps, index, hall);
   for (const p of pagodas) pagoda(batch, geo, lamps, index, p);
+  drawLandmarkPart(batch,'莲花池曲岸与池上步道',(part,first)=>
+    buildLotusCourt(part,geo,first ? index : skipLandmarkRegistration),1.85);
 }

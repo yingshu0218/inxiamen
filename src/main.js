@@ -1,14 +1,26 @@
 import { Vector3 } from 'three';
-import { stations, tourStops, islandViews, sunlightView, crossingViews, airportViews, venueViews, nearbyStation, lightFlightPlace } from './route.js';
+import { readViewTime, setViewTime } from './view-clock.js';
+import { cameraLink, decodeCamera, encodeCamera } from './camera-link.js';
+import { unproject, stations, tourStops, islandViews, sunlightView, crossingViews, airportViews, venueViews, nearbyStation, lightFlightPlace } from './route.js';
 import { northInscriptionViews } from './north-inscription-layout.js';
 import { summitLevel } from './sunlight-layout.js';
 import { arrivalStops } from './airliner-arrival.js';
 import { brtDetailViews, brtViews } from './brt-layout.js';
 import { clockText, lightPresetMinute } from './atmosphere.js';
+import { weatherModes } from './weather-presets.js';
 import { cameraNames } from './view.js';
 import { FlightSound } from './sound.js';
+import { AIRLINES, getAirline } from './airlines.js';
 import { cabinTracks } from './cabin-audio.js';
-import { chartLabelAt, chartPoint, drawChart, drawCompass, hydrateIcons, icon } from './interface-art.js';
+import { chartLabelAt, chartPoint, chartRouteAt, drawChart, drawCompass, hydrateIcons, icon } from './interface-art.js';
+import { bindTransportMenu, modeNames } from './transport-menu.js';
+import { createWeatherService, xiamenWeatherPoint } from './weather-service.js';
+import publicServiceSites from './public-service-sites.json' with { type:'json' };
+import { astronomyDay } from './celestial-clock.js';
+import { celestialEvents, celestialView } from './celestial-views.js';
+import { panoramaViews } from './island-panorama.js';
+import { commuteViews, commuteDemoDate, commuteDemoMinutes } from './commute-views.js';
+import { bindMapNavigation } from './map-navigation.js';
 
 const byId = (id) => document.getElementById(id);
 const gameRoot = byId('game'),
@@ -22,6 +34,12 @@ const status = byId('load-status'),
   brtDetails = byId('brt-views'),
   stick = byId('stick'),
   liftButtons = [...document.querySelectorAll('[data-thrust]')];
+const airlineSelect = byId('arrival-airline'), routeSelect = byId('arrival-route');
+const watchSelect = byId('watch-aircraft');
+const entry = new URLSearchParams(location.search);
+for (const airline of AIRLINES) airlineSelect.add(new Option(airline.name, airline.id));
+airlineSelect.value = AIRLINES.find(item => item.id === entry.get('airline'))?.id || 'xiamenair';
+if (entry.get('tour') === '787-full') routeSelect.value = '787-full';
 const sound = new FlightSound(),
   held = new Set(),
   touchCaptures = new Map(),
@@ -30,8 +48,95 @@ const coarse = matchMedia('(pointer:coarse)');
 const summitMarker = byId('summit-marker'), summitScreen = new Vector3();
 const overview = islandViews.find(site => site.frameIsland === 'gulangyu');
 summitMarker.onclick = () => chooseStation(sunlightView);
+const serviceTypeById = new Map(publicServiceSites.map(site => [site.id, site.kind]));
 const allStops = [...tourStops, ...arrivalStops, ...crossingViews, ...northInscriptionViews, ...airportViews, ...venueViews, ...brtViews, ...brtDetailViews];
-let chartAirliner = false;
+const citySites = [...new Map([...tourStops, ...venueViews, ...crossingViews, ...airportViews]
+  .filter(site => !site.airliner && Number.isFinite(site.x) && Number.isFinite(site.z))
+  .map(site => [site.id, site])).values()];
+const cityOverviewSites = citySites.filter(site => site.chartName || stations.includes(site) || crossingViews.includes(site));
+const mapPlaceSelect = byId('map-place-select'), mapSiteType = byId('map-site-type');
+const mapPlaceSearch = byId('map-place-search');
+const normalizeMapQuery = text => text.normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+function populateMapSites() {
+  const group = mapSiteType.value;
+  const query = normalizeMapQuery(mapPlaceSearch.value);
+  const sites = citySites.filter(site => (!group || serviceTypeById.get(site.id) === group) &&
+    (!query || [site.name, site.chartName, ...(site.aliases ?? [])].some(name => name && normalizeMapQuery(name).includes(query))));
+  mapPlaceSelect.replaceChildren(new Option(sites.length ? '选择地点' : '未找到地点', ''), ...sites
+    .toSorted((a,b) => a.name.localeCompare(b.name, 'zh-Hans')).map(site => new Option(site.name, site.id)));
+}
+populateMapSites();
+mapPlaceSearch.oninput = populateMapSites;
+mapSiteType.onchange = () => {
+  populateMapSites();
+  renderCharts();
+};
+let chartAirliner = false, chartKind = 'route', selection, terrainBounds;
+const mapSelections = new Map();
+let mapWeatherService, sceneWeatherService, appliedWeatherPoint, queriedSelection;
+const sameWeatherPoint = (a,b) => a && b && a.lat === b.lat && a.lon === b.lon && a.name === b.name;
+function weatherText(snapshot) {
+  if (!snapshot || snapshot.status === 'loading') return '正在获取当地天气…';
+  const w = snapshot.weather;
+  if (!w) return '当地天气暂不可用，使用游戏模拟天气。';
+  const details = [snapshot.status === 'cached' ? '缓存' : '在线',
+    snapshot.source.name + ' 模型预报', snapshot.source.resolutionKm + ' 公里网格', '北京时间 ' + w.validLocal,
+    w.label, Number.isFinite(w.temperatureC) ? w.temperatureC.toFixed(0) + '°C' : '',
+    '云量 ' + Math.round(w.cloud*100) + '%'];
+  return details.filter(Boolean).join(' · ');
+}
+function mapWeatherClient() {
+  if (mapWeatherService) return mapWeatherService;
+  mapWeatherService = createWeatherService();
+  mapWeatherService.subscribe(snapshot => {
+    if (!sameWeatherPoint(snapshot.point, queriedSelection?.point)) return;
+    queriedSelection.snapshot = snapshot;
+    if (selection === queriedSelection && mapIsOpen()) renderSelection();
+  });
+  return mapWeatherService;
+}
+function applySelectedWeather(pick) {
+  appliedWeatherPoint = pick?.point ?? xiamenWeatherPoint;
+  game.atmosphere.state.mode = 'live';
+  if (!sceneWeatherService) {
+    sceneWeatherService = createWeatherService();
+    sceneWeatherService.subscribe(snapshot => {
+      game.atmosphere.setWeatherSnapshot(snapshot);
+      if (activePanel === 'environment') syncEnvironment();
+    });
+  }
+  sceneWeatherService.selectPoint(appliedWeatherPoint);
+  const snapshot = sceneWeatherService.getSnapshot();
+  if (pick?.snapshot?.weather && !snapshot.weather)
+    game.atmosphere.setWeatherSnapshot(pick.snapshot);
+  else game.atmosphere.setWeatherSnapshot(snapshot);
+}
+function stopSceneWeather() {
+  sceneWeatherService?.dispose();
+  sceneWeatherService = null;
+  appliedWeatherPoint = null;
+}
+window.addEventListener('pagehide', event => {
+  // A return to the in-page lobby remains warm. Only navigation away from
+  // this document can freeze or discard the world and its resolved promise.
+  if (event.persisted && (inFlight || starting)) {
+    game?.freezePage();
+    return;
+  }
+  game?.dispose();
+  game = loadingGame = null;
+  if (!event.persisted) {
+    mapWeatherService?.dispose();
+    stopSceneWeather();
+  }
+});
+window.addEventListener('pageshow', event => {
+  if (!event.persisted) return;
+  game?.thawPage();
+  if (inFlight) syncPause();
+});
+const viewKey = () => chartKind === 'city' ? 'city' : chartAirliner ? 'arrival' : 'island';
+const mapIsOpen = () => activePanel === 'city' || activePanel === 'map';
 let game,
   loadingGame,
   islands,
@@ -45,6 +150,9 @@ reliefChart.onload=renderCharts;
 reliefChart.src='/geo/relief-chart.webp';
 const regionalChart = new Image();
 regionalChart.onload = renderCharts;
+const mapNavigation = bindMapNavigation(chart, {
+  in: byId('chart-zoom-in'), out: byId('chart-zoom-out'), reset: byId('chart-reset'),
+}, renderCharts, visitChartPoint);
 hydrateIcons();
 const musicChoice = byId('cabin-music-choice');
 for (const track of cabinTracks) musicChoice.add(new Option(track.title, track.file));
@@ -59,45 +167,112 @@ function syncSound() {
     const cap = el.querySelector('.sound-caption');
     if (cap) cap.textContent = sound.enabled ? '声音已开启' : '声音已关闭';
   }
+  byId('flight-volume').value = Math.round(sound.volume * 100);
   musicChoice.value = sound.musicChoice;
   byId('cabin-speech').checked = sound.speechEnabled;
-  byId('replay-speech').disabled = !sound.speechEnabled || !sound.enabled;
+  byId('replay-speech').disabled = !sound.canReplaySpeech(game?.flight);
 }
 function renderCharts() {
   if (!islands) return;
   const exploring = !!(inFlight && game.rig.free.active);
   const free = exploring && game.rig.free;
-  const viewer = exploring ? { x: free.position.x, z: free.position.z, heading: free.heading } : game?.flight;
+  const viewer = exploring ? { x: free.position.x, z: free.position.z, heading: free.heading } : game?.watched ?? game?.flight;
   if (!inFlight) drawChart(homeMap, islands);
   if (inFlight && !hiddenHud) drawChart(mini, islands, viewer, false, null, !!viewer.airliner, exploring);
-  if (activePanel === 'map') {
-    const marker = inFlight && !!viewer.airliner === chartAirliner ? viewer : null;
-    drawChart(chart, islands, marker, true, chartAirliner ? regionalChart : reliefChart, chartAirliner, exploring,
-      !chartAirliner && brtDetails.open);
+  if (mapIsOpen()) {
+    const marker = !inFlight ? null : chartKind === 'city' ? viewer :
+      game.watched?.mode === 'air' ? game.watched : game.flight;
+    const cityOverview = mapNavigation.view.zoom >= 1.95 ? citySites : cityOverviewSites;
+    const services = mapSiteType.value;
+    const sites = services ? citySites.filter(site => serviceTypeById.get(site.id) === services) :
+      brtDetails.open ? [...cityOverview, ...brtViews] : cityOverview;
+    drawChart(chart, islands, marker, true, chartAirliner ? regionalChart : reliefChart, chartAirliner, inFlight,
+      chartKind === 'city' && brtDetails.open, mapNavigation.view, {kind:chartKind, sites, selection});
   }
 }
-function selectChart(airliner) {
-  const exploring = !!(inFlight && game.rig.free.active);
-  chartAirliner = !exploring && !!airliner;
+function aircraftLabel(aircraft) {
+  return [aircraft.flightNumber, aircraft.airlineName, aircraft.typeLabel].filter(Boolean).join(' · ');
+}
+const renderTransport = bindTransportMenu(byId, allStops, brtViews, () => game, chooseStation, (mode, id) => {
+  clearInput();
+  if (game.watchTransport(mode, id)) closePanel();
+  else renderTransport();
+});
+let watchOptions = '', timetableRows = '';
+function renderTraffic() {
+  if (activePanel === 'transport') return renderTransport();
+  if (mapIsOpen()) {
+    const aircraft = game.traffic.getActiveAircraft().filter(plane => plane.phase !== 'parked');
+    const signature = (game.flight ? 'flight|' : 'free|') + aircraft.map(plane => plane.id).join('|');
+    if (watchOptions !== signature || watchSelect.disabled !== !aircraft.length) {
+      watchOptions = signature;
+      const placeholder = aircraft.length ? (game.flight ? '原飞行视角' : '自由摄影') : '暂无活动飞机';
+      watchSelect.replaceChildren(new Option(placeholder, ''), ...aircraft.map(plane =>
+        new Option(aircraftLabel(plane) + ' · ' + plane.route, plane.id)));
+      watchSelect.disabled = !aircraft.length;
+    }
+    const watchedAir = game.watched?.mode === 'air' ? game.watchId : '';
+    if (watchSelect.value !== watchedAir) watchSelect.value = watchedAir;
+    return;
+  }
+  byId('traffic-clock').textContent = game.trafficClock;
+  const rows = game.traffic.getTimetable();
+  const signature = rows.map(row => row.id + ':' + row.status).join('|');
+  if (signature === timetableRows) return;
+  timetableRows = signature;
+  const body = byId('traffic-times');
+  body.replaceChildren();
+  for (const row of rows) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = row.scheduledTime;
+    tr.insertCell().textContent = row.kind === 'arrival' ? '进港' : '出港';
+    const route = tr.insertCell();
+    route.textContent = row.route;
+    const airline = document.createElement('small');
+    airline.textContent = aircraftLabel(row);
+    route.append(airline);
+    tr.insertCell().textContent = row.status;
+  }
+}
+function selectChart(kind, airliner = false) {
+  chartKind = kind;
+  const city = kind === 'city';
+  chartAirliner = !city && !!airliner;
+  selection = mapSelections.get(viewKey());
   if (chartAirliner && !regionalChart.src) regionalChart.src = '/geo/arrival-coast.webp';
-  byId('map-routes').hidden = exploring;
-  byId('station-list').hidden = chartAirliner;
-  byId('arrival-list').hidden = !chartAirliner;
-  byId('crossing-views').hidden = chartAirliner;
-  byId('venue-views').hidden = chartAirliner;
-  brtDetails.hidden = chartAirliner;
-  chart.classList.toggle('can-jump', exploring);
-  chart.setAttribute('aria-label', chartAirliner ? '厦航 787 高崎 05 跑道进近航线图，向上为北' : '厦门环岛航线图，向上为北');
-  byId('map-note').textContent = exploring
-    ? '点地图前往任意位置，或选下方机位。飞机留在原处。'
-    : chartAirliner ? '沿 ENVEN-8X 经杏林、海沧飞抵高崎 05 跑道。选择航段即可直接进入。'
-      : '选择观景机位自由取景，或从环岛航线的一段开始飞行。';
-  for (const button of byId('station-list').querySelectorAll('button'))
-    button.setAttribute('aria-label', exploring || button.dataset.view ? '前往' + button.dataset.place : '从' + button.dataset.place + '开始');
+  byId('city-tab').setAttribute('aria-pressed', String(city));
+  byId('route-tab').setAttribute('aria-pressed', String(!city));
+  byId('watch-choice').hidden = byId('open-timetable').hidden = !inFlight || city;
+  byId('start-aircraft-watch').hidden = inFlight || city;
+  byId('copy-view').hidden = !inFlight || !game.rig.free.active;
+  byId('view-result').hidden = true;
+  byId('map-routes').hidden = city;
+  byId('map-place-list').hidden = !city;
+  byId('station-list').hidden = city || chartAirliner;
+  byId('arrival-list').hidden = city || !chartAirliner;
+  for (const id of ['crossing-views', 'venue-views', 'airport-views', 'brt-views']) byId(id).hidden = !city;
+  chart.classList.add('can-jump');
+  chart.setAttribute('aria-label', city ? '厦门城市地图，向上为北' : chartAirliner ? '787 高崎进近航线图，向上为北' : '厦门环岛航线图，向上为北');
+  byId('map-note').textContent = city
+    ? '选地标或空白处，查看坐标、天气或飞往。键盘可用方向键移动地图，Enter 选中心。'
+    : '点航点或沿航线选位置。航段列表可查看已有飞行入口。';
+  byId('map-key').replaceChildren(...(city
+    ? [['#c3f0e1', '观景地标'], ['#ffe5b6', '城市地点'], ['#a5efdc', '当前位置']]
+    : [[chartAirliner ? '#9fe4ee' : '#f0c882', '航线'], [chartAirliner ? '#c3f0e1' : '#ffe5b6', '航点'], ['#ffbd6e', '飞机']]).map(([color, label]) => {
+    const item = document.createElement('span');
+    item.style.setProperty('--key-color', color);
+    item.textContent = label;
+    return item;
+  }));
   for (const b of byId('map-routes').children)
     b.setAttribute('aria-pressed', String((b.dataset.route === '787') === chartAirliner));
-  renderCharts();
+  renderSelection();
+  mapNavigation.reset();
 }
+fetch('/geo/manifest.json').then(r => r.ok ? r.json() : null).then(bounds => {
+  terrainBounds = bounds;
+  if (mapIsOpen()) renderSelection();
+}).catch(() => {});
 fetch('/geo/islands.json')
   .then((r) => (r.ok ? r.json() : null))
   .then((d) => {
@@ -130,17 +305,23 @@ function updateHUD() {
   const f = game.flight,
     w = game.atmosphere.state,
     free = game.rig.free,
-    exploring = !!free.active;
-  const caption = f.airliner && !exploring ? sound.cabinCaption : '';
+    exploring = !!free.active,
+    watched = game.watched,
+    detached = exploring || !!watched;
+  // Replace only changed poses. A map jump contributes exactly one history entry.
+  if (!starting && !restoring && exploring && !game.orbiting && lastPose && performance.now()-lastPoseWrite > 480 &&
+      encodeCamera(free) !== lastPose) rememberView();
+  const caption = f?.airliner && !detached ? sound.cabinCaption : '';
   const captionEl = byId(activePanel === 'arrived' ? 'parked-caption' : 'cabin-track');
   if (captionEl.textContent !== caption) captionEl.textContent = caption;
+  if (f?.airliner) byId('replay-speech').disabled = !sound.canReplaySpeech(f);
   const needsAudio = !sound.enabled || sound.ctx?.state !== 'running';
   if (activePanel === 'arrived') {
     byId('parked-enable-audio').hidden = !needsAudio;
     byId('parked-mute').hidden = needsAudio;
     return;
   }
-  const position = exploring ? free.position : f;
+  const position = exploring ? free.position : watched ?? f;
   const markSummit = exploring && free.name === overview.name && !hiddenHud;
   if (markSummit) {
     summitScreen.set(sunlightView.x,summitLevel+1,sunlightView.z).project(game.camera);
@@ -153,19 +334,26 @@ function updateHUD() {
   } else summitMarker.hidden = true;
   const nearest = nearbyStation(position.x, position.z);
   const nearby = nearest.gap < 3000 ? nearest.station.name : '厦门近海';
-  const place = exploring ? free.name ?? nearby : f.airliner ? f.place :
+  // A raw camera point identifies the eye, not the nearest POI or what
+  // the user is looking at. Only show a name on an explicit station visit.
+  const place = exploring ? free.name ?? '自由机位' : watched ? watched.airportName ?? nearby : f?.airliner ? f.place :
     lightFlightPlace(f, game.departurePlace, nearby);
-  byId('location').textContent = place;
+  byId('location').textContent = watched && watched.mode !== 'air' ? watched.route || nearby : place;
+  byId('detach-camera').hidden = !watched || !f;
+  hud.querySelector('.instruments').hidden = exploring;
   byId('phase').textContent =
-    exploring ? '自由移动 · 飞行已暂停' : f.airliner ? '厦航 787-9 · ' + phases[f.phase] :
-      (f.assisted ? '飞行辅助' : phases[f.phase]) + ' · ' + (f.autopilot ? '自动驾驶' : '手动驾驶');
+    game.orbiting ? '自动环绕 · 可环顾和缩放' : exploring ? (!f ? '自由摄影' : f.arrived ? '自由移动 · 原航班已停稳' : '自由移动 · 原航班继续') :
+      watched ? '观看' + modeNames[watched.mode] + ' · ' + watched.label + (watched.underground ? ' · 地下段地表跟随' : '') :
+      f?.airliner ? getAirline(f.airline).name + ' 787-9 · ' + phases[f.phase] :
+      (f.assisted ? '飞行辅助' : phases[f.phase]) + ' · ' + (f?.autopilot ? '自动驾驶' : '手动驾驶');
   byId('cabin-track').hidden = !caption;
-  byId('enable-cabin-audio').hidden = exploring || !f.airliner || !needsAudio;
-  byId('speed-name').textContent = exploring ? '移速' : f.grounded ? '地速' : '空速';
-  byId('speed').textContent = Math.round((exploring ? free.speed : f.speed) * 3.6);
-  byId('alt').textContent = Math.round(exploring ? free.position.y : f.altitude);
-  byId('throttle').textContent = Math.round(f.throttle * 100);
-  byId('touch-power').textContent = exploring ? free.rate + '×' : Math.round(f.throttle * 100) + '%';
+  byId('enable-cabin-audio').hidden = detached || !f?.airliner || !needsAudio;
+  byId('speed-name').textContent = exploring ? '移速' : ['ferry','vessel'].includes(watched?.mode) ? '航速' : (watched && watched.mode !== 'air') || (watched ?? f).grounded ? '地速' : '空速';
+  byId('speed').textContent = watched ? watched.speed == null ? '—' : Math.round(watched.speed * 3.6) :
+    Math.round((exploring ? free.speed : f.speed) * 3.6);
+  byId('alt').textContent = Math.round(exploring ? free.position.y : (watched ?? f).altitude);
+  byId('throttle').textContent = Math.round((f?.throttle ?? 0) * 100);
+  byId('touch-power').textContent = exploring ? free.rateLabel : Math.round((f?.throttle ?? 0) * 100) + '%';
   byId('clock').textContent = clockText(w.minute);
   byId('weather').textContent = w.weather;
   const lightIcon = byId('weather-button').querySelector('[data-icon]');
@@ -174,33 +362,35 @@ function updateHUD() {
     lightIcon.dataset.icon = symbol;
     lightIcon.innerHTML = icon(symbol);
   }
-  byId('autopilot').setAttribute('aria-pressed', String(f.autopilot));
-  byId('autopilot').hidden = exploring || !!f.airliner;
+  byId('autopilot').setAttribute('aria-pressed', String(f?.autopilot));
+  byId('autopilot').hidden = detached || !!f?.airliner;
   const rate=game.playbackRate;
-  byId('play-rate').hidden = exploring || rate===null;
-  if (rate!==null) byId('play-rate-label').textContent = (f.airliner?'播放 ':'航拍 ')+rate+'×';
+  byId('play-rate').hidden = detached || rate===null;
+  if (rate!==null) byId('play-rate-label').textContent = (f?.airliner?'播放 ':'航拍 ')+rate+'×';
   byId('camera-name').textContent = cameraNames[game.rig.mode];
-  byId('camera').hidden = exploring;
+  byId('camera').hidden = detached;
   const explore = byId('explore');
-  explore.setAttribute('aria-pressed', String(exploring));
-  explore.title = exploring ? '返回飞行（F）' : '自由移动（F）';
-  byId('explore-label').textContent = exploring ? '返回飞行' : '自由移动';
-  byId('explore-rate').hidden = !exploring;
-  byId('explore-rate-label').textContent = '移速 ' + free.rate + '×';
+  explore.setAttribute('aria-pressed', String(detached));
+  const exploreLabel = f ? (detached ? '返回飞行' : '自由摄影') : (watched || game.orbiting ? '自由摄影' : '返回大厅');
+  explore.title = exploreLabel + '（F）';
+  byId('explore-label').textContent = exploreLabel;
+  byId('explore-rate').hidden = !exploring || game.orbiting;
+  byId('explore-rate-label').textContent = '移速 · ' + free.rateLabel;
   const mobile = coarse.matches;
-  const showStick = mobile && (exploring || !f.autopilot);
-  gameRoot.classList.toggle('free-mode', exploring);
+  const showStick = mobile && !game.orbiting && (exploring || (!detached && !f?.autopilot));
+  gameRoot.classList.toggle('free-mode', detached);
   gameRoot.classList.toggle('touch-mode', showStick);
   hud.querySelector('.touch-flight').hidden = !showStick;
   stick.setAttribute('aria-label', exploring ? '方向杆，平移相机' : '方向杆，上下俯仰、左右转弯');
   byId('touch-axis-name').textContent = exploring ? '升降' : '油门';
   liftButtons[0].setAttribute('aria-label', exploring ? '升高' : '加油门');
   liftButtons[1].setAttribute('aria-label', exploring ? '降低' : '减油门');
-  byId('touch-brake').hidden = exploring || !f.grounded;
+  byId('touch-brake').hidden = exploring || !f?.grounded;
   if (!hiddenHud) {
-    drawCompass(byId('compass'), exploring ? free.heading : f.heading);
+    drawCompass(byId('compass'), exploring ? free.heading : (watched ?? f).heading);
     renderCharts();
   }
+  if (isLivePanel(activePanel)) renderTraffic();
 }
 function updateInput() {
   if (!game) return;
@@ -208,6 +398,8 @@ function updateInput() {
     Number(positive.some((k) => held.has(k))) - Number(negative.some((k) => held.has(k)));
   const limit = (v) => Math.max(-1, Math.min(1, v));
   const free = game.rig.free;
+  if (game.watched) return;
+  if (game.orbiting) return;
   if (free.active) {
     Object.assign(free.input, {
       forward: limit(axis(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']) + touch.pitch),
@@ -244,7 +436,7 @@ async function ensureGame() {
           updateHUD,
           () => {
             byId('trip-summary').textContent =
-              (game.flight.airliner ? '厦航 787-9 已从 05 跑道滑入高崎机场机坪并停稳。本段飞行 ' : '已在高崎机场停稳。本次飞行 ') +
+              (game.flight.airliner ? getAirline(game.flight.airline).name + ' 787-9 已从 05 跑道滑入高崎机场机坪并停稳。本段飞行 ' : '已在高崎机场停稳。本次飞行 ') +
               (game.flight.elapsed / 60).toFixed(1) +
               ' 分钟，航程 ' +
               game.flight.km.toFixed(1) +
@@ -267,14 +459,54 @@ async function ensureGame() {
       });
   return loadingGame;
 }
-async function launch(id, lightPreset, { deferAudio = false, restart = false } = {}) {
+let lastPose, lastPoseWrite = 0, flightURL, pendingNavigation;
+function viewURL() {
+  const free = game.rig.free;
+  const place = free.name && allStops.find(s => s.name === free.name)?.id;
+  return cameraLink(location.href, free, place);
+}
+function rememberView(push = false) {
+  const url = viewURL();
+  lastPose = url.searchParams.get('cam');
+  lastPoseWrite = performance.now();
+  if (url.href !== location.href) history[push ? 'pushState' : 'replaceState'](null, '', url);
+}
+function visitFromMap(point) {
+  if (game.flight && !flightURL) flightURL = location.href;
+  lastPose = undefined;
+  game.visit(point);
+  rememberView(true);
+}
+byId('copy-view').onclick = async () => {
+  const result = byId('view-result');
+  const url = setViewTime(viewURL(),game.atmosphere.state).href;
+  result.hidden = false;
+  try {
+    await navigator.clipboard.writeText(url);
+    result.textContent = '已复制当前机位，可粘贴到浏览器打开。';
+  } catch {
+    const field = document.createElement('input');
+    field.value = url;
+    field.readOnly = true;
+    field.setAttribute('aria-label','机位链接');
+    field.style.width = '100%';
+    result.replaceChildren('请手动复制机位链接',field);
+    field.select();
+  }
+};
+async function launch(id, lightPreset, { deferAudio = false, restart = false, cameraPoint, localWeather, panoramaView, still = false, celestialEvent } = {}) {
   if (starting) return;
-  const station = allStops.find((s) => s.id === id) || stations[0];
+  const panoramic = id === 'panorama';
+  const independent = panoramic || id === 'free';
+  const station = allStops.find(s => s.id === (independent ? 'yundang-west-theatre' : id)) || stations[0];
+  const airline = airlineSelect.value;
+  airlineSelect.disabled = routeSelect.disabled = true;
   starting = true;
+  performance.mark('xm-launch');
   clearInput();
-  if (!deferAudio) {
+  if (!independent && !deferAudio) {
     sound.unlock();
-  } else {
+  } else if (!independent) {
     // Deep links can start a flight before the first user gesture.
     const pending = new AbortController();
     const enableAudio = () => {
@@ -285,13 +517,49 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false } =
       window.addEventListener(gesture, enableAudio, { signal: pending.signal });
   }
   status.classList.remove('error');
-  status.textContent = '正在准备飞行…';
+  status.textContent = independent ? '正在准备自由摄影…' : '正在准备飞行…';
   for (const button of lobby.querySelectorAll('.depart-actions button')) button.disabled = true;
   try {
     const sim = await ensureGame();
-    const departure = station.distance === undefined ? stations[0] : station;
+    if (celestialEvent) {
+      cameraPoint = celestialView(astronomyDay(), celestialEvent, sim.geo);
+      if (!cameraPoint) {
+        status.textContent = '厦门今天没有可选的' + celestialEvents[celestialEvent] + '。';
+        return;
+      }
+    }
+    const trafficDemo = !inFlight && station.id === 'gaoqi-runway';
+    const departure = trafficDemo ? stations.find(stop => stop.id === 'wuyuan') :
+      station.distance === undefined ? stations[0] : station;
     const light = lightPreset ?? (!inFlight ? station.entryLight : undefined);
-    await sim.launch(departure, restart || !inFlight, light);
+    if (independent) sim.launchFree(cameraPoint ?? { station }, light, panoramic ? {
+      seconds: Object.hasOwn(panoramaViews, panoramaView) ? panoramaViews[panoramaView] : 0, play: !still,
+    } : undefined);
+    else await sim.launch(departure, restart || !inFlight, light, airline, { trafficDemo, initialView:station.view ? station : null });
+    const url = new URL(location.href);
+    flightURL = null;
+    lastPose = undefined;
+    if (independent && cameraPoint && !celestialEvent && !cameraPoint.day) {
+      rememberView(!deferAudio);
+    } else if (independent) {
+      url.searchParams.delete('cam');
+      url.searchParams.delete('place');
+      if (!panoramic && !cameraPoint) lastPose = encodeCamera(sim.rig.free);
+      url.searchParams.set('tour', cameraPoint?.station?.commute ? cameraPoint.station.id : id);
+      if (!celestialEvent) url.searchParams.delete('sky');
+      url.searchParams.delete('airline');
+      history.replaceState(null, '', url);
+    } else if (station.airliner) {
+      url.searchParams.set('tour', station.id);
+      url.searchParams.set('airline', airline);
+      if (station.id === '787' || station.id === '787-full') routeSelect.value = station.id;
+      history.replaceState(null, '', url);
+    } else if (url.searchParams.has('airline')) {
+      url.searchParams.delete('airline');
+      url.searchParams.set('tour', station.id);
+      history.replaceState(null, '', url);
+    }
+    if (localWeather) applySelectedWeather(localWeather);
     if (sheet.open) sheet.close();
     activePanel = '';
     inFlight = true;
@@ -300,10 +568,15 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false } =
     hud.hidden = false;
     byId('show-hud').hidden = true;
     gameRoot.classList.toggle('airliner', !!station.airliner);
-    if (station.view) sim.visit({ station });
     updateHUD();
     status.textContent = '';
-    if (station.view) showExploreHint();
+    performance.mark('xm-controls');
+    requestAnimationFrame(()=>performance.mark('xm-next-frame'));
+    if (celestialEvent) showCelestialHint(celestialEvent, cameraPoint.eventMinute);
+    else if (sim.orbiting) showHint(coarse.matches
+      ? '单指环顾 · 双指缩放 · 自动环绕持续进行'
+      : '拖动环顾 · 滚轮缩放 · F 接管为自由摄影', 7200);
+    else if (independent || station.view) showExploreHint();
     else showHint(
       station.airliner
         ? (coarse.matches ? '自动进场中。点视角可换舷窗，双指缩放。' : '自动进场中。按 C 换舷窗，拖动环顾，H 隐藏仪表。')
@@ -329,15 +602,27 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false } =
       : '场景加载未完成，请点起飞重试。';
   } finally {
     starting = false;
+    airlineSelect.disabled = routeSelect.disabled = false;
     for (const button of lobby.querySelectorAll('.depart-actions button')) button.disabled = false;
+    if (pendingNavigation) {
+      const href = pendingNavigation;
+      pendingNavigation = null;
+      history.replaceState(null,'',href);
+      void restoreNavigation();
+    }
   }
 }
-function toLobby() {
+function toLobby(clearURL = true, retarget = false) {
+  const url = new URL(location.href);
+  for (const key of ['tour', 'airline', 'time', 'view', 'still', 'sky','cam','place','map','traffic','demoDay']) url.searchParams.delete(key);
+  if (clearURL) history.replaceState(null, '', url);
   inFlight = false;
   activePanel = '';
   if (sheet.open) sheet.close();
   clearInput();
-  game?.stop();
+  game?.stop({retarget});
+  if (appliedWeatherPoint) game.atmosphere.state.mode = 'natural';
+  stopSceneWeather();
   gameRoot.classList.remove('airliner', 'free-mode', 'touch-mode');
   hiddenHud = false;
   hud.hidden = true;
@@ -348,7 +633,7 @@ function toLobby() {
   byId('depart').focus({ preventScroll: true });
 }
 function togglePilot() {
-  if (!game || game.rig.free.active || game.flight.airliner || game.flight.arrived) return;
+  if (!game || game.rig.free.active || game.watched || game.flight.airliner || game.flight.arrived) return;
   game.flight.toggleAutopilot();
   clearInput();
   updateHUD();
@@ -356,25 +641,101 @@ function togglePilot() {
 }
 function showExploreHint() {
   showHint(coarse.matches
-    ? '方向杆平移，＋/− 升降，拖动画面环顾。点航线图前往景点。'
-    : 'WASD 平移 · E / Q 升降 · 拖动环顾 · Shift 加速 · M 前往景点', 7200);
+    ? '方向杆平移，＋/− 升降，拖动环顾。点移速可慢行，松手悬停。'
+    : 'WASD 平移 · E / Q 升降 · 拖动环顾 · 点移速慢行 · M 地图', 7200);
 }
 function toggleExplore() {
   if (!inFlight || starting || sheet.open) return;
   clearInput();
+  if (game.orbiting) {
+    game.takeOverPanorama();
+    rememberView(true);
+    return showExploreHint();
+  }
+  if (!game.flight && game.rig.free.active) return toLobby();
   game.toggleExplore();
   if (game.rig.free.active) showExploreHint();
-  else showHint('已返回原飞行视角', 2300);
+  else {
+    if (flightURL) history.pushState(null,'',flightURL);
+    flightURL = null;
+    showHint('已返回原飞行视角', 2300);
+  }
 }
 function chooseStation(station) {
-  if (inFlight && !starting && (station.view || game.rig.free.active)) {
+  if (inFlight && !starting) {
     const wasExploring = game.rig.free.active;
     clearInput();
-    game.visit({ station });
+    visitFromMap({ station });
     closePanel();
     if (!wasExploring) showExploreHint();
   } else launch(station.id);
 }
+function setMapSelection(point, station) {
+  if (!point || ![point.x, point.z].every(Number.isFinite)) return;
+  selection = {
+    ...point, station, name: station?.name ?? (chartKind === 'city' ? '地图选点' : '航线上选点'),
+    ...unproject(point.x, point.z),
+  };
+  mapSelections.set(viewKey(), selection);
+  renderSelection();
+  renderCharts();
+}
+function renderSelection() {
+  const card = byId('map-pick');
+  card.hidden = !selection;
+  if (!selection) return;
+  byId('map-place').textContent = selection.name;
+  byId('map-scope').textContent = selection.station?.locationNote ?? '';
+  byId('map-scope').hidden = !selection.station?.locationNote;
+  byId('map-coords').textContent = selection.latitude.toFixed(5) + '°N · ' + selection.longitude.toFixed(5) + '°E';
+  const bounds = terrainBounds;
+  const reachable = inFlight ? game.canVisit(selection) : bounds &&
+    selection.x >= bounds.xmin && selection.x <= bounds.xmax && selection.z >= bounds.zmin && selection.z <= bounds.zmax;
+  const fly = byId('map-fly');
+  fly.disabled = !reachable || starting;
+  fly.textContent = reachable ? '飞往此处' : '当前场景范围外';
+  byId('map-check-weather').disabled = selection.snapshot?.status === 'loading';
+  byId('map-weather').hidden = !selection.snapshot;
+  byId('map-weather').textContent = selection.snapshot ? weatherText(selection.snapshot) : '';
+  byId('map-fly').textContent = reachable && selection.snapshot?.weather ? '飞往并使用当地天气' : fly.textContent;
+}
+function chooseMapStation(station) {
+  if (chartKind === 'city') setMapSelection(station, station);
+  else chooseStation(station);
+}
+function visitChartPoint(clientX, clientY) {
+  if (starting || !islands) return;
+  const landmark = chartLabelAt(chart, clientX, clientY);
+  if (landmark) return setMapSelection(landmark, landmark);
+  const point = chartKind === 'city' ? chartPoint(chart, clientX, clientY, false, inFlight, mapNavigation.view) :
+    chartRouteAt(chart, clientX, clientY);
+  if (point) setMapSelection(point);
+}
+byId('map-check-weather').onclick = () => {
+  if (!selection) return;
+  queriedSelection = selection;
+  selection.point = { lat:selection.latitude, lon:selection.longitude, name:selection.name };
+  const service = mapWeatherClient();
+  service.selectPoint(selection.point);
+  const snapshot = service.getSnapshot();
+  if (sameWeatherPoint(snapshot.point, selection.point)) selection.snapshot = snapshot;
+  renderSelection();
+};
+byId('map-fly').onclick = () => {
+  if (!selection || starting) return;
+  const point = selection.station ? { station: selection.station } : { x:selection.x, z:selection.z };
+  const localWeather = selection.snapshot?.weather ? selection : undefined;
+  if (!inFlight) return launch('free', undefined, { cameraPoint:point, localWeather });
+  clearInput();
+  if (localWeather) applySelectedWeather(localWeather);
+  visitFromMap(point);
+  closePanel();
+  showExploreHint();
+};
+mapPlaceSelect.onchange = () => {
+  const site = citySites.find(s => s.id === mapPlaceSelect.value);
+  if (site) setMapSelection(site, site);
+};
 function toggleHUD() {
   hiddenHud = !hiddenHud;
   hud.hidden = hiddenHud;
@@ -382,33 +743,49 @@ function toggleHUD() {
   updateHUD();
 }
 const panelTitles = {
-  map: '观光航线',
+  map: '航线图',
+  city: '城市地图',
+  transport: '城市交通',
+  timetable: '高崎机场进出港时刻表',
   environment: '时间与天气',
   help: '飞行操作',
   pause: '飞行暂停',
   arrived: '欢迎回到高崎',
 };
+const isLivePanel = name => name === 'map' || name === 'city' || name === 'timetable' || name === 'transport';
+function syncPause() {
+  if (!game) return;
+  const arrivalAudio = activePanel === 'arrived' && !!game.flight?.airliner;
+  const explicitPause = activePanel === 'pause' ||
+    (activePanel && !isLivePanel(activePanel) && !arrivalAudio && !game.rig.free.active && !game.watched);
+  game.setPaused(document.hidden || !!explicitPause, arrivalAudio && !document.hidden);
+}
 function openPanel(name) {
-  if (starting || (!inFlight && !['help', 'map'].includes(name))) return;
+  if (starting || (!inFlight && !['help', 'map', 'city'].includes(name))) return;
   clearInput();
-  const jet = inFlight && game.flight.airliner;
-  const exploring = inFlight && game.rig.free.active;
-  const arrivalAudio = name === 'arrived' && jet;
+  const jet = inFlight && game.flight?.airliner;
+  const exploring = inFlight && (game.rig.free.active || game.watched);
   activePanel = name;
-  game?.setPaused(document.hidden || (!arrivalAudio && (!exploring || name === 'pause')), arrivalAudio);
-  for (const el of sheet.querySelectorAll('[data-panel]')) el.hidden = el.dataset.panel !== name;
+  game?.setMapOpen(inFlight && isLivePanel(name));
+  syncPause();
+  for (const el of sheet.querySelectorAll('[data-panel]')) el.hidden = el.dataset.panel !== (name === 'city' ? 'map' : name);
   byId('sheet-title').textContent = name === 'arrived' && jet ? '已抵达厦门' :
     name === 'pause' && exploring ? '自由移动已暂停' : panelTitles[name];
   if (!sheet.open) sheet.showModal();
-  if (name === 'map') selectChart(jet);
+  sheet.scrollTop = 0;
+  if (mapIsOpen()) selectChart(name === 'city' ? 'city' : 'route', jet);
+  if (isLivePanel(name) && inFlight) renderTraffic();
   if (name === 'arrived') {
-    byId('again').textContent = jet ? '再乘一次厦航 787' : '再次从高崎出发';
+    byId('again').textContent = jet ? '再次乘坐' + getAirline(game.flight.airline).name + ' 787' : '再次从高崎出发';
     byId('parked-cabin').hidden = !jet;
   }
   if (name === 'help') {
+    for (const el of sheet.querySelectorAll('.pilot-help')) el.hidden = !!exploring;
+    byId('help-cameras').parentElement.hidden = !!exploring;
+    byId('help-action').textContent = inFlight && !game.flight ? '自由摄影 / 返回大厅' : '自由摄影 / 返回飞行';
     byId('help-cameras').textContent = jet ? '机外 / 右窗 / 左窗 / 航拍' : '机外 / 座舱 / 航拍';
     byId('jet-reset-help').hidden = !jet;
-    byId('help-note').textContent = jet ? '客机自动进场。拖动环顾，双指或滚轮缩放。点播放速度可切换 1×、2× 和 4×。' :
+    byId('help-note').textContent = exploring ? '松手悬停。按 M 或点航线图，可前往地标或任意地图位置。' : jet ? '客机自动进场。拖动环顾，双指或滚轮缩放。点播放速度可切换 1×、2× 和 4×。' :
       '触屏可拖动方向杆驾驶，滑动画面环顾，双指缩放。自动驾驶可以接管起飞、观光和着陆。';
   }
   if (name === 'environment') {
@@ -422,9 +799,7 @@ function openPanel(name) {
       byId('location').textContent +
       ' · ' +
       clockText(game.atmosphere.state.minute) +
-      ' · 已飞行 ' +
-      game.flight.km.toFixed(1) +
-      ' 公里';
+      (game.flight ? ' · 已飞行 ' + game.flight.km.toFixed(1) + ' 公里' : ' · 自由摄影');
   }
 }
 function closePanel() {
@@ -434,7 +809,10 @@ sheet.addEventListener('close', () => {
   if (sheet.open) return;
   activePanel = '';
   clearInput();
-  if (inFlight) game.setPaused(document.hidden);
+  if (inFlight) {
+    game.setMapOpen(false);
+    syncPause();
+  }
 });
 sheet.addEventListener('click', (event) => {
   if (event.target === sheet) {
@@ -453,7 +831,7 @@ for (const b of document.querySelectorAll('[data-open]'))
   b.addEventListener('click', () => openPanel(b.dataset.open));
 for (const b of document.querySelectorAll('[data-return]')) b.addEventListener('click', closePanel);
 byId('depart').onclick = () => launch('airport');
-byId('jet-arrival').onclick = () => launch('787');
+byId('jet-arrival').onclick = () => launch(routeSelect.value);
 function enableCabinAudio() {
   if (sound.enabled) sound.unlock();
   else sound.toggle();
@@ -461,6 +839,7 @@ function enableCabinAudio() {
 }
 byId('enable-cabin-audio').onclick = enableCabinAudio;
 byId('parked-enable-audio').onclick = enableCabinAudio;
+byId('flight-volume').oninput = event => sound.setVolume(Number(event.target.value) / 100);
 musicChoice.onchange = () => sound.chooseMusic(musicChoice.value);
 byId('cabin-speech').onchange = (event) => {
   sound.setSpeech(event.target.checked);
@@ -468,13 +847,32 @@ byId('cabin-speech').onchange = (event) => {
 };
 byId('replay-speech').onclick = () => {
   sound.unlock();
-  sound.replaySpeech(game.flight.cabinStage);
+  sound.replaySpeech(game.flight);
   closePanel();
 };
-byId('tour').onclick = () => launch('beach');
+byId('free-flight').onclick = () => launch('free');
+byId('tour').onclick = () => launch('panorama');
 byId('night-tour').onclick = () => launch('bridge', 'night');
 byId('autopilot').onclick = togglePilot;
 byId('explore').onclick = toggleExplore;
+byId('detach-camera').onclick = () => {
+  clearInput();
+  game.detachCamera();
+  showExploreHint();
+};
+byId('start-aircraft-watch').onclick = async () => {
+  const approach = chartAirliner;
+  await launch('free', 'afternoon', { cameraPoint:{ station:airportViews.find(site => site.id === 'gaoqi-runway') } });
+  if (inFlight) {
+    openPanel('map');
+    if (approach) selectChart('route', true);
+    watchSelect.focus();
+  }
+};
+byId('open-transport').onclick = async () => {
+  if (!inFlight) await launch('gaoqi-runway');
+  if (inFlight) openPanel('transport');
+};
 byId('explore-rate').onclick = () => {
   game.rig.free.cycleRate();
   updateHUD();
@@ -483,21 +881,17 @@ byId('play-rate').onclick = () => {
   game.cyclePlayback();
   updateHUD();
 };
-for (const b of byId('map-routes').children) b.onclick = () => selectChart(b.dataset.route === '787');
-chart.addEventListener('click', (event) => {
-  const landmark=chartLabelAt(chart,event.clientX,event.clientY);
-  if (landmark) { chooseStation(landmark); return; }
-  if (!inFlight || !game.rig.free.active) return;
-  const point = chartPoint(chart, event.clientX, event.clientY, true);
-  const { xmin, xmax, zmin, zmax } = game.geo.bounds;
-  if (point.x < xmin || point.x > xmax || point.z < zmin || point.z > zmax) return;
-  game.visit(point);
+for (const b of byId('map-routes').children) b.onclick = () => selectChart('route', b.dataset.route === '787');
+watchSelect.onchange = () => {
+  if (!inFlight) return;
+  clearInput();
+  game.watchAircraft(watchSelect.value);
   closePanel();
-});
+};
 byId('camera').onclick = () => game.cycleCamera();
 byId('back-lobby').onclick = toLobby;
 byId('finish-trip').onclick = toLobby;
-byId('again').onclick = () => launch(game.flight.airliner ? '787' : 'airport', undefined, { restart: true });
+byId('again').onclick = () => launch(game.flight.airliner ? routeSelect.value : 'airport', undefined, { restart: true });
 byId('hide-hud').onclick = toggleHUD;
 byId('show-hud').onclick = toggleHUD;
 for (const b of document.querySelectorAll('.sound-toggle'))
@@ -514,7 +908,7 @@ for (const station of brtViews) {
   point.append(dot, station.name);
   button.append(point);
   button.setAttribute('aria-label', '前往 BRT ' + station.name + '观景位');
-  button.addEventListener('click', () => chooseStation(station));
+  button.addEventListener('click', () => chooseMapStation(station));
   byId('brt-list').append(button);
 }
 for (const [listId, stops] of [
@@ -532,7 +926,7 @@ for (const [listId, stops] of [
       '</small>';
     btn.dataset.place = station.name;
     btn.setAttribute('aria-label', station.view ? '前往' + station.name + '观景位' : '从' + station.name + '开始');
-    btn.onclick = () => chooseStation(station);
+    btn.onclick = () => chooseMapStation(station);
     const inscription = listId === 'crossing-list' && northInscriptionViews.find(view => view.parent === station.id);
     if (inscription) {
       const crossing = document.createElement('div');
@@ -543,7 +937,7 @@ for (const [listId, stops] of [
       closeup.dataset.inscription = inscription.id;
       closeup.textContent = inscription.label;
       closeup.setAttribute('aria-label', '前往' + inscription.name);
-      closeup.onclick = () => chooseStation(inscription);
+      closeup.onclick = () => chooseMapStation(inscription);
       crossing.append(btn, closeup);
       list.append(crossing);
     } else {
@@ -560,7 +954,7 @@ for (const [listId, stops] of [
         view.dataset.place = site.name;
         if (site.view) view.dataset.view = 'true';
         view.setAttribute('aria-label', site.view ? '前往' + site.name : '从' + site.name + '开始');
-        view.onclick = () => chooseStation(site);
+        view.onclick = () => chooseMapStation(site);
         views.append(view);
       }
       list.append(views);
@@ -578,15 +972,34 @@ function makeChoices(id, items, callback) {
   }
 }
 makeChoices('airport-views', airportViews.map(({ id, name }) => [id, name]),
-  (id) => chooseStation(airportViews.find(site => site.id === id)));
-function setMinute(minute) {
-  game.atmosphere.state.minute = minute;
+  (id) => chooseMapStation(airportViews.find(site => site.id === id)));
+function writeViewTime(preset) {
+  const update=href=>setViewTime(new URL(href),game.atmosphere.state,preset).href;
+  const url=update(location.href);
+  if(url!==location.href)history.replaceState(null,'',url);
+  if(flightURL)flightURL=update(flightURL);
+}
+function setMinute(minute,preset) {
+  game.setMinute(minute);
+  writeViewTime(preset);
   syncEnvironment();
   game.preview();
 }
 makeChoices('light-presets', [['afternoon', '午后'], ['sunset', '日落前'], ['blue', '蓝调时刻'], ['night', '厦门夜景']], (preset) =>
-  setMinute(lightPresetMinute(game.atmosphere.state.day, preset))
+  setMinute(lightPresetMinute(game.atmosphere.state.day, preset),preset)
 );
+function showCelestialHint(event, minute) {
+  showHint(celestialEvents[event] + ' · 北京时间 ' + clockText(minute) + ' · 可拖动与缩放', 6500);
+}
+makeChoices('celestial-events', Object.entries(celestialEvents), event => {
+  const view = celestialView(game.atmosphere.state.day, event, game.geo);
+  if (!view) return;
+  clearInput();
+  game.setMinute(view.minute);
+  game.visit(view);
+  closePanel();
+  showCelestialHint(event, view.eventMinute);
+});
 makeChoices(
   'rates',
   [
@@ -602,25 +1015,65 @@ makeChoices(
 );
 makeChoices(
   'weathers',
-  [
-    ['natural', '自然演变'],
-    ['clear', '晴朗'],
-    ['cumulus', '晴间积云'],
-    ['mist', '海雾'],
-    ['rain', '阵雨'],
-  ],
+  Object.entries(weatherModes),
   (v) => {
-    game.atmosphere.state.mode = v;
+    if (v === 'live') applySelectedWeather(appliedWeatherPoint ? { point:appliedWeatherPoint } : null);
+    else {
+      stopSceneWeather();
+      game.atmosphere.state.mode = v;
+    }
     syncEnvironment();
+    game.preview();
   }
 );
+makeChoices('commute-times', [['quiet','今天 14:45'], ['peak','今天 18:30'], ['demo','工作日示范 18:30']], key=>{
+  const weekday=key==='demo';
+  const date=weekday?new Date(commuteDemoDate+'T12:00:00+08:00'):new Date();
+  const view=commuteViews.find(s=>s.name===game.rig.free.name);
+  game.setCityDay(astronomyDay(date),commuteDemoMinutes[weekday?'peak':key]);
+  game.preview();
+  syncEnvironment();
+  if(!view)return;
+  if(!weekday){writeViewTime();rememberView();return;}
+  const url=viewURL();
+  url.searchParams.delete('cam');
+  url.searchParams.delete('place');
+  url.searchParams.set('tour',view.id);
+  url.searchParams.delete('time');
+  url.searchParams.delete('demoDay');
+  url.searchParams.set('traffic','peak');
+  history.replaceState(null,'',url);
+  lastPose=encodeCamera(game.rig.free);
+});
 function syncEnvironment() {
   const w = game.atmosphere.state;
+  const commute = byId('commute-comparison');
+  const view = game.rig.free.active && commuteViews.find(s => s.name === game.rig.free.name);
+  const section = view && game.scenery.commuteTraffic.getSections().find(s => s.id === view.commute);
+  commute.hidden = !section;
+  if (section) {
+    const meanSpeed = section.meanKmh===null ? '—' : Math.round(section.meanKmh)+' km/h';
+    byId('commute-stats').textContent = w.day.localDate+' · '+section.label+' · '+section.vehicles+' 辆 · 平均 '+meanSpeed+
+      ' · 最长队列 '+Math.round(section.queueMetres)+' 米 · 近 5 分钟通过 '+section.vehiclesLast5min+' 辆';
+  }
+  const current = byId('live-weather-info');
+  current.hidden = !appliedWeatherPoint;
+  if (appliedWeatherPoint) {
+    const snapshot = w.weatherSnapshot;
+    current.textContent = appliedWeatherPoint.name + ' · ' + (sameWeatherPoint(snapshot?.point, appliedWeatherPoint) ?
+      weatherText(snapshot) : '正在获取当地天气…');
+  }
   byId('time-range').value = Math.floor(w.minute);
   byId('time-value').textContent = clockText(w.minute);
   byId('sunset-label').textContent = '日落 ' + clockText(w.day.sunset);
   for (const b of byId('light-presets').children)
     b.setAttribute('aria-pressed', String(Math.floor(w.minute) === lightPresetMinute(w.day, b.dataset.value)));
+  byId('celestial-date').textContent = w.day.localDate + ' · 北京时间';
+  for (const b of byId('celestial-events').children) {
+    const event = b.dataset.value, minute = w.day[event];
+    b.disabled = !Number.isFinite(minute);
+    b.textContent = celestialEvents[event] + (b.disabled ? ' · 当日无' : ' ' + clockText(minute));
+  }
   for (const b of byId('rates').children)
     b.setAttribute('aria-pressed', String(Number(b.dataset.value) === w.rate));
   for (const b of byId('weathers').children)
@@ -664,7 +1117,7 @@ document.addEventListener('keydown', (event) => {
     event.altKey
   )
     return;
-  if (event.code === 'Space' && (exploring || (document.activeElement?.tagName === 'BUTTON' && !game.flight.grounded)))
+  if (event.code === 'Space' && (exploring || (document.activeElement?.tagName === 'BUTTON' && !game.flight?.grounded)))
     return;
   event.preventDefault();
   if (shortcuts.has(event.code)) {
@@ -692,13 +1145,8 @@ document.addEventListener('keyup', (event) => {
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', () => {
   if (!inFlight) return;
-  if (document.hidden) {
-    clearInput();
-    game.setPaused(true);
-  } else if (!sheet.open || (game.rig.free.active && activePanel !== 'pause') ||
-    (activePanel === 'arrived' && game.flight.airliner)) {
-    game.setPaused(false, activePanel === 'arrived' && game.flight.airliner);
-  }
+  if (document.hidden) clearInput();
+  syncPause();
 });
 function captureTouch(event) {
   const control = event.currentTarget;
@@ -756,8 +1204,57 @@ byId('touch-brake').addEventListener('lostpointercapture', (event) => {
   touch.brake = false;
   updateInput();
 });
-const entry = new URLSearchParams(location.search);
-const tour = entry.get('tour') === 'brt' ? 'brt-wenzao' : entry.get('tour');
-if (tour === 'night') launch('bridge', 'night', { deferAudio: true });
-else if (tour && allStops.some((station) => station.id === tour))
-  launch(tour, ['sunset','night','blue','afternoon','morning'].includes(entry.get('time')) ? entry.get('time') : undefined, { deferAudio: true });
+let restoring = false;
+async function openDeepLink(entry) {
+  const tour = entry.get('tour') === 'brt' ? 'brt-wenzao' : entry.get('tour');
+  const requestedMap = entry.get('map');
+  const event = entry.get('sky');
+  const commuteView = commuteViews.find(station => station.id === tour);
+  const comparison = entry.get('traffic');
+  const pose = tour === 'free' && entry.getAll('cam').length === 1 && decodeCamera(entry.get('cam'));
+  if (pose) {
+    const station = allStops.find(s => s.id === entry.get('place') && !s.airliner);
+    const light=readViewTime(entry);
+    const point={pose,station};
+    if(light && entry.getAll('demoDay').length===1 && entry.get('demoDay')===commuteDemoDate){
+      point.demoDay=astronomyDay(new Date(commuteDemoDate+'T12:00:00+08:00'));
+    }
+    await launch('free', light, { deferAudio:true, cameraPoint:point });
+  } else if (commuteView && Object.hasOwn(commuteDemoMinutes, comparison)) {
+    const day = astronomyDay(new Date(commuteDemoDate+'T12:00:00+08:00'));
+    await launch('free', undefined, { deferAudio: true, cameraPoint: { station: commuteView, day, minute: commuteDemoMinutes[comparison] } });
+  } else if (Object.hasOwn(celestialEvents, event)) {
+    if (Number.isFinite(astronomyDay()[event])) await launch('free', undefined, { deferAudio:true, celestialEvent:event });
+    else status.textContent = '厦门今天没有' + celestialEvents[event] + '。';
+  } else if (tour === 'night') await launch('bridge', 'night', { deferAudio: true });
+  else if (tour === 'panorama' || tour === 'free' || (tour && allStops.some(station => station.id === tour)))
+    await launch(tour, readViewTime(entry), { deferAudio: true, panoramaView: entry.get('view'), still: entry.get('still') === '1' });
+  if (requestedMap === 'city' || requestedMap === 'route') openPanel(requestedMap === 'city' ? 'city' : 'map');
+}
+async function restoreNavigation() {
+  if (starting) {
+    pendingNavigation = location.href;
+    return;
+  }
+  const params = new URLSearchParams(location.search);
+  const pose = params.get('tour') === 'free' && params.getAll('cam').length === 1 && decodeCamera(params.get('cam'));
+  if (inFlight && pose && !game.flight) {
+    closePanel();
+    clearInput();
+    lastPose = params.get('cam');
+    game.visit({pose, station: allStops.find(s => s.id === params.get('place') && !s.airliner)});
+    return;
+  }
+  // A history transition to another valid view does not enter an idle
+  // lobby. Keep the resident geometry until the actual new eye is known.
+  const next=params.get('tour');
+  const retarget=!params.has('sky') && (['free','panorama','night','brt'].includes(next) ||
+    allStops.some(s=>s.id===next));
+  if (inFlight || sheet.open) toLobby(false,retarget);
+  airlineSelect.value = AIRLINES.find(item => item.id === params.get('airline'))?.id || 'xiamenair';
+  restoring = true;
+  try { await openDeepLink(params); }
+  finally { restoring = false; }
+}
+window.addEventListener('popstate', restoreNavigation);
+openDeepLink(entry);

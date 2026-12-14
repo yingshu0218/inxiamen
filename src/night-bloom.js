@@ -53,7 +53,14 @@ export function createNightBloom(renderer, mobile) {
   });
   const quad = new FullScreenQuad(blur);
   const size = new THREE.Vector2(), minSize = new THREE.Vector2(1, 1);
-  return function render(scene, camera, darkness, mist, clouds) {
+  render.releaseTargets=()=>{
+    for(const target of [full,clouded,...levels])target.dispose();
+    blur.dispose();
+    composite.dispose();
+    quad.dispose();
+  };
+  return render;
+  function render(scene, camera, darkness, mist, clouds) {
     const bloom = darkness >= .14, depthClouds = clouds.inLayer;
     if (!supported || (!bloom && !depthClouds)) {
       renderer.render(scene, camera);

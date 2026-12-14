@@ -3,6 +3,8 @@ import { inRing, ObstacleIndex } from './scenery-mesh.js';
 import { ellipse, localFrame, rect } from './landmark-forms.js';
 import { measuredPath } from './old-town-layout.js';
 import { sunlight } from './sunlight-layout.js';
+import { consularResidenceFootprint } from './gulangyu-british-layout.js';
+import { museumBuildingReserved } from './gulangyu-museums.js';
 
 export { plan };
 export const inIslandBounds = (x, z) => x > -7420 && x < -5250 && z > 2520 && z < 4750;
@@ -30,7 +32,7 @@ export const neicuoao = footprintFrame(west, bearing(west[0], west[1]));
 export const pianoWharf = footprintFrame(piano, bearing(piano[3], piano[1]));
 export const moorings = [
   { name: '三丘田', quay: sanqiutian, along: 24, across: 14.2 },
-  { name: '内厝澳', quay: neicuoao, along: 5, across: 13.8 },
+  { name: '内厝澳', quay: neicuoao, along: 20, across: 13.8 },
   { name: '钢琴', quay: pianoWharf, along: 1, across: 48.4 },
 ];
 
@@ -60,6 +62,7 @@ export function gradeNeicuoaoEntrance(grid, samples) {
 
 const reservations = new ObstacleIndex();
 const reserve = ring => reservations.add(ring, 1);
+reserve(consularResidenceFootprint);
 for (const ring of [...sunlight.outcrops, ...sunlight.templeHalls, ...sunlight.templeAnnexes, sunlight.templeGate, sunlight.templeCourt]) reserve(ring);
 // Keep the inscribed face and the walk up to it clear of generic trees and rooftops.
 reserve(rect(localFrame(sunlight.inscription,-1.42),0,-8,37,25));
@@ -71,6 +74,10 @@ for (const path of [sunlight.ascent,sunlight.eastDescent]) {
   }
 }
 for (const ring of [plan.trinity, plan.catholic, plan.consulate, plan.huangVilla, plan.gardenWestGate, ...plan.gardenGateWings, plan.gardenTerrace, plan.seaPavilion, ...plan.haitian, ...plan.tidalRocks]) reserve(ring);
+export const consulateFrame = footprintFrame(plan.consulate,bearing(plan.consulate[0],plan.consulate[1]));
+// The south portico and its approach extend beyond the mapped main walls.
+export const consulatePorch = rect(consulateFrame.xy,consulateFrame.width/2+2.5,0,5.4,10.8);
+reserve(consulatePorch);
 export const huangFrame = footprintFrame(plan.huangVilla,bearing(plan.huangVilla[0],plan.huangVilla[1]));
 reserve(rect(huangFrame.xy,-1,17,15,18));
 reserve(ellipse(huangFrame.xy,-1,27,6,5,20));
@@ -107,4 +114,5 @@ export function replacesGardenBuilding(ring) {
   })));
 }
 
-export const islandSiteReserved = (x, z) => inIslandBounds(x, z) && reservations.heightAt(x, z) > 0;
+export const islandSiteReserved = (x, z) => inIslandBounds(x, z) &&
+  (reservations.heightAt(x, z) > 0 || museumBuildingReserved(x,z));

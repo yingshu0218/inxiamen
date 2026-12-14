@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "district": "湖里区",
+  "label": "福隆·1号馆",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0903033%2C24.5041314&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-03-20",
+    "openingDate": "2008-06-30",
+    "openingEvidence": "https://www.sport.gov.cn/n14471/n14484/n14521/c683243/content.html",
+    "coverageXZ": [
+      -3571.76,
+      -2708.13,
+      -3504.16,
+      -2638.99
+    ],
+    "verifiedSite": "sport-fulong"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            -3573,
+            -2647
+          ],
+          [
+            -3566.5,
+            -2647
+          ],
+          [
+            -3566,
+            -2667
+          ],
+          [
+            -3573,
+            -2668.5
+          ],
+          [
+            -3578,
+            -2666
+          ],
+          [
+            -3578,
+            -2659
+          ]
+        ]
+      ],
+      "base": 0,
+      "legacyRevision": "f02a567fe613",
+      "legacyTile": "-4_-3",
+      "legacyRow": 84,
+      "keep": [
+        [
+          [
+            [
+              -3568.791,
+              -2647.0
+            ],
+            [
+              -3571.767,
+              -2650.652
+            ],
+            [
+              -3566.358,
+              -2652.669
+            ],
+            [
+              -3566.0,
+              -2667.0
+            ],
+            [
+              -3573.0,
+              -2668.5
+            ],
+            [
+              -3578.0,
+              -2666.0
+            ],
+            [
+              -3578.0,
+              -2659.0
+            ],
+            [
+              -3573.0,
+              -2647.0
+            ]
+          ]
+        ]
+      ],
+      "originalCapture": "2025-03-20",
+      "reason": "2025-03-20 原片核到福隆主馆西缘。旧体量仅裁去与专属主馆实测屋面重叠的19.328平方米，西侧树影下未经确认的旧轮廓留存。"
+    }
+  ]
+}

@@ -272,6 +272,12 @@ def water_records(island, groups, names, dem):
             record["h"] = level
             record["rings"] = [integer_path(ring, closed=True) for ring in
                                [part.exterior, *part.interiors]]
+            if record.get("name") == "东山水库":
+                shore = Path(__file__).resolve().parents[1] / "src/parks/linhai/dongshan-shore.json"
+                record["rings"] = [json.loads(shore.read_text())]
+            if record.get("name") == "松柏湖":
+                shore = Path(__file__).resolve().parents[1] / "src/parks/island/songbai-shore.json"
+                record["rings"] = json.loads(shore.read_text())
             records.append(record)
     return records
 

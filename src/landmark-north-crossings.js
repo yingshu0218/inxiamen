@@ -1,5 +1,7 @@
+import metroPlan from './metro-one-plan.json' with { type: 'json' };
 import plan from './north-crossings-plan.json' with { type: 'json' };
 import { bridgeRoute, framePoint, pathTube } from './landmark-haicang.js';
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { geoPoint, litSurface, mix, prism } from './scenery-mesh.js';
 
 const clamp = (v) => Math.max(0, Math.min(1, v));
@@ -17,7 +19,7 @@ function makeRoad(points, height) {
   const length = line.slice(1).reduce((d, p, i) => d + Math.hypot(p[0] - line[i][0], p[1] - line[i][1]), 0);
   return bridgeRoute(line, (t, p) => height(t * length, p.x, p.z, length));
 }
-const at = (road, d) => road.step(d / road.length);
+const at = (road, d) => ({ ...road.step(d / road.length), d });
 const ground = (geo, [lon, lat]) => geo.heightAt(...geoPoint(lon, lat));
 const regular = (start, end, spacing) =>
   Array.from({ length: Math.max(0, Math.ceil((end - start) / spacing)) }, (_, i) => start + i * spacing);
@@ -48,22 +50,59 @@ function buildDeck(batch, road, obstacles, options) {
   road.deckEdge = halves.length > 1 ? (d) => 2 * half(d) + median : half;
   if (end - start < .1) return;
   const count = Math.ceil((end - start) / 17);
-  const samples = Array.from({ length: count + 1 }, (_, i) => {
+  const tier = landmarkTier(batch);
+  const sample = i => {
     const d = mix(start, end, i / count);
     return { ...at(road, d), d, half: half(d), depth: depth(d) };
-  });
-  for (let i = 1; i <= count; i++) {
-    const a = samples[i - 1], b = samples[i], d = (a.d + b.d) * .5;
+  };
+  if (batch.landmarkRegister) {
+    const chunkSize = 32;
+    for (let first = 0; first < count; first += chunkSize) {
+      const last = Math.min(count, first + chunkSize);
+      drawLandmarkPart(batch, '桥面 ' + (first / chunkSize + 1), (part, initial) =>
+        buildDeck(part, road, initial ? obstacles : null, { ...options, first, last }));
+    }
+    return;
+  }
+  const { first = 0, last = count } = options;
+  for (let i = first + 1; obstacles && i <= last; i++) {
+    const a = sample(i - 1), b = sample(i);
+    for (const side of halves) {
+      const edge = (p, flank) => side * (p.half + median) + flank * p.half;
+      const polygon = [road.at(a, edge(a,-1)), road.at(a, edge(a,1)),
+        road.at(b, edge(b,1)), road.at(b, edge(b,-1))];
+      obstacles.add(polygon.map(([x, , z]) => [x, z]), Math.max(a.h, b.h) + 1);
+    }
+  }
+  const stride = tier === 0 ? 2 : 1;
+  let a = sample(first);
+  for (let i = first; i < last;) {
+    // A shared full-profile section joins neighbouring tiers at an identical cross-section.
+    const seam = (first > 0 && i === first) || (last < count && i === last - 1);
+    const cutoff = last < count && !seam ? last - 1 : last;
+    i = Math.min(cutoff, i + (seam ? 1 : stride));
+    const segmentTier = seam ? 2 : tier;
+    const b = sample(i), d = (a.d + b.d) * .5;
     for (const side of halves) {
       const offset = (p) => side * (p.half + median);
       const left = (p) => offset(p) - p.half, right = (p) => offset(p) + p.half;
       const outside = (p) => [right(p), 0], inside = (p) => [left(p), 0];
       const leftPave = (p) => [left(p) + .56, 0], rightPave = (p) => [right(p) - .56, 0];
-      if (options.paving) options.paving(batch, road, a, b);
+      if (segmentTier === 0) {
+        band(batch, road, a, b, inside, outside, '#606b70');
+        for (const flank of [-1, 1]) {
+          const edge = flank < 0 ? left : right;
+          const base = p => [offset(p) + flank * p.half * .57, -p.depth];
+          fascia(batch, road, a, b, p => [edge(p), 0], base, options.fascia ?? '#adbbba', light);
+          fascia(batch, road, a, b, base, p => [offset(p), -p.depth], '#75898e', 0);
+        }
+        continue;
+      }
+      if (segmentTier === 2 && options.paving) options.paving(batch, road, a, b);
       else band(batch, road, a, b, leftPave, rightPave, '#606b70', litSurface.northLanes, lanes, [0, lanes]);
-      if (!edgeOpen?.(d, -1, side)) barrier(batch, road, a, b, -1, left);
+      if (segmentTier === 2 && !edgeOpen?.(d, -1, side)) barrier(batch, road, a, b, -1, left);
       else band(batch, road, a, b, inside, leftPave, '#606b70');
-      if (!edgeOpen?.(d, 1, side)) barrier(batch, road, a, b, 1, right);
+      if (segmentTier === 2 && !edgeOpen?.(d, 1, side)) barrier(batch, road, a, b, 1, right);
       else band(batch, road, a, b, rightPave, outside, '#606b70');
       for (const flank of [-1, 1]) {
         const edge = flank < 0 ? left : right;
@@ -72,15 +111,12 @@ function buildDeck(batch, road, obstacles, options) {
         const shoulder = (p) => [offset(p) + flank * p.half * (options.girderWidth ?? .59), -.86];
         const soffit = (p) => [shoulder(p)[0] - flank * .72, -p.depth];
         fascia(batch, road, a, b, top, brow, options.fascia ?? '#adbbba', light);
-        fascia(batch, road, a, b, brow, shoulder, '#95a9ac', light);
-        fascia(batch, road, a, b, shoulder, soffit, options.girder ?? '#82989e', 0);
+        if (segmentTier === 2) fascia(batch, road, a, b, brow, shoulder, '#95a9ac', light);
+        fascia(batch, road, a, b, segmentTier === 2 ? shoulder : brow, soffit, options.girder ?? '#82989e', 0);
         fascia(batch, road, a, b, soffit, (p) => [offset(p), -p.depth], '#75898e', 0);
       }
-      if (obstacles) {
-        const polygon = [road.at(a, left(a)), road.at(a, right(a)), road.at(b, right(b)), road.at(b, left(b))];
-        obstacles.add(polygon.map(([x, , z]) => [x, z]), Math.max(a.h, b.h) + 1);
-      }
     }
+    a = b;
   }
 }
 
@@ -122,6 +158,14 @@ function support(batch, n, across, sections, color) {
 }
 
 function dockPiers(batch, geo, road, stations, depth, options) {
+  if (batch.landmarkRegister) {
+    for (let start = 0; start < stations.length; start += 18) {
+      drawLandmarkPart(batch, '桥墩 ' + (start / 18 + 1), part =>
+        dockPiers(part, geo, road, stations.slice(start, start + 18), depth, options));
+    }
+    return;
+  }
+  const tier = landmarkTier(batch);
   const { columns = [0], width, span, cap, flair = 0, footing = false, color = '#b1c2c5' } = options;
   for (const d of stations) {
     const n = at(road, d);
@@ -131,6 +175,10 @@ function dockPiers(batch, geo, road, stations, depth, options) {
       const top = n.h - depth(d) + .06;
       if (top < bottom + .4) continue;
       const flareStart = Math.max(bottom + .04, top - flair - .8);
+      if (tier === 0) {
+        support(batch, n, l, [[bottom, span, width], [flareStart, span, width], [top, span, cap]], color);
+        continue;
+      }
       support(batch, n, l, [
         [bottom, span, width], [flareStart, span * .88, width * .86],
         [top - .18, span, cap], [top, span, cap],
@@ -144,13 +192,23 @@ function dockPiers(batch, geo, road, stations, depth, options) {
 
 function lightsOnDeck(batch, road, lamps, options) {
   const { spacing = 45, sides, end = road.length, start = 18, color, lift = 7.2 } = options;
+  if (batch.landmarkRegister) {
+    const length = spacing * 12;
+    for (let from = start; from < end; from += length) {
+      drawLandmarkPart(batch, '灯杆 ' + ((from - start) / length + 1), (part, initial) =>
+        lightsOnDeck(part, road, initial ? lamps : skipLandmarkRegistration,
+          { ...options, start: from, end: Math.min(end, from + length) }));
+    }
+    return;
+  }
+  const tier = landmarkTier(batch);
   for (const d of regular(start, end, spacing)) {
     const n = at(road, d);
     for (const side of sides) {
       const l = side.offset(d), inner = l - side.facing * 2.6;
       const top = [road.at(n, l, lift - .74), road.at(n, inner, lift)];
-      pathTube(batch, [road.at(n, l, .56), ...top], (t) => mix(.142, .082, t), '#849497', 5);
-      pathTube(batch, [top[1], road.at(n, inner - side.facing * .56, lift)], .16, '#cbd1c6', 5);
+      if (tier > 0 || (d - start) % (spacing * 4) === 0) pathTube(batch, [road.at(n, l, .56), ...top], (t) => mix(.142, .082, t), '#849497', 5);
+      if (tier === 2) pathTube(batch, [top[1], road.at(n, inner - side.facing * .56, lift)], .16, '#cbd1c6', 5);
       lamps.add(...road.at(n, inner - side.facing * .31, lift - .19), color, 1.32);
     }
   }
@@ -348,6 +406,12 @@ function metroStation(batch, geo, metro, obstacles) {
   prism(batch, footprint(start, end, -7.15, 7.6), eave - .47, eave,
     '#c1a58d', '#9b5540', 0, .47, 3.0, litSurface.pantile);
   for (const side of [-1, 1]) {
+    for (let d = start; d < end; d += 8) {
+      const a = at(metro, d), b = at(metro, Math.min(d+8, end));
+      band(batch, metro, a, b, () => [side*3.86, 1.02], () => [side*6.3, 1.02], '#bcb8ad');
+      band(batch, metro, a, b, () => [side*4.02, 1.032], () => [side*4.16, 1.032], '#d7bd77');
+      fascia(batch, metro, a, b, () => [side*3.86, 1.02], () => [side*3.86, .07], '#869394');
+    }
     const x = side * 6.38;
     for (const d of regular(start + 3, end - 1, 9.4)) {
       const n = at(metro, d);
@@ -359,20 +423,33 @@ function metroStation(batch, geo, metro, obstacles) {
   obstacles.add(outline, eave + 3);
 }
 
-export function buildGaoji(batch, geo, lamps, obstacles) {
-  const points = plan.gaojiRoad, railPoints = plan.gaojiMetro;
-  const heights = [
-    [0, ground(geo, points[0]) + .46], [150, 6.1], [352, 10.2], [641, 15.2],
-    [810, 12.1], [1000, 5.5], [1270, 5.3], [1370, 6.5], [1465, 8.3],
-    [1580, 6.1], [1820, 6.2], [2070, ground(geo, points.at(-1)) + .46],
-  ];
+export function metroBridgeAlignment(geo) {
+  const railPoints = plan.gaojiMetro;
   const railHeights = [
     [0, ground(geo, railPoints[0]) - .05], [170, 8.2], [350, 11], [785, 15.8],
     [952, 14.8], [1190, 9], [1400, 8], [1560, 9],
     [1780, 10.4], [2100, 10.6], [2320, ground(geo, railPoints.at(-1)) + 2.75],
   ];
+  const metro = makeRoad(railPoints, d => profile(railHeights, d));
+  const junction = metro.step(1);
+  const [lon,lat] = railPoints.at(-1);
+  const north = [railPoints.at(-1), [lon+junction.rz*10/101220,lat+junction.rx*10/111100],
+    ...metroPlan.northDeck.slice(1)];
+  const startY = metro.step(1).h, mouthY = ground(geo, north.at(-1)) + .1;
+  const northernDeck = makeRoad(north, (d, x, z, length) =>
+    profile([[0, startY], [220, 10.6], [length - 250, 8.5], [length, mouthY]], d));
+  return { metro, northernDeck };
+}
+
+export function buildGaoji(batch, geo, lamps, obstacles) {
+  const points = plan.gaojiRoad;
+  const heights = [
+    [0, ground(geo, points[0]) + .46], [150, 6.1], [352, 10.2], [641, 15.2],
+    [810, 12.1], [1000, 5.5], [1270, 5.3], [1370, 6.5], [1465, 8.3],
+    [1580, 6.1], [1820, 6.2], [2070, ground(geo, points.at(-1)) + .46],
+  ];
   const road = makeRoad(points, (d) => profile(heights, d));
-  const metro = makeRoad(railPoints, (d) => profile(railHeights, d));
+  const { metro, northernDeck } = metroBridgeAlignment(geo);
   const half = () => 8.5;
   const depth = (d) => d > gaoqiCut[0] && d < gaoqiCut[1]
     ? 2.15 + 1.72 * (1 - clamp(Math.abs(Math.abs(d - 615) - 60) / 70)) ** 2 : 1.64;
@@ -383,9 +460,26 @@ export function buildGaoji(batch, geo, lamps, obstacles) {
     { columns: [-3.8, 3.1], width: 1.5, span: 1.42, cap: 2.23, flair: .7 });
   const railDepth = () => 1.88;
   buildDeck(batch, metro, obstacles, { half: () => 5.44, lanes: 1, depth: railDepth,
-    light: 4, paving: metroPaving, girderWidth: .68 });
+    light: 4, paving: metroPaving, girderWidth: .68, edgeOpen: d => d > metro.length - 128 });
   dockPiers(batch, geo, metro, regular(79, metro.length - 21, 34), railDepth,
     { width: 1.65, span: 1.34, cap: 3.45, flair: 1.8, color: '#a6b3af' });
+  buildDeck(batch, northernDeck, obstacles, { half: () => 5.44, lanes: 1, depth: railDepth,
+    light: 4, paving: metroPaving, girderWidth: .68 });
+  dockPiers(batch, geo, northernDeck, regular(28, northernDeck.length - 50, 34), railDepth,
+    { width: 1.65, span: 1.34, cap: 3.45, flair: 1.8, color: '#a6b3af' });
+  // Covered transition at either mapped bridge/tunnel boundary. The covered
+  // length hides the car ends while individual coaches cross into the tunnel.
+  for (const [deck, mouth, inside] of [[metro, 0, 24], [northernDeck, northernDeck.length, northernDeck.length-24]]) {
+    const a = at(deck, mouth), b = at(deck, inside);
+    for (const side of [-1, 1]) {
+      fascia(batch, deck, a, b, () => [side*5.05, 4.9], () => [side*5.05, 0], '#939f9b');
+      fascia(batch, deck, a, b, () => [side*5.38, 0], () => [side*5.38, 5.22], '#acb5ac');
+    }
+    band(batch, deck, a, b, () => [-5.38, 5.22], () => [5.38, 5.22], '#b1bab0');
+    batch.face([deck.at(a,-5.05), deck.at(a,5.05), deck.at(a,5.05,4.94), deck.at(a,-5.05,4.94)], '#30373a');
+    const ring = [deck.at(a,-5.38),deck.at(a,5.38),deck.at(b,5.38),deck.at(b,-5.38)];
+    obstacles.add(ring.map(([x,,z]) => [x,z]), Math.max(a.h,b.h) + 5.22);
+  }
   metroStation(batch, geo, metro, obstacles);
   revetment(batch, geo, road, 49, gaoqiCut[0], metro, () => 2.5);
   revetment(batch, geo, road, gaoqiCut[1], jimeiCut[0], metro, (d) =>
@@ -393,6 +487,6 @@ export function buildGaoji(batch, geo, lamps, obstacles) {
   revetment(batch, geo, road, jimeiCut[1], 1700, metro, () => 3);
   lightsOnDeck(batch, road, lamps, { sides: [{ offset: () => 2.73, facing: -1 }], spacing: 53,
     color: '#ffdeb0', lift: 5.65, start: 38, end: road.length - 23 });
-  metro.streetClearance = 11;
-  return [Object.assign(traffic(road, '海堤路车流', [1.45], 7.4), { metro, carCenter: -2.7 })];
+  metro.streetClearance = northernDeck.streetClearance = 11;
+  return [Object.assign(traffic(road, '海堤路车流', [1.45], 7.4), { metro, northernDeck, carCenter: -2.7 })];
 }

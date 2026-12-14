@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "district": "思明",
+  "label": "厦门市体育中心网球馆北侧",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1017%2C24.4897&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-03-20",
+    "coverageXZ": [-2376, -1100, -2277, -982]
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "siteId": "sport-sports-center-tennis",
+      "rings": [[[-2352, -1076], [-2360.5, -1074], [-2360.5, -1061], [-2356.5, -1054], [-2354, -1038], [-2344.5, -1038.5], [-2344.5, -1075]]],
+      "reason": "5306 近层 -3_-1 第 68 行。正射显示为露天网球场和无屋顶的场边带，退出误画的 13.6 米楼体。"
+    }
+  ]
+}

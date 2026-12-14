@@ -1,3 +1,4 @@
+import { addEastRoof, drawParkCourts, drawPlazaNorth, drawPlazaFront, windowMullions } from './east-office-details.js';
 import { groundPaving, localFrame, rect } from './landmark-forms.js';
 import { measuredPath, ribbon } from './old-town-layout.js';
 import { inRing, litSurface, prism, ringRect } from './scenery-mesh.js';
@@ -95,6 +96,17 @@ function drawBuildings(batch, geo, index, buildings) {
     const seed = (i*0.617) % 1;
     datums.set(building,own);
     prism(batch,ring,lower,sill,finish==='bank'?'#65787d':'#9e9d92',null,litSurface.graniteFacing,seed,0,0,holes);
+    if (building.detail==='plazaAtrium') {
+      drawPlazaFront(batch,index,ring,sill,top);
+      addEastRoof(batch,index,building,top);
+      continue;
+    }
+    if (building.detail==='plazaNorth') {
+      drawPlazaNorth(batch,index,ring,sill,floor,top);
+      continue;
+    }
+    if (building.detail==='coastHotel') windowMullions(batch,ring,sill,top-crown,4,'#d3d6ce');
+    if (building.detail==='plazaTower') windowMullions(batch,ring,sill,top-crown,5.2,'#96a9af');
     if (finish === 'bank') {
       drawBank(batch,ring,floor,sill,top);
       index.add(ring,top);
@@ -115,7 +127,8 @@ function drawBuildings(batch, geo, index, buildings) {
       prism(batch,ring,sill,mainTop,wall,crown?null:roof,style,seed,0,22,holes);
       if (crown) prism(batch,ring,mainTop,top,trim,roof,litSurface.crownMetal,seed,0,22,holes);
     }
-    if (crown && finish!=='stepped') {
+    if (building.detail) addEastRoof(batch,index,building,top);
+    else if (crown && finish!=='stepped') {
       const room=roofRoom(batch,ring,holes,top,trim);
       if (room) index.add(room,top+1.6);
     }
@@ -146,17 +159,9 @@ export function buildSoftwareOne(batch, geo, lamps, index) {
 }
 
 function westExit(batch, geo) {
-  // Surface infill between the mapped divided sections opens the left turn at
-  // Jinshan Road. Paint is placed above the regular city street in this junction.
   const outbound=districtRoads.guanriOutbound.slice(-5).toReversed();
-  const path=surfacePath(batch,geo,[[4594,-1433],[4615,-1424],[4636,-1411],[4664,-1396],[4691,-1376]],19,'#757873',.58);
-  const ground=(x,z)=>geo.heightAt(x,z)+.635;
-  for(const offset of [-3.9,0,3.9]) {
-    for(let s=14;s<path.length-7;s+=12) {
-      const rows=[s,s+5].map(n=>{ const p=path.sample(n);return {...p,rx:-p.uz,rz:p.ux,s:n}; });
-      ribbon(batch,rows,offset-.11,offset+.11,ground,'#d6d6c7');
-    }
-  }
+  // The turning mouth and lane paint now come from the same surveyed roads
+  // that carry vehicles. The gantry remains local street furniture.
   const [x,z]=outbound[2];
   const gantry = localFrame([x+2,z+4],-.89);
   const level = Math.max(geo.heightAt(...gantry(-10,0)),geo.heightAt(...gantry(10,0)));
@@ -185,6 +190,7 @@ function crescentSquare(batch, geo) {
 
 export function buildSoftwareTwo(batch, geo, lamps, index) {
   drawBuildings(batch,geo,index,phaseTwoBuildings);
+  drawParkCourts(batch,geo);
   westExit(batch,geo);
   crescentSquare(batch,geo);
   surfacePath(batch,geo,[[5231,-1134],[5252,-1114],[5261,-1085],[5285,-1069]],3.5,'#b2a899');
@@ -199,6 +205,6 @@ export function buildGuanyinBusiness(batch, geo, lamps, index) {
   groundPaving(batch,geo,localFrame([6178,-1724],-.19),[-36,34,-14,13],'#afaea0');
   groundPaving(batch,geo,localFrame([6664,-1663],.41),[-24,20,-9,13],'#b9b8ac');
   groundPaving(batch,geo,localFrame([6742,-1557],-.23),[-17,12,-37,29],'#b6b6a8');
-  groundPaving(batch,geo,localFrame([6122,-1191],.2),[-39,31,-13,13],'#b7b2a4');
+  groundPaving(batch,geo,localFrame([6411,-831],.10),[-30,26,-3,3],'#b7b2a4');
   surfacePath(batch,geo,[[6674,-1466],[6676,-1460],[6723,-1446],[6748,-1435]],5.7,'#b2afa1');
 }

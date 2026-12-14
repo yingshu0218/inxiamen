@@ -1,3 +1,4 @@
+import {registerPavement} from '../road-pavement.js';
 import {MeshBatch,box,cylinder,prism} from '../scenery-mesh.js';
 import {pathTube} from '../landmark-haicang.js';
 import {sections,wuyuanPaving} from './geometry.js';
@@ -7,7 +8,7 @@ const mix=(a,b,t)=>a+(b-a)*t;
 const halfMain=104, sideSpan=58;
 const white='#e9eae2', concrete='#b6bcb6';
 
-function bridgeRows(ground){
+export function wuyuanBridgeRows(ground){
   const [south,north]=wuyuanLanes;
   const rows=[];
   const section=(i,t)=>{
@@ -43,8 +44,8 @@ function bridgeRows(ground){
   return rows;
 }
 
-export function buildWuyuanBridge(group,ground,material,lights,obstacles,westRoadTerrain=ground){
-  const deck=new MeshBatch(),steel=new MeshBatch(),rows=bridgeRows(ground);
+export function buildWuyuanBridge(group,ground,material,lights,obstacles,westRoadTerrain=ground,geo){
+  const deck=new MeshBatch(),steel=new MeshBatch(),rows=wuyuanBridgeRows(ground);
   const total=rows.at(-1).s;
   // The centre between the two main arch footings, located on the January aerial.
   const centre=rows.find(f=>f.x>=4814).s;
@@ -164,6 +165,10 @@ export function buildWuyuanBridge(group,ground,material,lights,obstacles,westRoa
     }
   }
   const roadway=deck.finish(group,material,'五缘大桥 · 双幅连续桥面');
+  if(geo){
+    const {attributes,index}=roadway.geometry;
+    registerPavement(geo,attributes.position.array,index.array,()=>true);
+  }
   const structure=steel.finish(group,material,'五缘大桥 · 提篮拱与引桥');
   roadway.receiveShadow=structure.receiveShadow=true;
 }

@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "安兜东缘 · 林后路旁民房",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://metadata.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Metadata_2026_r11/MapServer/5/query?f=json&geometry=118.13335%2C24.52375&geometryType=esriGeometryPoint&inSR=4326&spatialRel=esriSpatialRelIntersects&outFields=OBJECTID%2CSRC_DATE%2CSRC_RES%2CSRC_ACC%2CNICE_DESC%2CSRC_DESC&returnGeometry=false",
+    "originalCapture": "2025-02-11",
+    "coverageXZ": [
+      851,
+      -5068,
+      984,
+      -4899
+    ],
+    "coarseRecheck": "2026-11-30",
+    "coarseReference": "https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2A_50RPN_20261130_0_L2A",
+    "imagery": "Vantor via Esri, 0.34 m at the metadata sample points",
+    "mapReference": "https://api.openstreetmap.org/api/0.6/map?bbox=118.125%2C24.518%2C118.158%2C24.542",
+    "mapRelease": "2026-11-18.0",
+    "evidence": "仅校正原拍影像中有据屋面和确认为多栋的旧合并体量。2026-11-30 真彩仅用于街坊级变化。逐栋产权边界和高度未测。"
+  },
+  "buildings": [
+    {
+      "id": "xm-006-andou-east-8b391171-ff52-4088-82f7-f106c9bbb8bf",
+      "rings": [
+        [
+          [
+            939.109,
+            -4961.093
+          ],
+          [
+            934.21,
+            -4964.492
+          ],
+          [
+            930.829,
+            -4959.56
+          ],
+          [
+            935.728,
+            -4956.171
+          ]
+        ]
+      ],
+      "height": 8.6,
+      "heightSource": 1,
+      "use": 1,
+      "roofTone": 0,
+      "roof": {
+        "kind": "flat"
+      },
+      "evidence": "Overture 2026-11-18.0 / East Asia Buildings 对应屋面环，按有日期的原始影像检查。 逐栋层数未核；总高按近邻低层体量、屋面大小估绘。"
+    }
+  ],
+  "retire": []
+}

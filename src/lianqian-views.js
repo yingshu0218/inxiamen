@@ -1,0 +1,16 @@
+export const lianqianViews = [
+  { id:'lianqian-west', name:'莲前西路 · 莲坂', kind:'从厦禾路看国贸拱顶、转盘和明发双环',
+    x:-829,z:0,focusHeight:48,fov:48,view:{x:-1390,y:365,z:576},portraitView:{x:-1510,y:442,z:705} },
+  { id:'mingfa-plaza', name:'莲坂明发商业广场', kind:'越过莲前西路与 BRT 看南门、双环和两道拱顶',
+    x:-695,z:-108,focusHeight:24,fov:48,portraitFovBoost:24,
+    view:{x:-1010,y:285,z:405},portraitView:{x:-1085,y:356,z:489} },
+  { id:'mingfa-plaza-top', name:'明发双环俯视', kind:'看双环内场、商业屋顶和铁路侧东翼', viewOnly:true,
+    x:-667,z:-129,focusHeight:16,fov:62,portraitFovBoost:17,
+    view:{x:-682,y:525,z:-62},portraitView:{x:-665,y:646,z:-60} },
+  { id:'lianqian-school', name:'莲前西路 · 龙山桥', kind:'沿快速公交看水务大厦、五中操场与弧形街面',
+    x:259,z:20,focusHeight:28,fov:52,view:{x:-180,y:271,z:512},portraitView:{x:-757,y:449,z:433} },
+  { id:'lianqian-east', name:'莲前西路 · 云顶路口', kind:'自云顶路回望东芳山庄、街道办与卧龙晓城',
+    x:1932,z:28,focusHeight:26,fov:48,view:{x:2495,y:270,z:257},portraitView:{x:2592,y:333,z:300} },
+  { id:'xiamenair-hq', name:'厦航总部 · 办公与酒店双塔', kind:'看阶梯办公塔、费尔蒙酒店和两塔间的低层屋面',
+    x:5558,z:-3572,focusHeight:87,fov:46,view:{x:5840,y:237,z:-3385},portraitView:{x:5925,y:269,z:-3329} },
+];

@@ -1,25 +1,66 @@
-import { MeshBatch, groundY, litSurface, prism } from './scenery-mesh.js';
-import { ellipse, localFrame, rect, up } from './landmark-forms.js';
+import { MeshBatch, groundY, litSurface, prism, signedArea } from './scenery-mesh.js';
+import { residentialFacades, residentialFloorPitch } from './residential-facades.js';
+import { localFrame, rect, up } from './landmark-forms.js';
 import { siliParcels, siliPoint, siliRing, siliStreets } from './sili-layout.js';
+import { buildSimingServiceBody } from './civic-service-centres.js';
+
+// The silhouette stays on the traced eave. Build the glazing behind the piers
+// on long wall runs; individual bay widths and recess depths are estimates.
+function recessedFacades(batch, outline, bottom, top) {
+  const ring=signedArea(outline)>0 ? outline : outline.toReversed();
+  const floorPitch=residentialFloorPitch.tower;
+  for(let i=0;i<ring.length;i++){
+    const a=ring[i], b=ring[(i+1)%ring.length];
+    const length=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const ux=(b[0]-a[0])/length, uz=(b[1]-a[1])/length;
+    const point=(s,depth,y)=>[a[0]+s*ux-depth*uz,y,a[1]+s*uz+depth*ux];
+    function panel(s,d,t,e,color,style=0){
+      const width=Math.hypot(t-s,e-d), h=top-bottom;
+      batch.face([point(s,d,bottom),point(s,d,top),point(t,e,top),point(t,e,bottom)],
+        color,style,.24,[[0,0],[0,h],[width,h],[width,0]]);
+    }
+    // The short returns and end walls read as solid pale wall in the handover views.
+    const alongRow=Math.abs(ux*.961-uz*.275)>.84;
+    if(length<4.2 || !alongRow){
+      panel(0,0,length,0,'#d4cfc2');
+      continue;
+    }
+    const bays=Math.max(1,Math.round(length/5.5));
+    const span=length/bays, depth=.62;
+    for(let n=0;n<bays;n++){
+      const left=n*span+.42,right=(n+1)*span-.42;
+      panel(n*span,0,left,0,'#d4cfc2');
+      panel(left,0,left,depth,'#b3b0a7');
+      panel(left,depth,right,depth,'#869ba1',residentialFacades.tower);
+      panel(right,depth,right,0,'#c9c6bc');
+      panel(right,0,(n+1)*span,0,'#d4cfc2');
+      // Thin projecting sills give the stacked windows a floor rhythm even
+      // at a grazing angle. All vertices remain inside the building footprint.
+      for(let y=bottom+floorPitch;length>=8 && y<top-.2;y+=floorPitch){
+        batch.face([point(left,.20,y-.16),point(left,.20,y),point(right,.20,y),
+          point(right,.20,y-.16)],'#aab1af');
+        batch.top([point(left,.20,y),point(left,depth,y),point(right,depth,y),
+          point(right,.20,y)],'#c6cac3');
+      }
+      const soffit=[point(left,0,top),point(right,0,top),point(right,depth,top),point(left,depth,top)];
+      batch.face(soffit,'#bab9af');
+    }
+  }
+}
 
 export function drawSiliHome(batch, home, bottom, base, index) {
-  const {xy,w,d,height,rings:[ring]} = home;
-  const top = base + height, roof = top - 3.2;
-  prism(batch,ring,bottom,base+3.5,'#a89b88','#ccc6b6',litSurface.graniteFacing);
-  prism(batch,ring,base+3.5,roof,'#d2cab9','#acaea6',20,.24,0,22);
-  // Paired recessed window bays, pale dividing blades and two roof heads
-  // repeat across the four parcels in the handover photographs.
-  for (const sign of [-1,1]) {
-    for (const u of [-w*.34,0,w*.34]) {
-      const v=sign*(d/2+.16);
-      const bay=rect(xy,u,v,w*.23,1.05);
-      prism(batch,bay,base+4,roof-.8,'#879598','#c9c4b8',20,.18);
-    }
-    const head=rect(xy,sign*w*.24,-d*.08,w*.22,d*.58);
-    prism(batch,head,roof,top,'#cbc7ba','#d5d2c6',0,0,0,22);
-    index.add(head,top);
+  const ring=home.rings[0], top=base+home.height;
+  const deck=home.terrace ? top-2.7 : top;
+  prism(batch,ring,bottom,base+3.5,'#ada493','#b9b6aa',litSurface.graniteFacing);
+  recessedFacades(batch,ring,base+3.5,deck-.35);
+  prism(batch,ring,deck-.35,deck,'#d4cfc2','#969895',0,0,0,22);
+  if(home.terrace){
+    prism(batch,ring,deck,deck+.65,'#c9c5b9','#d6d3c8',0,0,0,22,[home.terrace]);
+    prism(batch,home.roofCore,deck,top,'#b7b6ac','#d4d0c3',0,0,0,22);
+    index.add(home.roofCore,top);
+    index.add(ring,deck+.65,[home.terrace]);
   }
-  index.add(ring,roof);
+  index.add(ring,deck);
 }
 
 export function buildSiliGround(parent,geo,material,index,signs,plantings) {
@@ -47,7 +88,9 @@ export function buildSiliGround(parent,geo,material,index,signs,plantings) {
     index.add(ring,top);
     return top;
   };
-  for(const ring of Object.values(siliParcels)) paving(ring,'#bcb9a8');
+  // The B17 parcel paving follows the terrain under the registered school field.
+  for(const [parcel,ring] of Object.entries(siliParcels))
+    paving(ring,'#bcb9a8',parcel==='B17'?.06:.36);
   for(const {length,width,xy} of siliStreets){
     paving(rect(xy,length/2,0,length,width+2.8),'#b7b6a9',.41);
     paving(rect(xy,length/2,0,length,width),'#80837e',.54);
@@ -56,16 +99,27 @@ export function buildSiliGround(parent,geo,material,index,signs,plantings) {
   }
   // Planted islands and meandering paved walks occupy the open space between
   // the two rows. Keep the connecting street between B06 and B07 clear.
-  for(const [px,py,len,width] of [[203,273,114,14],[469,202,81,14],[853,564,22,8]]) {
-    const xy=localFrame(siliPoint([px,py]),-.278);
-    for(let i=0;i<3;i++) {
-      const u=(i-1)*len/3, v=i===1?2:-1;
-      paving(ellipse(xy,u,v,len*.146,width/2,18),'#819775',.84);
-      for(const offset of [-.08,.065]) {
-        const p=xy(u+len*offset,v);
-        plantings.push([p[0],groundY(geo,...p)+.5,p[1],5+i*.4,i,.63]);
-      }
-    }
+  // Planted areas digitised between the B06 and B07 rows, including the
+  // paved cross passages. No inferred planting in the B25 street corner.
+  const beds=[
+    [[91,303],[137,288],[159,282],[168,286],[160,298],[117,316],[92,318]],
+    [[169,282],[197,268],[231,261],[246,265],[231,275],[189,291],[171,289]],
+    [[250,263],[296,247],[312,244],[320,254],[307,266],[273,277],[254,273]],
+    [[402,213],[428,207],[450,203],[461,211],[453,222],[414,234]],
+    [[469,199],[498,187],[520,185],[526,193],[518,202],[480,214]],
+  ];
+  for(const outline of beds) paving(siliRing(outline),'#819775',.72);
+  // Representative crown centres read in the LG04 frame, 2025-03-20.
+  // Last two entries are small shrubs in the B07 court, using the shrub atlas.
+  const courtPlantings=[
+    [104,308,3.8,1],[123,300,4.6,2],[145,292,4.1,0],
+    [185,281,4.0,2],[202,275,4.0,1],[214,278,3.7,0],
+    [273,261,3.8,1],[293,255,4.4,2],
+    [437,213,2.1,8],[504,195,2.3,9],
+  ];
+  for(const [u,v,size,form] of courtPlantings){
+    const [x,z]=siliPoint([u,v]);
+    plantings.push([x,groundY(geo,x,z)+.72,z,size,form,.56]);
   }
   const school='#d3cdbd', cement='#bcbcb0';
   // Three connected wings and a west circulation spine border two open courts.
@@ -93,20 +147,7 @@ export function buildSiliGround(parent,geo,material,index,signs,plantings) {
   const blueRoof=rect(localFrame(siliPoint([558,321]),-.28),0,0,64,10);
   batch.top(blueRoof.map(p=>up(p,schoolTop+.18)),'#5c7494');
   roofCourt(636,472,28,17,schoolTop);
-  const sport=localFrame(siliPoint([687,392]),-.278);
-  const stadium=(width,length)=>{
-    const r=width/2,s=length/2-r,ring=[];
-    for(const end of [-1,1])for(let i=0;i<=16;i++){
-      const a=(end===-1?Math.PI:0)+i*Math.PI/16;
-      ring.push(sport(r*Math.cos(a),end*s+r*Math.sin(a)));
-    }
-    return ring;
-  };
-  paving(stadium(33,78),'#657b70',.82);
-  paving(stadium(30,75),'#8ca39a',.91);
-  paving(stadium(29.5,74.5),'#5e786a',.97);
-  for (const v of [-15,0,15])paving(rect(sport,0,v,21,.22),'#c4c5aa',1.05);
-  volume(siliRing([[718,266],[747,258],[779,366],[751,374]]),13,school,cement,20);
+  buildSimingServiceBody(batch,geo,index);
   volume(siliRing([[421,367],[444,361],[487,509],[464,515]]),12,'#bfbcb1','#a6aca3',20);
 
   // The school-side market is semi-underground. Build only its visible mouth.

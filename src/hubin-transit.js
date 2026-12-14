@@ -1,7 +1,7 @@
 import { cylinder, groundY, litSurface, MeshBatch, prism, TAU } from './scenery-mesh.js';
 import { localFrame, rect, up } from './landmark-forms.js';
 import { alongFrame, measuredPath, offset } from './old-town-layout.js';
-import { annexFootprint, annexFrame, avenue, busStops, plan } from './hubin-layout.js';
+import { hubinRoadHeight, annexFootprint, annexFrame, avenue, busStops, plan } from './hubin-layout.js';
 import { pathTube } from './landmark-haicang.js';
 
 function telecomHall(batch,geo,lights,obstacles,signs){
@@ -81,7 +81,7 @@ function serviceCourt(batch,geo,lights,obstacles){
 function shelter(batch,geo,lights,signs,{s,side}){
   const lane=avenue.sample(s), [x,z]=offset(lane,side*14.68), p={...lane,x,z};
   // Local +v faces the carriageway for both shelters. Leave a through path behind the seats.
-  const xy=alongFrame(p,-side), h=Math.max(1.1,groundY(geo,x,z))+.54;
+  const xy=alongFrame(p,-side), h=hubinRoadHeight(geo,avenue,x,z,s)+.20;
   const item=(u,v,w,d,b,t,c,roof=c,style=0)=>prism(batch,rect(xy,u,v,w,d),h+b,h+t,c,roof,style);
   item(0,0,14.6,2.44,-.14,.11,'#a39e90','#c5bdab',17);
   for(const u of [-5.86,-1.94,1.94,5.86]){
@@ -180,7 +180,7 @@ export function hubinBuses(parent,geo,material){
       const {side,s}=busStops[i], station=side>0?s:avenue.length-s;
       const travelled=busProgress(time+offsets[i],avenue.length,station);
       const p=avenue.sample(side>0?travelled:avenue.length-travelled), [x,z]=offset(p,side*9.79);
-      mesh.position.set(x,Math.max(1.1,groundY(geo,x,z))+.415,z);
+      mesh.position.set(x,hubinRoadHeight(geo,avenue,x,z,travelled)+.075,z);
       mesh.rotation.y=Math.atan2(-p.uz*side,p.ux*side);
     }
   };

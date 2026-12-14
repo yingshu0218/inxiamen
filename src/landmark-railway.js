@@ -1,9 +1,11 @@
+import survey from './wucun-station-survey.json' with { type: 'json' };
 import * as THREE from 'three';
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { rect, up } from './landmark-forms.js';
 import { cylinder, groundY, litSurface, mix, prism, randomSource } from './scenery-mesh.js';
 import { offset } from './old-town-layout.js';
 import {
-  northSquareLevel, plan, railDatum, railHeight, southSquareLevel, stationPoint,
+  northDepartureLevel, northSquareLevel, plan, railDatum, railHeight, southApronJoint, southPlazaPaving, southSquareLevel, stationPoint,
   stationTracks, trackGrade, yardSections,
 } from './railway-layout.js';
 
@@ -153,7 +155,17 @@ function hall(batch, lamps, obstacles) {
   obstacles.add(footprint(plan.hall), roofHeight(0) + 2.6);
 }
 
+// Interpolate the independently mapped scalloped end of each platform roof.
+function canopyTip(outline, v) {
+  const edge = outline.findIndex((p,i) => i && (p[1]-v)*(outline[i-1][1]-v) <= 0);
+  if (edge < 1) return v < outline[0][1] ? outline[0][0] : outline.at(-1)[0];
+  const a = outline[edge-1], b = outline[edge];
+  return mix(a[0], b[0], (v-a[1])/(b[1]-a[1]));
+}
+
 function canopies(batch, lamps, obstacles) {
+  const tier = landmarkTier(batch);
+  const segments = [5, 8, 12][tier];
   const bands = [-49, -28, -5, 21, 44, 59.8];
   const arch = t => Math.sin(Math.PI * t) * 1.55;
   const roofY = (u, t) => trackGrade(u) + 7.0 + arch(t);
@@ -162,11 +174,11 @@ function canopies(batch, lamps, obstacles) {
     const sheet = i % 2 ? '#d7d9d3' : '#e2e0d7';
     for (const [first, last] of [[-223.4, -59.8], [59.8, 222.2]]) {
       const point = (u, t, lift = 0) => position(u, mix(a + .64, b - .64, t), roofY(u, t) + lift);
-      for (let j = 0; j < 10; j++) {
-        const l = j / 10, r = (j + 1) / 10;
-        const tip = t => 3.25 * Math.sin(Math.PI * t);
-        const west = t => first < 0 ? first - tip(t) : first;
-        const east = t => last > 0 ? last + tip(t) : last;
+      for (let j = 0; j < segments; j++) {
+        const l = j / segments, r = (j + 1) / segments;
+        const depth = t => mix(a + .64, b - .64, t);
+        const west = t => first < 0 ? canopyTip(survey.canopyEnds.west, depth(t)) : first;
+        const east = t => last > 0 ? canopyTip(survey.canopyEnds.east, depth(t)) : last;
         const lip = first < 0 ? west : east;
         batch.top([point(west(l), l), point(east(l), l), point(east(r), r), point(west(r), r)],
           sheet, litSurface.railRoof, .64, uv(first, l * (b - a), last, r * (b - a)));
@@ -177,7 +189,7 @@ function canopies(batch, lamps, obstacles) {
         batch.top([position(first, b - .65, y0), position(last, b - .65, y1),
           position(last, b + .65, y1), position(first, b + .65, y0)],
         '#80999e', litSurface.railGlass, .1, uv(first, 0, last, 1.3));
-        for (let u = first + 3; u < last; u += 5) slab(batch, u, u + .17, b - .70, b + .70, roofY(u, 0) + .03, trim);
+        for (let u = first + 3; u < last; u += (tier === 2 ? 5 : 20)) slab(batch, u, u + .17, b - .70, b + .70, roofY(u, 0) + .03, trim);
       }
       for (let u = first + 8; u < last - 3; u += 19.8) {
         const y = trackGrade(u);
@@ -188,7 +200,10 @@ function canopies(batch, lamps, obstacles) {
           if (u < first + 27 || u > last - 26) lamps.add(...position(u, v, y + 6.3), '#dceff5', .9);
         }
       }
-      obstacles.add(rect(stationPoint, (first + last) / 2, (a + b) / 2, last - first, b - a), railDatum + 9.2);
+      const outline = first < 0 ? survey.canopyEnds.west : survey.canopyEnds.east;
+      const seam = first < 0 ? last : first;
+      const tip = [[canopyTip(outline,a),a], ...outline.filter(p=>p[1]>a && p[1]<b), [canopyTip(outline,b),b]];
+      obstacles.add(footprint([[seam,a], ...tip, [seam,b]]), trackGrade(first)+8.56);
     }
   }
 }
@@ -306,17 +321,40 @@ function entrance(batch, lamps, side, plazaY) {
 
 function plazas(batch, lamps, geo) {
   const surface = (ring, y) => prism(batch, footprint(ring), y - 2.5, y, stone, '#b8b5a9', 0, .2, 0, litSurface.railPlaza);
-  surface(plan.southSquare, southSquareLevel);
+  prism(batch, footprint(southPlazaPaving), southSquareLevel-2.5, southSquareLevel, stone, '#b8b5a9',
+    0, .2, 0, litSurface.railPlaza, survey.southInlays.map(footprint));
+  for (const walk of survey.southInlays) prism(batch,footprint(walk),southSquareLevel-.12,southSquareLevel,
+    trim,'#d1c9b9',0,.3,0,litSurface.railPlaza);
   surface(plan.northSquare, northSquareLevel);
-  surface(plan.northApron, northSquareLevel + .06);
+  // Walkable arrival passage under the departure deck, with solid flanking walls.
+  const atWest = mix(-102.4,-99.1,(-18+33.9)/(-4.8+33.9));
+  const atEast = mix(-100.6,-114.6,(18-13)/(50.3-13));
+  const opening = [[-18,atWest],[-4.8,-99.1],[13,-100.6],[18,atEast],[18,-88],[-18,-88]];
+  surface(opening,northSquareLevel);
+  // The continuous departure slab supplies the ceiling over this passage.
+  for (const [a,b] of [[[-64.5,-113.8],[-33.9,-102.4]],[[-33.9,-102.4],[-18,atWest]],
+                       [[18,atEast],[50.3,-114.6]]]) {
+    const face = [a,b,[b[0],b[1]+1],[a[0],a[1]+1]];
+    prism(batch,footprint(face),northSquareLevel-.12,northDepartureLevel-.64,stone,null,litSurface.graniteFacing);
+  }
+  const coping = [[-64.5,-113.8],[-33.9,-102.4],[-4.8,-99.1],[13,-100.6],[50.3,-114.6]];
+  for (let i=1;i<coping.length;i++) {
+    const [a,b]=coping.slice(i-1,i+1);
+    prism(batch,footprint([a,b,[b[0],b[1]+.28],[a[0],a[1]+.28]]),northDepartureLevel,northDepartureLevel+.94,trim,stone);
+  }
+  block(batch,0,-88.4,36,.7,northSquareLevel,northDepartureLevel-.64,'#3f5055');
+  for (const ring of survey.planting)
+    prism(batch,footprint(ring),northSquareLevel,northSquareLevel+.38,trim,'#678257');
   for (const u of [-71, -56, -29, 29, 56, 71])
-    slab(batch, u - .37, u + .37, 124.4, 152, southSquareLevel + .02, '#99998e');
+    slab(batch, u - .37, u + .37, 124.4, southApronJoint.v, southSquareLevel + .02, '#99998e');
   for (const [u, a, b] of [[-38, -178, -105], [-20, -172, -104], [0, -166, -102], [20, -157, -105], [38, -151, -110]])
     slab(batch, u - .64, u + .64, a, b, northSquareLevel + .023, '#9b9c92');
   entrance(batch, lamps, 1, southSquareLevel);
-  entrance(batch, lamps, -1, northSquareLevel);
-  for (const [u, v, w, d] of [[-73, 126, 12, 36], [73, 126, 12, 36],
-    [-65, -140, 13, 35], [48, -135, 12, 25], [-48, -165, 14, 11]]) {
+  for (let u=-29; u<=29; u+=5.8) {
+    block(batch,u,-89.8,5.55,.42,northDepartureLevel,archBase+.66,glass,glass,litSurface.ferryGlass);
+    block(batch,u,-93.3,5.77,6.6,archBase+.7,archBase+1.05,frame,shell);
+  }
+  for (const [u, v, w, d] of [[-49, 134, 26, 4.8], [46, 134, 29, 4.8]]) {
     const y = v < 0 ? northSquareLevel : southSquareLevel;
     block(batch, u, v, w, d, y - .10, y + .51, trim, '#687c50');
     block(batch, u, v, w - .72, d - .82, y + .35, y + .86, '#5f7449', '#6d8154');
@@ -360,7 +398,8 @@ function serviceBuildings(batch, geo, obstacles) {
 export function buildRailwayStation(batch, geo, lamps, obstacles) {
   railwayBed(batch, geo);
   platforms(batch);
-  canopies(batch, lamps, obstacles);
+  drawLandmarkPart(batch, '两翼站台雨棚', (part, register) =>
+    canopies(part, register ? lamps : skipLandmarkRegistration, register ? obstacles : skipLandmarkRegistration), 1.65);
   overhead(batch, geo);
   plazas(batch, lamps, geo);
   hall(batch, lamps, obstacles);
@@ -399,6 +438,24 @@ export function addRailwaySigns(parent) {
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   const sign = new THREE.Mesh(geometry, material);
+  const board = document.createElement('canvas');
+  board.width = 512; board.height = 96;
+  const ink = board.getContext('2d');
+  ink.textAlign = 'center'; ink.textBaseline = 'middle';
+  ink.font = 'bold 73px "PingFang SC", sans-serif';
+  for (const [i,char] of [...'北广场'].entries()) {
+    ink.fillStyle = '#d6d3c7'; ink.fillRect(i*171+3,2,164,92);
+    ink.fillStyle = '#883f43'; ink.fillText(char,i*171+85,50);
+  }
+  const panelMap = new THREE.CanvasTexture(board);
+  panelMap.colorSpace = THREE.SRGBColorSpace;
+  texture.addEventListener('dispose',()=>panelMap.dispose());
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(10.2,1.52),
+    new THREE.MeshStandardMaterial({map:panelMap,alphaTest:.3,roughness:.88}));
+  panel.name = '厦门站 · 北广场出口';
+  panel.position.set(...position(0,-100.1,northDepartureLevel+.14));
+  panel.rotation.y = Math.PI-plan.angle;
+  parent.add(panel);
   sign.name = '厦门站 · 中英文站牌';
   parent.add(sign);
   return { texture, update(night) { material.emissiveIntensity = .55 + night * 2.0; } };

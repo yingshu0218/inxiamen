@@ -1,3 +1,4 @@
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { groundY, litSurface, mix, prism, signedArea } from './scenery-mesh.js';
 
 // The survey fixes the orientation of each rounded triangular floor plate. The inclined
@@ -523,6 +524,7 @@ function indexShaft(obstacles, panels, base, peak) {
 }
 
 function shaft(batch, lamps, obstacles, base, tower) {
+  const tier = landmarkTier(batch);
   const { plan, left, right, length, high, c, s } = sectionOf(tower),
     count = plan.length;
   const shell = [];
@@ -673,7 +675,7 @@ function shaft(batch, lamps, obstacles, base, tower) {
       shell.push(panel);
     }
   // Parallel seams form a long lantern. They meet narrow weather caps at both ends.
-  for (const q of [0, 0.25, 0.5, 0.75, 1]) {
+  for (const q of tier === 2 ? [0, 0.25, 0.5, 0.75, 1] : [0, 1]) {
     const path = [];
     for (let i = 0; i <= bays; i++)
       path.push({
@@ -693,14 +695,14 @@ function shaft(batch, lamps, obstacles, base, tower) {
       edge ? litSurface.spine : 0
     );
   }
-  for (let i = 3; i < bays - 1; i += 2) {
+  for (let i = 3; tier === 2 && i < bays - 1; i += 2) {
     const path = [];
     for (let j = 0; j <= across; j++)
       path.push({ p: add(roofPoint(i, j / across), roofNormal, 0.025), n: roofNormal });
     rib(batch, path, 0.27, 0.16, '#a4aeaa', '#6a7d7d');
   }
   // The lantern has a recessed glass windscreen behind a crossed, freestanding outer screen.
-  for (let i = 0; i < count; i += 2) {
+  for (let i = 0; tier > 0 && i < count; i += tier === 2 ? 2 : 4) {
     const a = plan[i],
       mid = plan[(i + 1) % count],
       b = plan[(i + 2) % count];
@@ -737,7 +739,7 @@ function shaft(batch, lamps, obstacles, base, tower) {
     }
   // Two banks of weather louvres sit in one bay at the heel of the sloping skylight.
   const ventStart = tower.seed < 0.5 ? 4 : 6;
-  for (const q of [0.31, 0.61]) {
+  for (const q of tier === 2 ? [0.31, 0.61] : []) {
     for (let i = ventStart; i < ventStart + 4; i++) {
       const a = roofPoint(i, q),
         b = roofPoint(i, q + 0.105),
@@ -779,7 +781,7 @@ function shaft(batch, lamps, obstacles, base, tower) {
   ]) {
     const fanTop = (t) => 25 + tall * (1 - Math.pow(t, 0.64)) + 0.9 * Math.sin(Math.PI * 2 * t);
     const joint = [];
-    for (let i = 0; i <= number; i++) {
+    for (let i = 0; i <= number; i += tier === 2 ? 1 : tier === 1 ? 3 : 5) {
       const t = i / number,
         f = 0.075 + fanRange * t,
         p = interpolation(side, f),
@@ -806,7 +808,7 @@ function shaft(batch, lamps, obstacles, base, tower) {
     rib(batch, joint, 0.85, 0.51, '#b1b7ad', '#748585', litSurface.spine);
   }
 
-  for (const h of [102.55, 186.99]) {
+  for (const h of tier === 2 ? [102.55, 186.99] : []) {
     for (const side of [left, right]) {
       for (let i = 3; i < bays - 3; i += 3) {
         const f = side[i].f,
@@ -831,11 +833,14 @@ function shaft(batch, lamps, obstacles, base, tower) {
   lamps.add(peak[0], peak[1] + 0.46, peak[2], '#ffe4af', 1.45);
   const shoulder = roofPoint(0, 0.5);
   lamps.add(shoulder[0], shoulder[1] + 0.3, shoulder[2], '#bcdedd', 1.15);
-  indexShaft(obstacles, shell, base, tower.crest);
+  if (obstacles) indexShaft(obstacles, shell, base, tower.crest);
 }
 
 export function buildTowers(batch, geo, lamps, obstacles) {
   const base = groundY(geo, siteX, siteZ);
   podium(batch, geo, lamps, obstacles, base);
-  for (const tower of towers) shaft(batch, lamps, obstacles, base, tower);
+  for (const [i, tower] of towers.entries()) {
+    drawLandmarkPart(batch, i === 0 ? '西塔' : '东塔', (part, initial) =>
+      shaft(part, initial ? lamps : skipLandmarkRegistration, initial ? obstacles : null, base, tower), 2.2);
+  }
 }

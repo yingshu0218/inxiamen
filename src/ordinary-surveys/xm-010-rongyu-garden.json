@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "district": "思明区",
+  "label": "榕屿园",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0697244%2C24.4617732&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-03-20",
+    "openingEvidence": "https://xm.fjsen.com/wap/2023-10/19/content_31434483.htm",
+    "openingBy": "2023-10-19",
+    "coverage": "开禾路与担水巷口古榕广场。旧体量 -6_1 中 5324 的 50 号只裁北端，沿航片南侧连片屋面保留原高度及材料。"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            -5623,
+            2070
+          ],
+          [
+            -5608,
+            2019
+          ],
+          [
+            -5628.5,
+            2012.5
+          ],
+          [
+            -5644,
+            2063.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "keep": [
+        [
+          [
+            [
+              -5611.312,
+              2030.262
+            ],
+            [
+              -5617.5,
+              2028.674
+            ],
+            [
+              -5622.0,
+              2025.375
+            ],
+            [
+              -5632.375,
+              2025.25
+            ],
+            [
+              -5644.0,
+              2063.5
+            ],
+            [
+              -5623.0,
+              2070.0
+            ]
+          ]
+        ]
+      ]
+    }
+  ]
+}

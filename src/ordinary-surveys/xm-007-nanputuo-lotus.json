@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "district": "思明",
+  "label": "南普陀寺莲花池西亭",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.091864%2C24.443141&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-03-20",
+    "coverageXZ": [-3461, 4101, -3452, 4110]
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "siteId": "nanputuo-lotus-west-pavilion",
+      "rings": [[[-3459, 4108], [-3456.5, 4109], [-3454.5, 4108.5], [-3452.5, 4106], [-3452.5, 4104], [-3455, 4101.5], [-3459, 4102.5], [-3460, 4104.5]]],
+      "reason": "同址改建为开放小亭专模，退出错画成 13.5 米整层楼的旧底库体量。"
+    }
+  ]
+}

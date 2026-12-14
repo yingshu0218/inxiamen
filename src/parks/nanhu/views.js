@@ -1,0 +1,17 @@
+export const nanhuDistrictViews = [
+  {id:'nanhu-west-lawn',name:'南湖公园西园 · 疏林跑道',aliases:['南湖西园','后埭溪','湖光路跑道'],
+    kind:'在湖岸看红色环跑道、草坪、闽南亭和通往东园的钢桥',
+    x:-2661,z:95,focusHeight:2.1,view:{x:-2740,z:58,y:43},portraitView:{x:-2749,z:29,y:78},fov:48},
+  {id:'nanhu-east-loop',name:'南湖公园东园 · 湖湾游线',aliases:['南湖环线','落羽杉','桃花岛东岸'],
+    kind:'从东园草地沿湖湾看主园路、落羽杉和桃花岛',
+    x:-2421,z:-61,focusHeight:3.1,view:{x:-2314,z:-89,y:34},portraitView:{x:-2289,z:-71,y:78},fov:48},
+  {id:'nanhu-huguang-gate',name:'南湖公园南门 · 湖光路',aliases:['南湖公园南门','湖光路入口'],
+    kind:'从湖光路看南门、街边人行道和园内转向',
+    x:-2353.3,z:51.1,focusHeight:3.5,view:{x:-2370,z:90,y:12},portraitView:{x:-2389,z:103,y:23},fov:52},
+  {id:'nanhu-east-bridge',name:'南湖公园东门 · 湖滨东路天桥',aliases:['湖滨东路天桥','南湖公园东门','南湖过街'],
+    kind:'东门在湖滨东路西侧，天桥跨往槟榔街坊，向北才到人才中心方向',
+    x:-2214,z:-251.3,focusHeight:7.8,view:{x:-2175,z:-196,y:25},portraitView:{x:-2142,z:-171,y:55},fov:50},
+  {id:'nanhu-binlang-court',name:'槟榔西里 · 南湖豪苑街坊',aliases:['南湖豪苑','槟榔西里','南湖公园周边住宅'],
+    kind:'湖滨东路东侧的槟榔西里入口、院路与住宅楼排，人才服务中心位于北面独立街坊',
+    x:-2194,z:-423,focusHeight:11,view:{x:-2300,z:-431,y:41},portraitView:{x:-2322,z:-445,y:75},fov:47},
+];

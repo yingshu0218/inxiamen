@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "district": "湖里区",
+  "label": "花屿·悦海园篮球场",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1141326%2C24.5539874&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-03-20",
+    "openingEvidence": "https://xm.fjsen.com/wap/2025-01/02/content_31814784.htm",
+    "openingDate": "2025-01-01",
+    "coverageXZ": [
+      -1145.7,
+      -8198.99,
+      -1082.17,
+      -8150.2
+    ],
+    "verifiedSite": "sport-huayu"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            -1115,
+            -8194.5
+          ],
+          [
+            -1109.5,
+            -8197.5
+          ],
+          [
+            -1109.5,
+            -8204.5
+          ],
+          [
+            -1121.5,
+            -8203
+          ],
+          [
+            -1121,
+            -8194.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-huayu",
+      "originalCapture": "2025-03-20",
+      "reason": "仅清退这一笔旧高楼；保留水质净化厂实测承托、相邻浅色分区及已建球场外缘。 2025-03-20 正射旧环横跨上盖浅色铺面中缝和篮球缓冲带，场内核心重叠仅0.115 m²。整个旧环及紧邻处无与34.9 m高层相符的屋面和投影，2025-01-01开放资料证实为厂区上盖。"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+import { shapeKey } from './survey-footprints.js';
+import { residentialFacades } from './residential-facades.js';
+
+const documents = import.meta.glob('./ordinary-surveys/*.json', {eager:true, import:'default'});
+
+export function ordinaryBuildingSurvey(canPlace) {
+  const placed = new Map();
+  const retirements = new Map();
+  const ids = new Set();
+  const surveys = Object.values(documents);
+  for (const survey of surveys) {
+    if (survey.version!==1) throw new Error('普通建筑测绘数据版本不匹配');
+    for (const {evidence, ...building} of survey.buildings) {
+      const {id,height,heightSource,rings,roof,facade,datum,base=0} = building;
+      if (!id || ids.has(id) || !Number.isFinite(height) || !Number.isFinite(base) ||
+          base<0 || height<=base || rings[0]?.length<3 || (datum!=null && !Number.isFinite(datum))) {
+        throw new Error('普通建筑测绘记录无效 ' + id);
+      }
+      if (roof && roof.kind!=='flat' && (!['hip','gable'].includes(roof.kind) || rings.length>1 ||
+          !Number.isFinite(roof.axisDeg) || !Number.isFinite(roof.rise) || roof.rise<=0 || roof.rise>=height)) {
+        throw new Error('普通建筑测绘屋面数据无效 ' + id);
+      }
+      if (facade && (!roof || (facade.kind === 'residential' ?
+          building.use !== 1 || !Object.hasOwn(residentialFacades, facade.profile?.type) :
+          !['masonry','ribbon'].includes(facade.kind) || (facade.axisDeg != null && !Number.isFinite(facade.axisDeg))))) {
+        throw new Error('普通建筑测绘立面数据无效 ' + id);
+      }
+      ids.add(id);
+      if (canPlace(building)) placed.set(id,{
+        ...building,
+        base:building.base??0,
+        mappedHeight:heightSource>=2,
+        ordinarySurvey:true,
+        reviewedDistrict:true,
+        correctedResidentialFootprint:true,
+      });
+    }
+  }
+  for (const survey of surveys) {
+    for (const {rings,base=0,keep=[],requires=[]} of survey.retire) {
+      if (requires.some(id=>!ids.has(id))) throw new Error('普通建筑测绘缺少替换编号 ' + requires.join(','));
+      if (requires.some(id=>!placed.has(id))) continue;
+      if (keep.some(rings=>!canPlace({rings}))) continue;
+      const key = base + ':' + shapeKey(rings);
+      if (retirements.has(key)) throw new Error('普通建筑测绘重复清退 ' + key);
+      retirements.set(key,keep);
+    }
+  }
+  return {
+    volumes:placed.values(),
+    replace(body) {
+      if (body.lot || body.surveyedVolume || body.neicuoaoRoof) return;
+      if (!retirements.size) return;
+      const base = (body.base??0) + ':';
+      const kept = retirements.get(base + shapeKey(body.rings));
+      // Subsequent field surveys can retire an exact remnant of an earlier
+      // clearance (e.g. the slivers beside the Hongwen running track).
+      // Only a committed, unconditional removal of that shape suppresses it.
+      return kept?.filter(rings => retirements.get(base + shapeKey(rings))?.length !== 0);
+    },
+  };
+}

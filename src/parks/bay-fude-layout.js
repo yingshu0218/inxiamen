@@ -1,3 +1,4 @@
+import { bayShoreGrade } from './bay-access.js';
 import bay from './bay.json' with { type: 'json' };
 import { inRing } from '../scenery-mesh.js';
 
@@ -16,6 +17,7 @@ export function hillRadius(x,z){
 }
 export const landscapeGrades=[
   {bounds:[-5700,50,-5150,850],grade(x,z,original){
+    original=bayShoreGrade(x,z,original);
     if(!inBay(x,z))return original;
     const r=hillRadius(x,z);
     const hill=9*Math.max(0,1-r*r)**1.35;

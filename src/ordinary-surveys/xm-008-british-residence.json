@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "district": "思明",
+  "label": "漳州路5号英国领事公馆旧址",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://www.openstreetmap.org/way/642485050",
+    "originalCapture": "2025-03-20",
+    "coverageXZ": [-5709,4192,-5665,4232],
+    "operationReference": "https://www.namoc.cn/namoc/xinwen/202604/8567ae5f8bcb4222a14b4a24a26e2c0d.shtml",
+    "openingDate": "2026-04-25"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "base": 0,
+      "rings": [[[-5665.5,4217],[-5675,4202],[-5683.5,4207],[-5692,4192],[-5708.5,4202],[-5690.5,4232]]],
+      "reason": "漳州路5号主楼已由 british-residence 专模接管。5360 冻结版 -6_3 分块的旧普通屋面与该主楼重叠 833.671 平方米。按整条完整旧环清退，保留坡地邻楼。"
+    }
+  ]
+}

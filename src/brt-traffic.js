@@ -1,23 +1,11 @@
 import * as THREE from 'three';
-import { brtLaneWidth, brtLinks, brtRoadHeight, brtRows, brtTurnPoint } from './brt-layout.js';
+import { transitSchedule, segmentAt, serviceStatus, transportRows } from './transit-schedule.js';
+import { brtStops, brtLaneWidth, brtLinks, brtRoadHeight, brtRows, brtTurnPoint } from './brt-layout.js';
 
 const headway = 150;
-const speed = 13.6;
-const acceleration = 1.22, braking = 1.58;
 const mod = (value, by) => ((value % by) + by) % by;
 const lerp = (a, b, at) => a + (b - a) * at;
-const smooth = t => t * t * (3 - 2 * t);
 const limits = { wharfIn: 6.7, wharfOut: 6.7 };
-
-function segmentAt(rows, value, property) {
-  let start = 0, end = rows.length;
-  while (end - start > 1) {
-    const middle = Math.floor((start + end) / 2);
-    if (rows[middle][property] <= value) start = middle;
-    else end = middle;
-  }
-  return start;
-}
 
 // A full cycle starts at the wharf stop, takes one branch and returns via the wharf loop.
 function brtTrack(geo, destination) {
@@ -94,73 +82,9 @@ function brtTrack(geo, destination) {
   return { sample, events, returnAt };
 }
 
-function schedule({ events, returnAt }) {
-  // Clamp boundary speeds in both directions so short turns and stop approaches can be driven continuously.
-  for (let i = 1; i < events.length; i++) {
-    const a = events[i - 1], b = events[i];
-    b.speed = Math.min(b.speed, Math.sqrt(a.speed ** 2 + 2 * acceleration * (b.s - a.s)));
-  }
-  for (let i = events.length - 2; i >= 0; i--) {
-    const a = events[i], b = events[i + 1];
-    a.speed = Math.min(a.speed, Math.sqrt(b.speed ** 2 + 2 * braking * (b.s - a.s)));
-  }
-  const runs = events.slice(1).map((b, i) => {
-    const a = events[i], distance = b.s - a.s;
-    const peak = Math.min(speed, Math.sqrt((2 * distance * acceleration * braking +
-      braking * a.speed ** 2 + acceleration * b.speed ** 2) / (acceleration + braking)));
-    const up = (peak - a.speed) / acceleration;
-    const down = (peak - b.speed) / braking;
-    const climb = (a.speed + peak) * up / 2;
-    const steady = Math.max(0, distance - climb - (b.speed + peak) * down / 2) / peak;
-    return { up, down, climb, steady, peak, duration: up + steady + down };
-  });
-  const runTime = runs.reduce((sum, run, i) => sum + run.duration + events[i].dwell, 0);
-  // The layover at the outer terminal aligns returns to the same headway as departures.
-  const fleet = Math.ceil(runTime / headway), period = fleet * headway;
-  events.find(e => e.terminal).dwell += period - runTime;
-  const departures = new Map(), phases = [];
-  let time = 0;
-  for (const [i, run] of runs.entries()) {
-    const a = events[i], b = events[i + 1];
-    if (a.dwell) {
-      phases.push({ time, duration: a.dwell, s: a.s, dwell: true });
-      if (!departures.has(a.name)) departures.set(a.name, time);
-      time += a.dwell;
-    }
-    phases.push({ time, s: a.s, startSpeed: a.speed, goal: b.s, ...run });
-    time += run.duration;
-  }
-
-  function at(value, out) {
-    const t = mod(value, period), phase = phases[segmentAt(phases, t, 'time')];
-    const elapsed = t - phase.time;
-    if (phase.dwell) {
-      out.s = phase.s;
-      out.opening = Math.min(1, elapsed / .64, (phase.duration - elapsed) / .72);
-      out.braking = true;
-    } else if (elapsed < phase.up) {
-      out.s = phase.s + elapsed * (phase.startSpeed + .5 * acceleration * elapsed);
-      out.opening = 0;
-      out.braking = false;
-    } else if (elapsed < phase.up + phase.steady) {
-      out.s = phase.s + phase.climb + phase.peak * (elapsed - phase.up);
-      out.opening = 0;
-      out.braking = false;
-    } else {
-      const remaining = Math.max(0, phase.duration - elapsed);
-      const nextSpeed = phase.peak - braking * phase.down;
-      out.s = phase.goal - remaining * (nextSpeed + .5 * braking * remaining);
-      out.opening = 0;
-      out.braking = phase.down > 1;
-    }
-    out.returning = out.s >= returnAt;
-  }
-  return { at, fleet, period, departures };
-}
-
 export function brtService(geo, destination) {
   const track = brtTrack(geo, destination);
-  return { ...track, ...schedule(track) };
+  return { ...track, ...transitSchedule(track) };
 }
 
 export function addBrtTraffic(parent, geo, factory) {
@@ -174,14 +98,30 @@ export function addBrtTraffic(parent, geo, factory) {
     Array.from({ length: service.fleet }, (_, i) => ({
       ...factory.create(parent, name, label, line ? i % 3 !== 1 : i % 3 === 0),
       service, phase: tourPhase + (i + line / 2) * headway, state: {},
+      row: line ? null : { mode: 'brt', id: 'brt-k3-' + (i+1), routeId: 'brt-k3', route: 'BRT 快3线',
+        label: '快3 · ' + (i+1) + '号车', active: false, followable: true },
     })));
 
-  const probe = new THREE.Vector3();
-  return (time, viewer) => {
+  const probe = new THREE.Vector3(), ahead = new THREE.Vector3();
+  const names = new Map(brtStops.map(stop => [stop.id, stop.name]));
+  for (const bus of buses) if (bus.row) bus.group.name = bus.row.id;
+  const provider = transportRows(buses.map(bus => bus.row).filter(Boolean));
+  function update(time, viewer) {
     for (const bus of buses) {
       const { service, state, group } = bus;
       service.at(time + bus.phase, state);
       service.sample(state.s, probe);
+      if (bus.row) {
+        service.sample(state.s + 1, ahead);
+        const station = names.get(state.station) ?? null;
+        Object.assign(bus.row, {
+          x: probe.x, z: probe.z, altitude: probe.y, heading: Math.atan2(ahead.x-probe.x, probe.z-ahead.z),
+          origin: state.returning ? '前埔枢纽' : '第一码头', destination: state.returning ? '第一码头' : '前埔枢纽',
+          station, nextStop: names.get(state.nextStop), status: serviceStatus(state, station, '高架'),
+          phase: state.phase, speed: state.speed, opening: state.opening, level: 'elevated',
+          scheduledSeconds: time + state.secondsToDeparture, active: true,
+        });
+      }
       const distance = (viewer.x - probe.x) ** 2 + (viewer.z - probe.z) ** 2;
       group.visible = distance < 2200 ** 2;
       if (!group.visible) continue;
@@ -189,5 +129,6 @@ export function addBrtTraffic(parent, geo, factory) {
       bus.place(state.s, service.sample, near);
       bus.show(state, near);
     }
-  };
+  }
+  return { ...provider, update };
 }

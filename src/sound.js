@@ -1,12 +1,15 @@
-import { CabinChannel, cabinPrograms, cabinTracks } from './cabin-audio.js';
+import { CabinChannel, cabinAnnouncement, cabinProgram, cabinSpeechWindow, cabinTracks } from './cabin-audio.js';
 import { AircraftSound } from './aircraft-sound.js';
 
 export class FlightSound {
   constructor() {
     this.enabled = true;
+    this.volume = 1;
     this.musicChoice = 'auto';
     this.speechEnabled = true;
     try {
+      const savedVolume = localStorage.getItem('ludao-volume');
+      if (savedVolume !== null && Number.isFinite(+savedVolume)) this.volume = Math.max(0, Math.min(1, +savedVolume));
       this.enabled = localStorage.getItem('ludao-sound') !== 'off';
       this.speechEnabled = localStorage.getItem('ludao-cabin-speech') !== 'off';
       const choice = localStorage.getItem('ludao-cabin-music');
@@ -76,54 +79,107 @@ export class FlightSound {
       localStorage.setItem('ludao-sound', this.enabled ? 'on' : 'off');
     } catch {}
     if (this.enabled) this.unlock();
-    else this.quiet();
+    else this.quiet({ leaveCabin: true });
   }
-  quiet() {
+  quiet({ leaveCabin = false } = {}) {
     if (this.ctx) this.master.gain.setTargetAtTime(0, this.ctx.currentTime, 0.09);
     this.aircraft?.quiet();
     this.music?.pause();
-    this.speech?.pause();
+    if (leaveCabin) {
+      this.cabinStarted = true;
+      this.cabinReplay = false;
+      this.speech?.select(null);
+    } else this.speech?.pause();
   }
-  resetFlight(airliner) {
+  resetFlight(airliner, flight) {
     this.flightType = airliner;
     this.aircraft?.quiet();
     if (airliner !== undefined) this.aircraft?.prepare(airliner);
     this.music?.select(null);
-    this.speech?.select(null);
+    this.speech?.select(flight?.airliner ? cabinAnnouncement(flight) : null, true);
+    this.cabinEvent = flight?.airliner ? flight.airline + '/' + flight.cabinStage : null;
+    if (this.enabled && this.speechEnabled) this.speech?.load();
+    this.cabinStarted = false;
+    this.cabinReplay = false;
   }
   chooseMusic(choice) {
     this.musicChoice = choice;
     try { localStorage.setItem('ludao-cabin-music', choice); } catch {}
   }
+  setVolume(value) {
+    this.volume = Math.max(0, Math.min(1, value));
+    try { localStorage.setItem('ludao-volume', String(this.volume)); } catch {}
+  }
   setSpeech(enabled) {
     this.speechEnabled = enabled;
     try { localStorage.setItem('ludao-cabin-speech', enabled ? 'on' : 'off'); } catch {}
+    if (!enabled) {
+      this.cabinReplay = false;
+      this.speech?.select(null);
+    }
   }
-  replaySpeech(stage) {
-    this.speech?.select(cabinPrograms[stage].speech, true);
+  canReplaySpeech(flight) {
+    return this.enabled && this.speechEnabled && !!flight?.airliner && !!cabinAnnouncement(flight);
+  }
+  replaySpeech(flight) {
+    if (!this.canReplaySpeech(flight) || !this.speech) return;
+    this.cabinEvent = flight.airline + '/' + flight.cabinStage;
+    this.cabinStarted = false;
+    this.cabinReplay = true;
+    this.speech.select(cabinAnnouncement(flight), true);
   }
   get cabinCaption() {
     if (this.speech?.voice) return '客舱广播 · ' + this.speech.clip.title;
     if (this.music?.voice) return '客舱音乐 · ' + this.music.clip.title;
     return '';
   }
-  updateCabin(stage) {
-    const program = cabinPrograms[stage];
-    const track = this.musicChoice === 'auto' ? program.music :
+  updateCabin(flight) {
+    const { cabinStage: stage, airline, musicApproachGain: approachGain } = flight;
+    const program = cabinProgram(stage, airline);
+    const automatic = this.musicChoice === 'auto';
+    const farewell = cabinProgram('parked', airline).music;
+    // At 1× the taxi piece can finish just before the stand. Continue with
+    // the same farewell performance across parking instead of looping it.
+    const carryFarewell = automatic && stage === 'landed' && airline === 'xiamenair' &&
+      (this.music.clip === farewell || (this.music.clip === program.music && this.music.finished));
+    const chosen = automatic ? (carryFarewell ? farewell : program.music) :
       cabinTracks.find((item) => item.file === this.musicChoice);
+    const track = chosen?.xiamenOnly && airline !== 'xiamenair' ? program.music : chosen;
     this.music.select(track || null);
-    this.speech.select(this.speechEnabled ? program.speech : null);
-    this.speech.play();
-    const ducked = Boolean(this.speech.voice);
-    if (ducked !== this.ducked) {
-      this.ducked = ducked;
-      this.musicBus.gain.setTargetAtTime(ducked ? .13 : .64, this.ctx.currentTime, ducked ? .11 : .65);
+
+    const event = airline + '/' + stage;
+    if (event !== this.cabinEvent) {
+      this.cabinEvent = event;
+      this.cabinStarted = this.cabinReplay = false;
+      this.speech.select(null);
     }
-    this.music.play();
+    if (this.speechEnabled && this.cabinStarted) {
+      // A speed change may consume the remaining window. Stop the old PA
+      // before the next stage instead of queuing it behind the aircraft.
+      if (this.speech.remaining > cabinSpeechWindow(flight))
+        this.speech.select(null);
+      this.speech.play();
+    } else if (this.speechEnabled) {
+      const timely = flight.cabinSpeechAge / flight.playback <= 8;
+      this.speech.select(timely || this.cabinReplay ? cabinAnnouncement(flight) : null);
+      if (this.speech.play()) {
+        this.cabinStarted = true;
+        this.cabinReplay = false;
+      }
+    }
+    const ducked = Boolean(this.speech.voice);
+    const arrived = stage === 'landed' || stage === 'parked';
+    const gain = (ducked ? .13 : arrived ? .54 : .38) * approachGain;
+    if (gain !== this.musicLevel) {
+      this.musicLevel = gain;
+      this.musicBus.gain.setTargetAtTime(gain, this.ctx.currentTime, ducked ? .11 : .65);
+    }
+    if (stage === 'quiet') this.music.pause();
+    else this.music.play();
   }
   update(flight, weather, mode) {
     if (!this.ctx || !this.enabled || this.ctx.state !== 'running') return;
-    if (flight.airliner) this.updateCabin(flight.cabinStage);
+    if (flight.airliner) this.updateCabin(flight);
     const speaking = !!this.speech.voice;
     this.aircraft.update(flight, mode, speaking);
     const t = this.ctx.currentTime, thrust = this.aircraft.spool;
@@ -137,7 +193,7 @@ export class FlightSound {
     this.overtoneGain.gain.setTargetAtTime(piston ? (.014 + .022 * thrust) * distance : 0, t, .16);
     const window = mode === 'rightWindow' || mode === 'leftWindow';
     const wind = flight.speed * (window ? .00038 : .00086) + weather.rain * .06;
-    this.airGain.gain.setTargetAtTime(flight.arrived ? 0 : wind * (speaking ? .45 : 1) * distance, t, .22);
-    this.master.gain.setTargetAtTime(mode === 'cockpit' ? .54 : .48, t, .16);
+    this.airGain.gain.setTargetAtTime(flight.arrived ? 0 : wind * (speaking ? .67 : 1) * distance, t, .22);
+    this.master.gain.setTargetAtTime((mode === 'cockpit' ? .54 : .48) * this.volume, t, .16);
   }
 }

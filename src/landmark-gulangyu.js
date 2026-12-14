@@ -1,3 +1,4 @@
+import { prepareWestRockSteps, westRockColliders } from './gulangyu-west-rock-steps.js';
 import { TAU, box, cylinder, geoPoint, groundY, inRing, litSurface, prism, randomSource, signedArea } from './scenery-mesh.js';
 
 import { inIslandBounds, islandSiteReserved, huangFrame, plan as islandPlan } from './gulangyu-layout.js';
@@ -5,6 +6,7 @@ import { eastLandingLevel, slabLandingLevel, sunlight, summitPoint } from './sun
 import { cutSummitPaths, sculptSummitStone } from './sunlight-geology.js';
 import { apronEntry, apronLevel, crownLookout, ridgeBalcony, ridgeBridge, ridgeStairs } from './sunlight-terraces.js';
 import { localFrame, paveFootprint, up, rect, ellipse, inRect, foundation } from './landmark-forms.js';
+import { buildBaguaForecourt } from './gulangyu-estate-approaches.js';
 
 // Locations and course from the local OpenStreetMap extract. References for the
 // architecture: UNESCO Kulangsu nomination, Annex A, drawings A-4-291–300 and
@@ -410,6 +412,11 @@ function buildMansion(batch, geo, lamps, obstacles) {
   dome(batch, y);
   const stairEnd = xy(0, -27.3),
     stairStart = xy(0, -19.6);
+  buildBaguaForecourt(batch,geo,xy);
+  const sideTop=[-6236,3304], sideFoot=[-6226.3,3314.2];
+  const courtLevel=(x,z)=>groundY(geo,x,z)+.26;
+  stairFlight(batch,sideTop,courtLevel(...sideTop),sideFoot,courtLevel(...sideFoot),
+    2.45,.29,'#c1b49c',false,courtLevel,obstacles);
   stairFlight(
     batch,
     stairStart,
@@ -559,6 +566,8 @@ export function stairFlight(batch, a, ya, b, yb, width, seed, color, rail, suppo
       );
     }
   }
+  // The walkable top uses each rendered tread's midpoint elevation.
+  return t => elevation((Math.min(n - 1, Math.max(0, Math.floor(t * n))) + .5) / n);
 }
 
 // A jointed granite exfoliation dome. The same analytic upper surface supports
@@ -815,10 +824,12 @@ function buildSunlightRock(batch, geo, lamps, obstacles, plantings) {
     const centre=xy(u,v),ring=ellipse(localFrame(centre,angle),0,0,rx,rz,16,.15);
     hips.push([ring,centre,peak,'#baa58b',seed,[-.09,.08],32]);
   }
+  const firstRockTriangle=batch.indices.length;
+  const rockColliders=westRockColliders(obstacles);
   const rock=hips.map(([ring,centre,peak,color,seed,tilt,detail])=>
-    sculptSummitStone(batch,geo,obstacles,ring,centre,peak,color,seed,tilt,cut,detail));
+    sculptSummitStone(batch,geo,rockColliders,ring,centre,peak,color,seed,tilt,cut,detail));
   const profile=(path,levels,widths)=>widths.map((w,i)=>[path[i],levels[i]-.85,w]);
-  const ridge=summitBedrock(batch,geo,obstacles,[
+  const ridge=summitBedrock(batch,geo,rockColliders,[
     profile(upper,upperY,[10.4,8.5,8.0,5.8,4.3]),
     profile(ascent,ascentY,[4.7,6.9,7.6,5.1]),
     profile(descent,descentY,[4.5,5.5,7.4,7.0,6.0,4.4,3.5,2.4]),
@@ -831,6 +842,7 @@ function buildSunlightRock(batch, geo, lamps, obstacles, plantings) {
     {start:slab.at(-1),end:site.slabViewpoint,y:slabY,radius:3.25,depth:.95,skirt:7.5},
   ],bridge,cut);
   const support=(x,z)=>Math.max(groundY(geo,x,z),ridge(x,z),...rock.map(height=>height(x,z)));
+  prepareWestRockSteps(geo,support,obstacles,batch,firstRockTriangle);
   crownLookout(batch,obstacles,lamps,support);
   for(const trail of trails)
     ridgeStairs(batch,obstacles,trail.path,trail.levels,trail.width,support,trail);
@@ -894,9 +906,8 @@ const NORTH_WALK = [
 ];
 const SOUTH_WALK = [
   [-6136, 4349],
-  [-6128, 4343],
-  [-6121, 4339],
-  [-6114, 4332],
+  [-6131.95, 4346.94],
+  [-6126.55, 4340.32],
 ];
 const GARDEN_WALKS = [FORTY_FOUR, BOULDER_WALK, NORTH_WALK, SOUTH_WALK];
 const GARDEN_ROOMS = [
@@ -918,7 +929,7 @@ function lineDistance(x, z, points) {
   return best;
 }
 
-export function gulangyuReserved(x, z) {
+export function gulangyuReserved(x, z, streetWay) {
   if (!inIslandBounds(x, z)) return false;
   if (islandSiteReserved(x, z)) return true;
   if (
@@ -926,6 +937,9 @@ export function gulangyuReserved(x, z) {
     inRect(x, z, mansionXY(0, -22), MANSION_ANGLE, 5, 7)
   )
     return true;
+  // The mapped west stairs run inside the old summit setback but outside
+  // the summit structures. The upper branch is fitted to the rock shoulder.
+  if(streetWay===1526504617 || streetWay===1526504637)return false;
   const u = x - SUMMIT[0],
     v = z - SUMMIT[1];
   if (((u - 7) / 36) ** 2 + ((v - 1) / 26.5) ** 2 < 1 || (Math.abs(u - 1) < 9 && v > 10 && v < 29))
@@ -935,6 +949,21 @@ export function gulangyuReserved(x, z) {
   if (Math.hypot(x + 6130, z - 4225) < 6 || Math.hypot(x + 6113, z - 4357) < 6) return true;
   if (Math.hypot(x + 6140, z - 4263) < 11 || Math.hypot(x + 6161, z - 4316) < 7) return true;
   return GARDEN_WALKS.some((path) => lineDistance(x, z, path) < 3.2);
+}
+
+function bridgeStoneRail(batch,p,q,ya,yb) {
+  const angle=Math.atan2(q[1]-p[1],q[0]-p[0]);
+  box(batch,...p,.28,.29,ya-.05,ya+.25,'#bdb3a3','#d9ceba',GRANITE,0,angle);
+  box(batch,...p,.18,.19,ya+.24,ya+.995,'#d7cbb8','#e5dac6',GRANITE,0,angle);
+  box(batch,...p,.266,.272,ya+.985,ya+1.075,'#e1d4c0','#f0e2cd',GRANITE,0,angle);
+  const sx=-Math.sin(angle)*.083,sz=Math.cos(angle)*.083;
+  const rail=[up([p[0]-sx,p[1]-sz],ya+.935),up([q[0]-sx,q[1]-sz],yb+.935),
+    up([q[0]+sx,q[1]+sz],yb+.935),up([p[0]+sx,p[1]+sz],ya+.935)];
+  batch.top(rail,'#e8deca',GRANITE);
+  for(const k of [0,2]){
+    const [x,y,z]=rail[k], [xx,yy,zz]=rail[k+1];
+    batch.face([[x,y-.12,z],rail[k],rail[k+1],[xx,yy-.12,zz]],'#d2c5b0',GRANITE);
+  }
 }
 
 export function gardenWalk(batch, geo, lamps, obstacles, path, width, arch = false) {
@@ -952,6 +981,8 @@ export function gardenWalk(batch, geo, lamps, obstacles, path, width, arch = fal
     const dot = 1 + a[0] * b[0] + a[1] * b[1];
     return [(a[0] + b[0]) / Math.max(0.73, dot), (a[1] + b[1]) / Math.max(0.73, dot)];
   });
+  // The garden approach leaves the signed bridge on its existing end section.
+  if(path===SOUTH_WALK)norms[0]=normal(FORTY_FOUR.at(-2),FORTY_FOUR.at(-1)).map(n=>n*2.52/width);
   const bed = (x, z) => (geo.rawHeightAt ? geo.rawHeightAt(x, z) : groundY(geo, x, z) - 1);
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1],
@@ -1000,16 +1031,20 @@ export function gardenWalk(batch, geo, lamps, obstacles, path, width, arch = fal
           GRANITE,
           1.8
         );
-        // Open the seaward rail where the half-moon terrace meets the turn.
-        if(arch && side===1 && ((i===4 && (1-t)*len<2.8) || (i===5 && t*len<2.8)))continue;
-        box(batch, ...p, 0.25, 0.25, ya - 0.05, ya + 1.03, '#d7ccb7', '#eee1cd', 0, 0);
-        tube(batch, up(p, ya + 0.92), up(q, yb + 0.92), 0.117, '#e8deca', 4);
+        // Leave openings at the widened turn and the half-moon terrace.
+        if(path===SOUTH_WALK && i===path.length-1 && j===divisions-1)continue;
+        if(arch && side===1 && ((i===3 && t===0) || (i===4 && (1-t)*len<2.8) || (i===5 && t*len<2.8)))continue;
+        if(arch)bridgeStoneRail(batch,p,q,ya,yb);
+        else{
+          box(batch, ...p, 0.25, 0.25, ya - 0.05, ya + 1.03, '#d7ccb7', '#eee1cd', 0, 0);
+          tube(batch, up(p, ya + 0.92), up(q, yb + 0.92), 0.117, '#e8deca', 4);
+        }
         tube(batch, up(p, ya + 0.28), up(q, yb + 0.28), 0.075, '#ddd4c2', 4);
         const half = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
         tube(batch, up(p, ya + 0.3), up(half, (ya + yb) * 0.5 + 0.88), 0.065, '#d7cebb', 4);
         tube(batch, up(half, (ya + yb) * 0.5 + 0.88), up(q, yb + 0.3), 0.065, '#d7cebb', 4);
       }
-      obstacles.add([l, lf, rf, rr], Math.max(ya, yb) + 1.03);
+      obstacles.add([l, lf, rf, rr], Math.max(ya, yb) + (arch ? 1.075 : 1.03));
     }
     if (!hump) {
       const piers = Math.max(1, Math.ceil(len / 5.7));
@@ -1018,6 +1053,15 @@ export function gardenWalk(batch, geo, lamps, obstacles, path, width, arch = fal
           p = locate(t, 0),
           deck = height(t);
         const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        if(arch){
+          const seabed=bed(...p);
+          const plinth=Math.min(deck-.84,Math.max(-.55,seabed+.47));
+          box(batch,...p,1.26,width*.92,Math.min(plinth-.36,seabed-.38),plinth,
+            '#82786b','#a89a87',GRANITE,0,angle);
+          box(batch,...p,.92,width*.84,plinth-.05,deck-.69,'#9b8e7c','#aca18c',GRANITE,0,angle);
+          box(batch,...p,1.19,width*.95,deck-.70,deck-.33,'#b1a28e','#c3b39c',GRANITE,0,angle);
+          continue;
+        }
         box(
           batch,
           ...p,
@@ -1418,6 +1462,21 @@ function garden(batch, geo, lamps, obstacles) {
       walk === FORTY_FOUR ? 2.52 : 2.12,
       walk === FORTY_FOUR
     );
+
+  // The outer corner widens where the shore turns below Zhenliu Rock.
+  const spur=[[-6148.1,4285.9],[-6151.1,4285.75],[-6152.3,4287.1],
+    [-6151.85,4289.25],[-6149,4289.42],[-6147.8,4288.15]];
+  const spurDeck=2.57;
+  const spurBottom=Math.min(...spur.map(p=>geo.rawHeightAt?.(...p) ?? 0))-.36;
+  prism(batch,spur,spurBottom,spurDeck-.27,'#988d7e','#b1a18c',GRANITE);
+  prism(batch,spur,spurDeck-.3,spurDeck,'#b2a28f','#c6b8a2',GRANITE);
+  for(let i=1;i<5;i++){
+    const a=spur[i-1],b=spur[i],frame=localFrame(a,Math.atan2(b[1]-a[1],b[0]-a[0]));
+    const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    prism(batch,rect(frame,len*.5,0,len+.02,.21),spurDeck-.025,spurDeck+.69,'#c7b9a2','#cfbfa7',GRANITE);
+    prism(batch,rect(frame,len*.5,0,len+.05,.32),spurDeck+.67,spurDeck+.78,'#ccbea6','#dfd1bb',GRANITE);
+  }
+  obstacles.add(spur,spurDeck+.78);
 
   // The moon-viewing structure on the bridge is a roofless half-moon room. The
   // traditional swept tile roofs belong to the other garden rooms up the shore.

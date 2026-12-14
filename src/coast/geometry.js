@@ -55,3 +55,27 @@ export function wuyuanPaving(batch, frames, left, right, surface, color, lift, w
     }
   }
 }
+
+// Replace a sharp join with a short tangent quadratic. Keep survey endpoints,
+// selected nodes and right-angle joins at plazas and stair landings.
+export function easedLine(points, {limit=.34, protectedPoints=[]}={}) {
+  const out=[points[0]];
+  for(let i=1;i<points.length-1;i++){
+    const [a,p,b]=points.slice(i-1,i+2);
+    const enter=Math.hypot(p[0]-a[0],p[1]-a[1]),leave=Math.hypot(b[0]-p[0],b[1]-p[1]);
+    if(!enter || !leave){out.push(p);continue;}
+    const u=p.map((v,k)=>(v-a[k])/enter),v=b.map((value,k)=>(value-p[k])/leave);
+    const turn=Math.acos(Math.max(-1,Math.min(1,u[0]*v[0]+u[1]*v[1])));
+    if(turn<.10 || turn>1.40 || protectedPoints.some(q=>Math.hypot(q[0]-p[0],q[1]-p[1])<.15)){
+      out.push(p);continue;
+    }
+    const cut=Math.min(enter*.30,leave*.30,6,2*limit/Math.sin(turn/2));
+    const begin=p.map((value,k)=>value-u[k]*cut),end=p.map((value,k)=>value+v[k]*cut);
+    for(let j=0;j<=4;j++){
+      const t=j/4,w=1-t;
+      out.push(p.map((value,k)=>w*w*begin[k]+2*w*t*value+t*t*end[k]));
+    }
+  }
+  out.push(points.at(-1));
+  return out;
+}

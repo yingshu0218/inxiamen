@@ -1,3 +1,4 @@
+import {sceneTargets} from './public-transport.js';
 import * as THREE from 'three';
 import { box, cylinder, groundY, MeshBatch, randomSource, TAU } from './scenery-mesh.js';
 import { avenue, busStops, shoreWalk } from './hubin-layout.js';
@@ -78,9 +79,19 @@ export function oldTownWalkers(parent,geo) {
     });
   });
   const pose=new THREE.Object3D();
-  return (time,plane)=>{
+  const targets=sceneTargets();
+  const guides=[0,1].flatMap(district=>people.filter(p=>p.district===district).slice(0,2));
+  function update(time,plane){
+    targets.publish(guides.map((p,i)=>{
+      const angle=time*p.rate+p.phase,t=.5+.5*Math.sin(angle);
+      const dx=p.end[0]-p.start[0], dz=p.end[1]-p.start[1];
+      const heading=Math.PI-p.bearing-Math.PI*THREE.MathUtils.smoothstep(-Math.cos(angle),-.07,.07);
+      return {id:'walker-'+i,route:p.district?'湖滨北路':'中山路',label:'行人 '+(i+1),
+        status:'步行模拟',x:p.start[0]+t*dx,z:p.start[1]+t*dz,altitude:THREE.MathUtils.lerp(p.y0,p.y1,t)+.64,
+        heading,speed:Math.hypot(dx,dz)*Math.abs(.5*p.rate*Math.cos(angle))};
+    }));
     const visible=[Math.hypot(plane.x+5360,plane.z-2650)<2100,Math.hypot(plane.x+2636,plane.z+650)<1050];
-    clock.value=time;
+    clock.value=time%(Math.PI*2*100/5.2);
     for(const crowd of crowds){
       const {mesh,group,district}=crowd;
       mesh.visible=visible[district];
@@ -97,5 +108,6 @@ export function oldTownWalkers(parent,geo) {
       }
       mesh.instanceMatrix.needsUpdate=true;
     }
-  };
+  }
+  return Object.assign(update,targets);
 }

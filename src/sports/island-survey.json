@@ -1,0 +1,2807 @@
+[
+  {
+    "id": "sport-people-stadium",
+    "name": "厦门市人民体育场",
+    "district": "思明区",
+    "type": "stadium",
+    "status": "built",
+    "evidence": {
+      "source": "https://fj.people.com.cn/BIG5/n2/2023/0804/c181466-40520165.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0816884%2C24.4632133&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2023-06-19",
+      "note": "幸福路21号。2026-07-28市投促资料确认400米八道、草坪和近500席。2023-06-13现场原拍EXIF显示低式看台。西侧保留两段低看台和现场白顶设施。高程和细部分段估绘。",
+      "catalog": "https://www.investxiamen.org.cn/detail/3688.html"
+    },
+    "group": "幸福路",
+    "aliases": [
+      "人民体育场",
+      "幸福路人民体育场",
+      "幸福路21号"
+    ],
+    "view": {
+      "chartName": "人民体育场 · 幸福路",
+      "fov": 47,
+      "view": {
+        "x": -4276,
+        "z": 2045,
+        "y": 153
+      },
+      "portraitView": {
+        "x": -4309,
+        "z": 2095,
+        "y": 218
+      },
+      "portraitFovBoost": 23
+    },
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4390.59,
+          1874.56
+        ],
+        "angle": 1.351,
+        "straight": 42.2,
+        "radius": 36.5,
+        "width": 9.76,
+        "lanes": 8,
+        "infield": "#b67259",
+        "level": 6.85
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -4433.21,
+            1831.16
+          ],
+          [
+            -4369.41,
+            1817.33
+          ],
+          [
+            -4346.88,
+            1916.6
+          ],
+          [
+            -4411.49,
+            1931.25
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      },
+      {
+        "kind": "stand",
+        "corners": [
+          [
+            -4451.13,
+            1850.15
+          ],
+          [
+            -4446.24,
+            1848.79
+          ],
+          [
+            -4439.73,
+            1878.9
+          ],
+          [
+            -4445.16,
+            1879.71
+          ]
+        ],
+        "height": 2.15,
+        "front": [
+          -4390.59,
+          1874.56
+        ],
+        "inTrack": true
+      },
+      {
+        "kind": "stand",
+        "corners": [
+          [
+            -4440.81,
+            1895.72
+          ],
+          [
+            -4435.38,
+            1894.63
+          ],
+          [
+            -4428.87,
+            1923.93
+          ],
+          [
+            -4434.57,
+            1925.01
+          ]
+        ],
+        "height": 2.15,
+        "front": [
+          -4390.59,
+          1874.56
+        ],
+        "inTrack": true
+      },
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -4444.07,
+            1880.53
+          ],
+          [
+            -4437.56,
+            1879.17
+          ],
+          [
+            -4434.03,
+            1892.73
+          ],
+          [
+            -4440.54,
+            1894.63
+          ]
+        ],
+        "height": 3.55,
+        "roofStrips": 0,
+        "level": 6.57,
+        "roof": "#e0dfd1",
+        "wall": "#969e94"
+      }
+    ]
+  },
+  {
+    "id": "sport-workers-hall",
+    "name": "厦门市工人体育馆",
+    "district": "思明区",
+    "type": "hall",
+    "status": "built",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260429_423646.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1068514%2C24.4925113&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "体育路95号。2020-06-06改造后试营业，西为综合馆，2026年工会活动证明仍运营。独立白色斜肋屋盖描线，馆高估绘。"
+    },
+    "group": "厦门市工人文化宫",
+    "view": {
+      "chartName": "工人体育馆"
+    },
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -1928.69,
+            -1375.63
+          ],
+          [
+            -1834.75,
+            -1432.57
+          ],
+          [
+            -1796.2,
+            -1371.01
+          ],
+          [
+            -1909.41,
+            -1299.69
+          ]
+        ],
+        "height": 19,
+        "roofStrips": 11,
+        "roof": "#dadad0"
+      }
+    ]
+  },
+  {
+    "id": "sport-workers-pool",
+    "name": "厦门市工人体育馆游泳馆",
+    "district": "思明区",
+    "type": "hall",
+    "status": "built",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260429_423646.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1068514%2C24.4925113&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "同一园区东侧体育体量分址登记，位置由 OSM 449150526 与影像交叉。馆高估绘。"
+    },
+    "group": "厦门市工人文化宫",
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -1820.63,
+            -1432.57
+          ],
+          [
+            -1779.37,
+            -1457.79
+          ],
+          [
+            -1721.81,
+            -1365.59
+          ],
+          [
+            -1765.25,
+            -1339.56
+          ]
+        ],
+        "height": 16,
+        "roofStrips": 12,
+        "roof": "#dddcd0"
+      }
+    ]
+  },
+  {
+    "id": "sport-wuyuan-arena",
+    "name": "五缘湾运动馆",
+    "district": "湖里区",
+    "type": "hall",
+    "status": "built",
+    "evidence": {
+      "source": "https://ranks.amap.com/recommend/stadium-Xiamen-tourist",
+      "imageDate": "2025-01-19",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1824985%2C24.5294239&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "泗水道603号。2025-10-21运营记录，馆舍由 OSM 907717497 和影像交叉。两馆及东侧两片小足球场，体育馆高度估绘。"
+    },
+    "view": {
+      "chartName": "五缘湾运动馆"
+    },
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            5745.88,
+            -5535.97
+          ],
+          [
+            5847.96,
+            -5563.08
+          ],
+          [
+            5865.61,
+            -5504.53
+          ],
+          [
+            5762.71,
+            -5474.16
+          ]
+        ],
+        "height": 12,
+        "roofStrips": 5,
+        "roof": "#dddbd0"
+      },
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            5770.04,
+            -5454.37
+          ],
+          [
+            5851.22,
+            -5476.06
+          ],
+          [
+            5868.6,
+            -5415.34
+          ],
+          [
+            5787.96,
+            -5393.1
+          ]
+        ],
+        "height": 11,
+        "roofStrips": 4,
+        "roof": "#dddbd0"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5850.14,
+            -5485.01
+          ],
+          [
+            5892.49,
+            -5495.58
+          ],
+          [
+            5901.99,
+            -5465.76
+          ],
+          [
+            5859.91,
+            -5453.02
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5860.45,
+            -5447.6
+          ],
+          [
+            5902.81,
+            -5459.8
+          ],
+          [
+            5911.22,
+            -5429.97
+          ],
+          [
+            5869.68,
+            -5416.69
+          ]
+        ],
+        "surface": "turf"
+      }
+    ]
+  },
+  {
+    "id": "sport-heshan",
+    "name": "禾山运动中心",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202408/t20240807_222430.html",
+      "imageDate": "2025-01-19",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1541444%2C24.5232043&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "枋湖北二路外籍人员子女学校旁，学校西侧两片五人场与诺斯蒂足球范围同处。另补区方航拍显示的东侧篮球半场带外缘，面色简化。马术、室内馆、网球的归属仍待分界。2026-08-08限时开放记录。",
+      "latest": "https://dzb.sunnews.cn/m/html/2026-08/07/content_841005.htm?div=-1",
+      "sharedPitchSource": "https://www.xmnn.cn/xxpd/jrbk/202509/t20250906_364110.html"
+    },
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            2986.97,
+            -4791.93
+          ],
+          [
+            2999.58,
+            -4744.6
+          ],
+          [
+            2974.64,
+            -4737.98
+          ],
+          [
+            2962.04,
+            -4785.31
+          ]
+        ],
+        "surface": "turf",
+        "color": "#6d8963"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            2959.98,
+            -4785.35
+          ],
+          [
+            2972.59,
+            -4738.04
+          ],
+          [
+            2947.65,
+            -4731.42
+          ],
+          [
+            2935.05,
+            -4778.73
+          ]
+        ],
+        "surface": "turf",
+        "color": "#6d8963"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            2986.97,
+            -4791.93
+          ],
+          [
+            2999.58,
+            -4744.6
+          ],
+          [
+            2974.64,
+            -4737.98
+          ],
+          [
+            2962.04,
+            -4785.31
+          ],
+          [
+            2986.97,
+            -4791.93
+          ]
+        ],
+        "height": 3.2
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            2959.98,
+            -4785.35
+          ],
+          [
+            2972.59,
+            -4738.04
+          ],
+          [
+            2947.65,
+            -4731.42
+          ],
+          [
+            2935.05,
+            -4778.73
+          ],
+          [
+            2959.98,
+            -4785.35
+          ]
+        ],
+        "height": 3.2
+      },
+      {
+        "kind": "court",
+        "corners": [
+          [
+            2994.84,
+            -4779.86
+          ],
+          [
+            3004.62,
+            -4783.66
+          ],
+          [
+            3021.45,
+            -4722.66
+          ],
+          [
+            3008.42,
+            -4719.67
+          ]
+        ],
+        "color": "#688174",
+        "markings": false,
+        "feature": "norsdy-side-courts"
+      }
+    ],
+    "aliases": [
+      "奥林匹克诺斯蒂文化体育公园足球场",
+      "云顶北路1158号足球场"
+    ]
+  },
+  {
+    "id": "sport-wuyuan-bridge-park",
+    "name": "五缘湾桥墩体育公园",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202411/t20241110_278507.html",
+      "imageDate": "2025-01-19",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1753853%2C24.5409361&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2024-11-09",
+      "note": "本轮描出桥北伸至水面的场坪、五人足球场和相邻球场。另有两片篮球及板式网球、滑板设施由10月报道证明，桥板遮蔽部分待查正测。平台标高按与蓝丝带、桥底的游戏高差估绘。",
+      "latest": "https://www1.xinhuanet.com/sports/20261031/bc1f7335bdf14d388c83d529c6fe6d27/c.html"
+    },
+    "view": {
+      "chartName": "桥墩体育公园",
+      "x": 5088,
+      "z": -6740,
+      "groundRelative": false,
+      "focusHeight": 2.3,
+      "view": {
+        "x": 5010,
+        "z": -6860,
+        "y": 76
+      },
+      "portraitView": {
+        "x": 5000,
+        "z": -6890,
+        "y": 114
+      }
+    },
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            5044.62,
+            -6774.3
+          ],
+          [
+            5123.35,
+            -6739.06
+          ],
+          [
+            5109.77,
+            -6711.95
+          ],
+          [
+            5030.77,
+            -6749.09
+          ]
+        ],
+        "color": "#858d86",
+        "level": 2.18
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5070.14,
+            -6753.69
+          ],
+          [
+            5109.5,
+            -6736.07
+          ],
+          [
+            5104.07,
+            -6721.16
+          ],
+          [
+            5064.98,
+            -6737.97
+          ]
+        ],
+        "surface": "turf",
+        "level": 2.24
+      },
+      {
+        "kind": "court",
+        "corners": [
+          [
+            5063.62,
+            -6757.22
+          ],
+          [
+            5070.95,
+            -6753.69
+          ],
+          [
+            5063.08,
+            -6739.33
+          ],
+          [
+            5056.02,
+            -6742.85
+          ]
+        ],
+        "level": 2.24,
+        "color": "#bb7d78"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            5046.52,
+            -6766.43
+          ],
+          [
+            5057.92,
+            -6760.74
+          ],
+          [
+            5052.49,
+            -6748.54
+          ],
+          [
+            5040.81,
+            -6754.51
+          ]
+        ],
+        "level": 2.24,
+        "color": "#75888d"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            5070.14,
+            -6753.69
+          ],
+          [
+            5109.5,
+            -6736.07
+          ],
+          [
+            5104.07,
+            -6721.16
+          ],
+          [
+            5064.98,
+            -6737.97
+          ],
+          [
+            5070.14,
+            -6753.69
+          ]
+        ],
+        "height": 2.4,
+        "level": 2.24
+      }
+    ]
+  },
+  {
+    "id": "sport-gulou",
+    "name": "古楼·悦动园",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://xm.fjsen.com/wap/2025-01/02/content_31814784.htm",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1675509%2C24.4652925&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2025-01-01",
+      "note": "前埔水质净化厂上盖已试运行。2片七人、2片五人及2片篮球，和蓝色约600米跑道的可查部分。上盖按影像边线复原可见基座，模型屋面Y=20.25米为估绘。已核承托体量保留。",
+      "latest": "https://www.sunnews.cn/xmcs/202508/t20250804_357510.html"
+    },
+    "view": {
+      "chartName": "古楼·悦动园"
+    },
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            4186.97,
+            1479.1
+          ],
+          [
+            4445.43,
+            1476.93
+          ],
+          [
+            4444.89,
+            1721.04
+          ],
+          [
+            4192.4,
+            1727.55
+          ]
+        ],
+        "color": "#759159",
+        "level": 20.25
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            4254.84,
+            1549.03
+          ],
+          [
+            4255.19,
+            1614.66
+          ],
+          [
+            4301.49,
+            1614.41
+          ],
+          [
+            4301.13,
+            1548.79
+          ]
+        ],
+        "surface": "turf",
+        "level": 20.295
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            4329.39,
+            1548.36
+          ],
+          [
+            4329.75,
+            1613.97
+          ],
+          [
+            4376.04,
+            1613.73
+          ],
+          [
+            4375.68,
+            1548.11
+          ]
+        ],
+        "surface": "turf",
+        "level": 20.295
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            4276.68,
+            1631.97
+          ],
+          [
+            4276.34,
+            1674.47
+          ],
+          [
+            4300.77,
+            1674.65
+          ],
+          [
+            4301.1,
+            1632.16
+          ]
+        ],
+        "surface": "turf",
+        "level": 20.295
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            4329.54,
+            1630.88
+          ],
+          [
+            4329.22,
+            1673.38
+          ],
+          [
+            4353.64,
+            1673.57
+          ],
+          [
+            4353.98,
+            1631.07
+          ]
+        ],
+        "surface": "turf",
+        "level": 20.295
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            4253.76,
+            1629.9
+          ],
+          [
+            4273.85,
+            1629.9
+          ],
+          [
+            4273.85,
+            1676.01
+          ],
+          [
+            4253.21,
+            1676.01
+          ]
+        ],
+        "level": 20.295,
+        "color": "#688da7"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            4356.92,
+            1628.82
+          ],
+          [
+            4375.93,
+            1628.82
+          ],
+          [
+            4376.47,
+            1676.56
+          ],
+          [
+            4356.38,
+            1676.01
+          ]
+        ],
+        "level": 20.295,
+        "color": "#688da7"
+      },
+      {
+        "kind": "path",
+        "line": [
+          [
+            4252.13,
+            1529.0
+          ],
+          [
+            4392.76,
+            1527.92
+          ],
+          [
+            4411.22,
+            1534.97
+          ],
+          [
+            4420.45,
+            1550.16
+          ],
+          [
+            4423.17,
+            1654.31
+          ],
+          [
+            4412.31,
+            1674.93
+          ],
+          [
+            4399.28,
+            1686.86
+          ],
+          [
+            4251.04,
+            1690.66
+          ],
+          [
+            4235.29,
+            1683.61
+          ],
+          [
+            4227.15,
+            1662.99
+          ],
+          [
+            4224.43,
+            1560.47
+          ],
+          [
+            4233.66,
+            1539.85
+          ],
+          [
+            4243.44,
+            1531.72
+          ],
+          [
+            4252.13,
+            1529.0
+          ]
+        ],
+        "width": 4.7,
+        "level": 20.28
+      }
+    ]
+  },
+  {
+    "id": "sport-changle-road",
+    "name": "长乐路西侧足球场",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.openstreetmap.org/way/1347296141",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0936821%2C24.5238794&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "按影像可辨的三个相连球场记录为同址，名称是街区描述。实际运营方、内部开放和正式名称未核。"
+    },
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3233.21,
+            -4859.67
+          ],
+          [
+            -3235.0,
+            -4910.95
+          ],
+          [
+            -3207.46,
+            -4911.91
+          ],
+          [
+            -3205.67,
+            -4860.62
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3204.5,
+            -4870.91
+          ],
+          [
+            -3206.35,
+            -4911.96
+          ],
+          [
+            -3184.01,
+            -4912.96
+          ],
+          [
+            -3182.16,
+            -4871.91
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3180.49,
+            -4871.64
+          ],
+          [
+            -3182.34,
+            -4912.92
+          ],
+          [
+            -3160.0,
+            -4913.92
+          ],
+          [
+            -3158.14,
+            -4872.63
+          ]
+        ],
+        "surface": "turf"
+      }
+    ]
+  },
+  {
+    "id": "sport-caitang",
+    "name": "蔡塘运动中心",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://news.xmnn.cn/bwkb/202209/t20220922_20574.html",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1554782%2C24.4879748&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2022-09-22",
+      "note": "吕岭路南、蔡塘学校东侧独立公共场地。实见105×68标准主场及南篮球场。2025报道确认运营中切分七人场和九人场，临时分场线尚待现场核准。",
+      "latest": "https://photo.china.com.cn/2025-05/19/content_117882843.shtml"
+    },
+    "view": {
+      "chartName": "蔡塘运动中心"
+    },
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            3073.85,
+            -906.21
+          ],
+          [
+            3141.72,
+            -898.07
+          ],
+          [
+            3130.05,
+            -791.76
+          ],
+          [
+            3059.46,
+            -798.0
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            3060.27,
+            -794.75
+          ],
+          [
+            3093.66,
+            -790.95
+          ],
+          [
+            3091.22,
+            -774.14
+          ],
+          [
+            3058.1,
+            -777.66
+          ]
+        ],
+        "color": "#7296a5"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            3073.85,
+            -906.21
+          ],
+          [
+            3141.72,
+            -898.07
+          ],
+          [
+            3130.05,
+            -791.76
+          ],
+          [
+            3059.46,
+            -798.0
+          ],
+          [
+            3073.85,
+            -906.21
+          ]
+        ],
+        "height": 3.8
+      }
+    ]
+  },
+  {
+    "id": "sport-huayu",
+    "name": "花屿·悦海园篮球场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "built",
+    "evidence": {
+      "source": "https://xm.fjsen.com/wap/2025-01/02/content_31814784.htm",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1141326%2C24.5539874&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2025-01-01",
+      "note": "高崎水质净化厂上盖，确认南侧三小片篮球场和东侧红色直道，草土待绿化块保持原状。上盖高程待现场测，保留承托结构。"
+    },
+    "group": "花屿·悦海园",
+    "aliases": [
+      "高崎水质净化厂上盖篮球场"
+    ],
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            -1145.7,
+            -8192.48
+          ],
+          [
+            -1088.14,
+            -8198.99
+          ],
+          [
+            -1082.17,
+            -8158.87
+          ],
+          [
+            -1140.27,
+            -8150.2
+          ]
+        ],
+        "color": "#787a79",
+        "level": 7.59
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            -1141.9,
+            -8188.15
+          ],
+          [
+            -1123.44,
+            -8189.23
+          ],
+          [
+            -1122.9,
+            -8156.16
+          ],
+          [
+            -1139.19,
+            -8154.54
+          ]
+        ],
+        "level": 7.65,
+        "color": "#666ea3"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            -1123.44,
+            -8189.07
+          ],
+          [
+            -1104.98,
+            -8190.15
+          ],
+          [
+            -1104.43,
+            -8157.08
+          ],
+          [
+            -1120.72,
+            -8155.46
+          ]
+        ],
+        "level": 7.65,
+        "color": "#666ea3"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            -1104.98,
+            -8189.99
+          ],
+          [
+            -1086.52,
+            -8191.07
+          ],
+          [
+            -1085.97,
+            -8158.01
+          ],
+          [
+            -1102.26,
+            -8156.38
+          ]
+        ],
+        "level": 7.65,
+        "color": "#666ea3"
+      },
+      {
+        "kind": "path",
+        "line": [
+          [
+            -1097.92,
+            -8280.3
+          ],
+          [
+            -1087.06,
+            -8205.49
+          ],
+          [
+            -1082.17,
+            -8156.7
+          ]
+        ],
+        "width": 4.25,
+        "level": 7.61,
+        "color": "#b66f59"
+      }
+    ]
+  },
+  {
+    "id": "sport-jiangtou",
+    "name": "江头文体公园",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.fjdaily.com/app/content/2020-12/27/content_901742.html",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1290506%2C24.5003420&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2020-12-27",
+      "note": "台湾街342号东侧。文体公园航拍与台湾街东侧小路、西侧足球与东侧篮球的双场外形、北侧临时房一致。定位按2025影像，按2024区体育开放照片还原篮球蓝地、红色缓冲带和球笼；标高和围网高度为估绘。常态开放时段未核。",
+      "datedDistrictPost": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+      "addressCrosscheck": "https://dangjian.people.com.cn/n1/2022/0802/c441888-32492133.html"
+    },
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            399.64,
+            -2285.67
+          ],
+          [
+            419.73,
+            -2284.32
+          ],
+          [
+            417.56,
+            -2252.05
+          ],
+          [
+            395.84,
+            -2253.4
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            428.96,
+            -2279.44
+          ],
+          [
+            446.33,
+            -2278.08
+          ],
+          [
+            445.79,
+            -2251.51
+          ],
+          [
+            428.69,
+            -2252.59
+          ]
+        ],
+        "color": "#668f9e"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            399.64,
+            -2285.67
+          ],
+          [
+            419.73,
+            -2284.32
+          ],
+          [
+            417.56,
+            -2252.05
+          ],
+          [
+            395.84,
+            -2253.4
+          ],
+          [
+            399.64,
+            -2285.67
+          ]
+        ],
+        "height": 3.8
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            428.96,
+            -2279.44
+          ],
+          [
+            446.33,
+            -2278.08
+          ],
+          [
+            445.79,
+            -2251.51
+          ],
+          [
+            428.69,
+            -2252.59
+          ],
+          [
+            428.96,
+            -2279.44
+          ]
+        ],
+        "height": 3.8
+      }
+    ],
+    "aliases": [
+      "江头文体公园足球场",
+      "台湾街江头文体公园"
+    ]
+  },
+  {
+    "id": "sport-fulong",
+    "name": "福隆·1号馆",
+    "district": "湖里区",
+    "type": "hall",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.sport.gov.cn/n14471/n14484/n14521/c683243/content.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0903033%2C24.5041314&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2008-06-30",
+      "note": "冠军路1号。国家乒乓球训练基地于2008-06-30落成，2017-09-23改造复开。用2025-03-20原片和OSM乒乓球场点核主馆，北侧弧边及南侧小体量保留底库。主馆屋面分区、四层高度及立面简化为估绘。常态预约及进场范围未核。",
+      "reopening": "https://m.mnw.cn/xiamen/news/1850207.html",
+      "districtContext": "https://www.thepaper.cn/newsDetail_forward_19294612",
+      "osm": "https://www.openstreetmap.org/node/2398494071"
+    },
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -3569.32,
+            -2688.61
+          ],
+          [
+            -3515.84,
+            -2708.13
+          ],
+          [
+            -3504.16,
+            -2672.34
+          ],
+          [
+            -3514.75,
+            -2666.38
+          ],
+          [
+            -3509.05,
+            -2657.43
+          ],
+          [
+            -3562.26,
+            -2638.99
+          ],
+          [
+            -3571.76,
+            -2650.65
+          ],
+          [
+            -3555.75,
+            -2656.62
+          ]
+        ],
+        "height": 14.4,
+        "roofStrips": 0,
+        "roof": "#a4977f",
+        "wall": "#96998a"
+      }
+    ],
+    "aliases": [
+      "福隆1号馆",
+      "福隆体育馆",
+      "中国乒乓球厦门福隆体育训练基地",
+      "冠军路1号"
+    ]
+  },
+  {
+    "id": "sport-norsdy",
+    "name": "奥林匹克诺斯蒂文化体育公园",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "duplicate",
+    "evidence": {
+      "source": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+      "imageDate": "2025-01-19",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1541444%2C24.5232043&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "云顶北路1158号运营方有独立名录。区方海报的两片相邻绿场与已建禾山运动中心同处，足球外观按一个场址计；其余独立马术、室内馆、篮球的产权及开放边界见补查记录。"
+    },
+    "duplicateOf": "sport-heshan"
+  },
+  {
+    "id": "sport-wuyuan-football",
+    "name": "五缘湾足球场",
+    "district": "湖里区",
+    "type": "pitch",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9",
+      "note": "2018地标译名、后续训练点使用旧称。2024桥墩体育公园与泗水道603号双场均为已建既有条目。旧名仍未连接到可复查的独立场地外缘。",
+      "historicName": "https://hudong.jiaoyubao.cn/paiming/128933.html"
+    }
+  },
+  {
+    "id": "sport-wuyuan-plan",
+    "name": "五缘体育公园",
+    "district": "湖里区",
+    "type": "hall",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://www.investxiamen.org.cn/detail/3688.html",
+      "note": "仙岳路北约60.4公顷，区体育馆、网球中心主体在2026-07-28仍列招商建设运营。列为规划项目。与禾山、桥墩、泗水道体育场地分址。",
+      "provincePlan": "https://tyj.fujian.gov.cn/zwgk/zfxxgkzl/gkml/gzdt/202110/P020211021364849872617.pdf#page=5"
+    }
+  },
+  {
+    "id": "sport-huli-archery",
+    "name": "湖里区射箭场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "built",
+    "view": {
+      "groundRelative": false,
+      "lookAt": {"x": 2918.2, "z": -4945.8},
+      "view": {"x": 2918.2, "y": 69.75, "z": -4956},
+      "portraitView": {"x": 2917, "y": 77, "z": -4957},
+      "focusHeight": 26.74,
+      "fov": 48,
+      "portraitFovBoost": 21
+    },
+    "evidence": {
+      "source": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+      "imageDate": "2025-01-19",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1525637%2C24.5249145&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2022-09-22",
+      "note": "钟智西路五缘第二实验学校西侧，湖里创新园4号口东南。区方照片和2025-01-19原片以紧邻高围网、小体量绿色屋面及其后靶区核对。入场馆、连廊与可辨靶区描线，馆高和靶位细部估绘。另一个16／10道训练区的外围与常态开放未完整核实。",
+      "openingReport": "https://news.xmnn.cn/bwkb/202209/t20220922_20574.html",
+      "landRight": "https://www.sport.gov.cn/n20001280/n20001265/n20067533/c24908664/content.html"
+    },
+    "aliases": [
+      "湖里区射箭馆",
+      "钟智西路射箭场"
+    ],
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            2901.99,
+            -4973.43
+          ],
+          [
+            2920.18,
+            -4977.77
+          ],
+          [
+            2924.52,
+            -4969.1
+          ],
+          [
+            2904.43,
+            -4964.22
+          ]
+        ],
+        "height": 4.2,
+        "roofStrips": 0,
+        "roof": "#659b8c",
+        "wall": "#ad6967"
+      },
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            2906.33,
+            -4964.22
+          ],
+          [
+            2917.19,
+            -4967.2
+          ],
+          [
+            2919.09,
+            -4957.17
+          ],
+          [
+            2909.05,
+            -4954.73
+          ]
+        ],
+        "height": 2.7,
+        "roofStrips": 0,
+        "roof": "#80a696",
+        "wall": "#9f8c7c"
+      },
+      {
+        "kind": "court",
+        "corners": [
+          [
+            2910.41,
+            -4950.93
+          ],
+          [
+            2920.18,
+            -4953.37
+          ],
+          [
+            2926.43,
+            -4933.31
+          ],
+          [
+            2915.84,
+            -4930.33
+          ]
+        ],
+        "markings": false,
+        "color": "#82904f"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            2910.41,
+            -4950.93
+          ],
+          [
+            2920.18,
+            -4953.37
+          ],
+          [
+            2926.43,
+            -4933.31
+          ],
+          [
+            2915.84,
+            -4930.33
+          ],
+          [
+            2910.41,
+            -4950.93
+          ]
+        ],
+        "height": 1.9
+      }
+    ]
+  },
+  {
+    "id": "sport-zhongzhai",
+    "name": "钟宅多功能运动场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "pending",
+    "evidence": {
+      "source": "https://news.xmnn.cn/bwkb/202209/t20220922_20574.html",
+      "openingDate": "2022-09-22",
+      "note": "2022-09-22新建项目之一，民族特色运动及篮球。2024重建的钟宅民族学校是双十中学湖里分校，另有300米田径场。两项来源不能共用位置；钟宅多功能场仍待入口或定年影像钉位。",
+      "school": "https://news.xmnn.cn/xmxw/202509/t20250904_363669.html"
+    }
+  },
+  {
+    "id": "sport-banshang",
+    "name": "坂尚轮滑场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "built",
+    "evidence": {
+      "source": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+      "openingDate": "2022-09-22",
+      "note": "围里路一处圆角蓝地轮滑场及西侧配建小篮球场，按同址计。围里社区246号篮球场另址。",
+      "builtReport": "https://news.xmnn.cn/bwkb/202209/t20220922_20574.html"
+    }
+  },
+  {
+    "id": "sport-yiai",
+    "name": "谊爱路足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9",
+      "note": "地方地标译名能确认旧称。谊爱路周边底图仍无法把同路校园、居住配建或现时独立球场与该名称对应。"
+    }
+  },
+  {
+    "id": "sport-guanyin-beach",
+    "name": "观音山沙滩运动场",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.simingkonggu.com/business/projectdetail/12554536011694150/38",
+      "note": "运营方证明观音山沙滩滨海设施，地方标准列沙滩运动场。现有海滨模型提供可复查的岸线，未核定能独立划界的现行赛场或固定器材。2026-11-24赛事实际在一国两制沙滩，撤销此前将该赛事用于本址的依据。",
+      "historicalListing": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9",
+      "differentBeach": "https://news.xmnn.cn/bwkb/202611/t20261124_463324.html"
+    },
+    "reviewTour": "guanyin-coast"
+  },
+  {
+    "id": "sport-guanyin-venues",
+    "name": "观音山滨海运动场馆项目",
+    "district": "思明区",
+    "type": "hall",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202608/t20260827_446917.html",
+      "note": "何厝南路×圆三路西北侧。2026-08公布的滨海运动场馆项目，暂未见比赛场馆竣工开放；单独记在建。"
+    }
+  },
+  {
+    "id": "sport-siming-qianpu",
+    "name": "思明区社会运动场和老年服务综合体",
+    "district": "思明区",
+    "type": "hall",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://www.sunnews.cn/xmcs/202601/t20260108_387643.html",
+      "note": "莲前东路前埔路交口。2026-01已结构封顶，披露2027-04计划竣工。旧前埔健身公园撤场，未来室内外场地列在建。",
+      "schedule": "https://dzb.sunnews.cn/page/2026-01/08/A04/hxcb20260108A04.pdf#page=1"
+    }
+  },
+  {
+    "id": "sport-siming-training",
+    "name": "厦门市运动训练中心田径体操馆",
+    "district": "同安区",
+    "type": "hall",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://cn.chinagate.cn/news/2022-05/30/content_78244164.htm",
+      "note": "田径馆、体操馆工程施工标明确位于同安环东海域西柯片区。移出本岛范围，保留审计记录。"
+    }
+  },
+  {
+    "id": "sport-jinbang-sports",
+    "name": "金榜公园次入口运动主题广场",
+    "district": "思明区",
+    "type": "court",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202411/t20241119_280382.html",
+      "note": "金榜公园次入口运动主题场地以草坪、儿童游憩、健身器械及公共开放空间为主。依附金榜公园，列作附属健身区。文屏西路地丰体育文化中心为独立场址。"
+    }
+  },
+  {
+    "id": "sport-jin-qiao",
+    "name": "金桥社区体育活动中心",
+    "district": "思明区",
+    "type": "court",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=5",
+      "note": "地方地标译名能确认社区体育活动中心旧称，金桥路可定位。沿路现存校园、居住配建与该旧称未取得边界归属。"
+    }
+  },
+  {
+    "id": "sport-sports-center-stadium",
+    "name": "厦门市体育中心体育场",
+    "district": "思明区",
+    "type": "stadium",
+    "status": "reuse",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260422_422407.html",
+      "note": "体育路2号，XM-007特制主场。"
+    },
+    "group": "厦门市体育中心",
+    "existingTour": "sport-city-center-bowl",
+    "owner": "XM-007"
+  },
+  {
+    "id": "sport-sports-center-training",
+    "name": "厦门市体育中心户外足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "reuse",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260422_422407.html",
+      "note": "主场西南的训练场，2026-04-20现场仍有赛事。"
+    },
+    "group": "厦门市体育中心",
+    "existingTour": "sport-city-center-outdoor",
+    "owner": "XM-007"
+  },
+  {
+    "id": "sport-sports-center-gym",
+    "name": "厦门市体育中心综合健身馆",
+    "aliases": [
+      "厦门市体育中心综合馆",
+      "厦门市体育中心综合馆羽毛球场",
+      "厦门市体育中心综合馆篮球场"
+    ],
+    "district": "思明区",
+    "type": "hall",
+    "status": "reuse",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260422_422407.html",
+      "note": "体育路同园区独立馆。现有综合馆羽毛球、篮球服务与旧羽毛球馆、旧篮排球馆分属不同场馆。"
+    },
+    "group": "厦门市体育中心",
+    "existingTour": "sport-city-center-gym",
+    "owner": "XM-007"
+  },
+  {
+    "id": "sport-sports-center-tennis",
+    "name": "厦门市体育中心网球馆",
+    "district": "思明区",
+    "type": "hall",
+    "status": "reuse",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260422_422407.html",
+      "note": "主场西侧单列网球馆。"
+    },
+    "group": "厦门市体育中心",
+    "existingTour": "sport-city-center-tennis",
+    "owner": "XM-007"
+  },
+  {
+    "id": "sport-difeng-wanshou",
+    "name": "地丰体育文化中心（万寿店）",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.xmrd.gov.cn/jgdj/xxgc/gzdt/dcyj/202308/t20230811_244100.htm",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1004001%2C24.4640864&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "文屏西路18号，2023-08-09市人大实地视察，2025-12-02足球活动实证。影像见两块相互垂直的场面，记录为一址。北侧白屋面体量产权分界未核，保留底库。常态开放时段未核。",
+      "recent": "https://www.fjdaily.com/app/content/2025-12/03/content_3736428.html",
+      "operator": "https://xmchengtou.com/members",
+      "map": "https://www.amap.com/place/B0H6S50OML",
+      "osm": "https://www.openstreetmap.org/way/1333506267"
+    },
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2542.26,
+            1742.2
+          ],
+          [
+            -2496.11,
+            1740.84
+          ],
+          [
+            -2496.65,
+            1765.52
+          ],
+          [
+            -2542.53,
+            1765.52
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2493.39,
+            1740.84
+          ],
+          [
+            -2459.19,
+            1743.28
+          ],
+          [
+            -2465.7,
+            1795.9
+          ],
+          [
+            -2496.38,
+            1791.29
+          ]
+        ],
+        "surface": "turf"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            -2542.26,
+            1742.2
+          ],
+          [
+            -2496.11,
+            1740.84
+          ],
+          [
+            -2496.65,
+            1765.52
+          ],
+          [
+            -2542.53,
+            1765.52
+          ],
+          [
+            -2542.26,
+            1742.2
+          ]
+        ],
+        "height": 3.5
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            -2493.39,
+            1740.84
+          ],
+          [
+            -2459.19,
+            1743.28
+          ],
+          [
+            -2465.7,
+            1795.9
+          ],
+          [
+            -2496.38,
+            1791.29
+          ],
+          [
+            -2493.39,
+            1740.84
+          ]
+        ],
+        "height": 3.5
+      }
+    ],
+    "aliases": [
+      "地丰体育中心",
+      "地丰体育文化中心万寿店",
+      "文屏西路18号"
+    ]
+  },
+  {
+    "id": "sport-gudishi",
+    "name": "古地石运动中心",
+    "district": "湖里区",
+    "type": "court",
+    "status": "built",
+    "evidence": {
+      "source": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1589162%2C24.4883708&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "金边路古地石地铁站1A口旁，区方2023-08已建成投用；2024开放配两篮两网，原拍摄日未知。2025-08-06影像上四色块与两道中间条屋面对应；可见球面高程及棚高估绘，常态开放时段未核。",
+      "builtReport": "https://fj.sina.cn/hulitoutiao/2023-08-21/detail-imzhxnqi2756876.d.html?vt=4",
+      "metro": "https://www.openstreetmap.org/node/7089628622"
+    },
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            3343.44,
+            -1045.33
+          ],
+          [
+            3432.22,
+            -1032.04
+          ],
+          [
+            3425.97,
+            -990.0
+          ],
+          [
+            3338.01,
+            -1005.73
+          ]
+        ],
+        "color": "#595f78"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            3348.05,
+            -1039.63
+          ],
+          [
+            3364.89,
+            -1038.27
+          ],
+          [
+            3361.09,
+            -1010.07
+          ],
+          [
+            3343.98,
+            -1012.51
+          ]
+        ],
+        "onSurface": true,
+        "color": "#5788aa"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            3372.22,
+            -1035.56
+          ],
+          [
+            3385.79,
+            -1033.12
+          ],
+          [
+            3380.36,
+            -1006.27
+          ],
+          [
+            3365.16,
+            -1008.99
+          ]
+        ],
+        "onSurface": true,
+        "color": "#5788aa"
+      },
+      {
+        "kind": "tennis",
+        "corners": [
+          [
+            3390.41,
+            -1031.77
+          ],
+          [
+            3403.71,
+            -1029.33
+          ],
+          [
+            3398.01,
+            -999.22
+          ],
+          [
+            3384.98,
+            -1001.12
+          ]
+        ],
+        "onSurface": true,
+        "color": "#4f7196"
+      },
+      {
+        "kind": "tennis",
+        "corners": [
+          [
+            3411.58,
+            -1028.78
+          ],
+          [
+            3426.24,
+            -1026.61
+          ],
+          [
+            3421.9,
+            -994.61
+          ],
+          [
+            3407.24,
+            -996.51
+          ]
+        ],
+        "onSurface": true,
+        "color": "#4f7196"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            3343.44,
+            -1045.33
+          ],
+          [
+            3432.22,
+            -1032.04
+          ],
+          [
+            3425.97,
+            -990.0
+          ],
+          [
+            3338.01,
+            -1005.73
+          ],
+          [
+            3343.44,
+            -1045.33
+          ]
+        ],
+        "height": 4.2
+      },
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            3363.8,
+            -1032.58
+          ],
+          [
+            3371.4,
+            -1031.49
+          ],
+          [
+            3369.23,
+            -1015.77
+          ],
+          [
+            3362.17,
+            -1016.85
+          ]
+        ],
+        "height": 3.1,
+        "roofStrips": 0,
+        "roof": "#dadad5",
+        "wall": "#919d99"
+      },
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            3403.98,
+            -1021.19
+          ],
+          [
+            3410.5,
+            -1020.1
+          ],
+          [
+            3408.33,
+            -1004.92
+          ],
+          [
+            3401.81,
+            -1006.0
+          ]
+        ],
+        "height": 3.1,
+        "roofStrips": 0,
+        "roof": "#dadad5",
+        "wall": "#919d99"
+      }
+    ],
+    "aliases": [
+      "古地石地铁口运动场",
+      "金边路古地石球场"
+    ]
+  },
+  {
+    "id": "sport-wenyuan-swim",
+    "name": "厦门游泳馆（文园路）",
+    "district": "思明区",
+    "type": "hall",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.xmtycyjt.com/industrychangguan.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0896315%2C24.4584428&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2020-06-22",
+      "note": "文园路97号。2020-06-22改造复开，2021智慧系统试运营。卫星描出50×25米室外八道泳池和周边池台，东侧室内池屋面归属、馆内与实际水深未核，沿用底库建筑。池沿水平标高及泳道线细部为估绘。",
+      "renovation": "https://xm.cnr.cn/qytd/qyxw/20210421/t20210421_525466922.shtml",
+      "map": "https://www.amap.com/place/B025000E7E"
+    },
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            -3665.7,
+            2399.15
+          ],
+          [
+            -3630.14,
+            2387.76
+          ],
+          [
+            -3613.3,
+            2438.21
+          ],
+          [
+            -3648.87,
+            2451.78
+          ]
+        ],
+        "color": "#aca99a"
+      },
+      {
+        "kind": "pool",
+        "corners": [
+          [
+            -3656.47,
+            2403.76
+          ],
+          [
+            -3632.31,
+            2394.81
+          ],
+          [
+            -3618.19,
+            2437.67
+          ],
+          [
+            -3642.9,
+            2447.71
+          ]
+        ],
+        "lanes": 8,
+        "onSurface": true,
+        "color": "#4b9fb0"
+      }
+    ],
+    "aliases": [
+      "厦门游泳馆",
+      "文园路游泳馆",
+      "人民游泳池",
+      "文园路97号"
+    ]
+  },
+  {
+    "id": "sport-central-meidi",
+    "name": "中央美地近邻运动场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://www.xmrd.gov.cn/jgdj/xxgc/gzdt/dcyj/202308/t20230811_244100.htm",
+      "note": "市人大现场看了口袋公园和智慧健身设施。列作社区附属微型健身空间，现有来源无独立比赛场界。"
+    }
+  },
+  {
+    "id": "sport-weili-court",
+    "name": "围里篮球场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "built",
+    "evidence": {
+      "source": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+      "note": "按围里社区246号的区方照片和可定年正射轮廓落位。256号及848号是同名检索线索。",
+      "map256": "https://www.amap.com/place/B0FFIKW5ZP",
+      "map848": "https://map.baidu.com/mobile/webapp/search/search/qt%3Ds%26wd%3D%E5%8E%A6%E9%97%A8%E5%B8%82%E6%B9%96%E9%87%8C%E5%8C%BA%E5%9B%B4%E9%87%8C%E7%A4%BE%E5%8C%BA848/"
+    }
+  },
+  {
+    "id": "sport-yunding-football",
+    "name": "云顶足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.hxnews.com/news/fj/mn/xm/201906/11/1761961.shtml",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1470411%2C24.4446985&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "云顶南路国家会计学院对侧。2019年6月9日公益训练结营报道与地图定位、原拍草皮和场线相符。台账按一址三片记，其中南片仅画草面。场地平整及围高估绘，近期预约时段未核。",
+      "map": "https://ranks.amap.com/ranking/%E8%B6%B3%E7%90%83%E5%9C%BA/%E5%8E%A6%E9%97%A8%E5%B8%82/%E6%B8%B8%E5%AE%A2",
+      "osm": "https://www.openstreetmap.org/way/1370770606"
+    },
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            2201.0,
+            3894.1
+          ],
+          [
+            2226.79,
+            3871.59
+          ],
+          [
+            2241.18,
+            3885.69
+          ],
+          [
+            2209.95,
+            3913.91
+          ]
+        ],
+        "surface": "turf",
+        "markings": true
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            2208.33,
+            3916.62
+          ],
+          [
+            2243.35,
+            3886.24
+          ],
+          [
+            2260.45,
+            3906.31
+          ],
+          [
+            2221.63,
+            3943.75
+          ]
+        ],
+        "surface": "turf",
+        "markings": true
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            2214.03,
+            3957.04
+          ],
+          [
+            2247.15,
+            3930.18
+          ],
+          [
+            2261.54,
+            3947.55
+          ],
+          [
+            2228.96,
+            3979.01
+          ]
+        ],
+        "surface": "turf",
+        "markings": false
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            2201.0,
+            3894.1
+          ],
+          [
+            2226.79,
+            3871.59
+          ],
+          [
+            2241.18,
+            3885.69
+          ],
+          [
+            2209.95,
+            3913.91
+          ],
+          [
+            2201.0,
+            3894.1
+          ]
+        ],
+        "height": 3.8
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            2208.33,
+            3916.62
+          ],
+          [
+            2243.35,
+            3886.24
+          ],
+          [
+            2260.45,
+            3906.31
+          ],
+          [
+            2221.63,
+            3943.75
+          ],
+          [
+            2208.33,
+            3916.62
+          ]
+        ],
+        "height": 3.8
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            2214.03,
+            3957.04
+          ],
+          [
+            2247.15,
+            3930.18
+          ],
+          [
+            2261.54,
+            3947.55
+          ],
+          [
+            2228.96,
+            3979.01
+          ],
+          [
+            2214.03,
+            3957.04
+          ]
+        ],
+        "height": 3.8
+      }
+    ],
+    "aliases": [
+      "云顶南路足球场",
+      "国家会计学院对面足球场"
+    ]
+  },
+  {
+    "id": "sport-jinjiting-residential",
+    "name": "金鸡亭花园片区足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://xm.esf.58.com/esfxq/s641141/jiedu/",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1365787%2C24.4774347&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "西林居民小区配套的相邻球面及泳池。2025-08-06 影像可见；小区资料将其纳入住区服务配建，无独立体育场址，保留底图库。",
+      "osmA": "https://www.openstreetmap.org/way/1486876540",
+      "osmB": "https://www.openstreetmap.org/way/1486876541"
+    }
+  },
+  {
+    "id": "sport-software-tennis",
+    "name": "厦门软件园二期网球场",
+    "district": "思明区",
+    "type": "court",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9",
+      "imageDate": "2025-08-06",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1787443%2C24.4890009&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "观日路34号西侧。厦门信息集团招租公告明确四片网球场；2025影像可辨北蓝南绿两组场面和西侧树带。球面标高估绘，近期预约时段未核。",
+      "ownerNotice": "https://m.bidcenter.com.cn/zhaobiao/zbkeyw-62776-350000-9.html",
+      "osm": "https://www.openstreetmap.org/way/398361351"
+    },
+    "parts": [
+      {
+        "kind": "tennis",
+        "corners": [
+          [
+            5465.7,
+            -935.77
+          ],
+          [
+            5482.53,
+            -932.51
+          ],
+          [
+            5471.67,
+            -901.05
+          ],
+          [
+            5455.38,
+            -906.48
+          ]
+        ],
+        "color": "#5a78a0"
+      },
+      {
+        "kind": "tennis",
+        "corners": [
+          [
+            5485.25,
+            -929.8
+          ],
+          [
+            5500.45,
+            -924.38
+          ],
+          [
+            5491.22,
+            -895.09
+          ],
+          [
+            5475.47,
+            -899.97
+          ]
+        ],
+        "color": "#5a78a0"
+      },
+      {
+        "kind": "tennis",
+        "corners": [
+          [
+            5454.84,
+            -901.05
+          ],
+          [
+            5469.5,
+            -897.26
+          ],
+          [
+            5460.81,
+            -872.85
+          ],
+          [
+            5447.24,
+            -879.36
+          ]
+        ],
+        "color": "#5a78a0"
+      },
+      {
+        "kind": "tennis",
+        "corners": [
+          [
+            5472.76,
+            -894.0
+          ],
+          [
+            5489.05,
+            -890.21
+          ],
+          [
+            5478.73,
+            -866.34
+          ],
+          [
+            5464.62,
+            -871.22
+          ]
+        ],
+        "color": "#5a78a0"
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            5462.99,
+            -938.48
+          ],
+          [
+            5502.62,
+            -928.72
+          ],
+          [
+            5480.36,
+            -864.17
+          ],
+          [
+            5445.61,
+            -877.73
+          ],
+          [
+            5462.99,
+            -938.48
+          ]
+        ],
+        "height": 3.2
+      }
+    ],
+    "aliases": [
+      "观日路网球场",
+      "软件园二期网球场"
+    ]
+  },
+  {
+    "id": "sport-malong-gateball",
+    "name": "马垅社屋顶门球场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "pending",
+    "evidence": {
+      "source": "https://news.xmnn.cn/xmxw/202604/t20260408_419904.html",
+      "note": "2026年3月底开始有办赛记录，2026-04-13现场报道记载从屋顶可望石头皮山北麓。旧泥土地面门球场已拆建停车楼，暂缺楼号与屋面强匹配，未把现役新球台放回旧露面。",
+      "build": "https://news.xmnn.cn/xmxw/202410/t20241021_245105.html",
+      "recent": "https://xm.fjsen.com/wap/2026-04/20/content_32171617.htm",
+      "lastDatedVisit": "2026-04-13",
+      "candidateRoof": {
+        "centerWgs84": [118.1115031, 24.5145179],
+        "imageDate": "2025-03-20",
+        "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1115031%2C24.5145178&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+        "note": "航片早于场面投用取证。此屋面为查证线索，实际体育场坪外界、楼号和高程待核。"
+      }
+    }
+  },
+  {
+    "id": "sport-malong-basketball",
+    "name": "马垅社空中篮球场",
+    "district": "湖里区",
+    "type": "court",
+    "status": "built",
+    "view": {
+      "groundRelative": false,
+      "lookAt": {"x": -1282.6, "z": -3900.61},
+      "view": {"x": -1294.6, "y": 92, "z": -3921.4},
+      "portraitView": {"x": -1289, "y": 128, "z": -3914.5},
+      "focusHeight": 49.64,
+      "fov": 46,
+      "portraitFovBoost": 17
+    },
+    "evidence": {
+      "source": "https://www.fjdaily.com/app/content/2023-01/16/content_1741281.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1124531%2C24.5151485&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "openingDate": "2023-01-15",
+      "note": "2023-01-15启动为NBA—咪咕公益艺术球场。2025-08走访复证为屋顶球场，2025-03-20原片中周边民房与红蓝黄整片地面可对号。露台彩绘作色带概括，屋顶场Y=49.6米为估绘。常态开放未核；同社区的2026屋顶门球场分址。",
+      "recent": "https://www.xmnn.cn/xxpd/jrbk/202509/t20250906_364110.html"
+    },
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -1301.81,
+            -3903.87
+          ],
+          [
+            -1267.6,
+            -3912.54
+          ],
+          [
+            -1262.17,
+            -3898.17
+          ],
+          [
+            -1298.82,
+            -3887.87
+          ]
+        ],
+        "height": 6.6,
+        "roofStrips": 0,
+        "level": 43,
+        "roof": "#748089",
+        "wall": "#969381"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            -1301.81,
+            -3903.87
+          ],
+          [
+            -1267.6,
+            -3912.54
+          ],
+          [
+            -1262.17,
+            -3898.17
+          ],
+          [
+            -1298.82,
+            -3887.87
+          ]
+        ],
+        "level": 49.64,
+        "color": "#627e95",
+        "paintPatches": [
+          {
+            "ring": [
+              [
+                -1301.27,
+                -3901.16
+              ],
+              [
+                -1288.78,
+                -3897.09
+              ],
+              [
+                -1298.55,
+                -3888.96
+              ]
+            ],
+            "color": "#a75663"
+          },
+          {
+            "ring": [
+              [
+                -1266.79,
+                -3910.38
+              ],
+              [
+                -1276.02,
+                -3903.87
+              ],
+              [
+                -1262.99,
+                -3898.17
+              ]
+            ],
+            "color": "#b56960"
+          },
+          {
+            "ring": [
+              [
+                -1297.47,
+                -3903.05
+              ],
+              [
+                -1273.3,
+                -3909.02
+              ],
+              [
+                -1283.08,
+                -3902.78
+              ],
+              [
+                -1276.56,
+                -3895.46
+              ],
+              [
+                -1292.04,
+                -3891.94
+              ],
+              [
+                -1285.79,
+                -3900.07
+              ]
+            ],
+            "color": "#c1a665"
+          }
+        ]
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            -1301.81,
+            -3903.87
+          ],
+          [
+            -1267.6,
+            -3912.54
+          ],
+          [
+            -1262.17,
+            -3898.17
+          ],
+          [
+            -1298.82,
+            -3887.87
+          ],
+          [
+            -1301.81,
+            -3903.87
+          ]
+        ],
+        "height": 3.3,
+        "level": 49.64
+      }
+    ],
+    "aliases": [
+      "马垅社区公益篮球场",
+      "马垅社艺术篮球场",
+      "NBA咪咕联名公益球场"
+    ]
+  },
+  {
+    "id": "sport-yundang-2026",
+    "name": "环筼筜湖公园新增运动场地",
+    "district": "思明区",
+    "type": "court",
+    "status": "excluded",
+    "evidence": {
+      "source": "https://www.thepaper.cn/newsDetail_forward_33681967",
+      "publicationDate": "2026-07-29",
+      "openingBy": "2026-07-29",
+      "note": "已纳入筼筜湖南岸健身步道四期及园区配套。7月31日的独立球场明确列在翔安中心公园。四期走廊和后续配建球台归既有园路和公园小品。",
+      "projectDetails": "https://news.xmnn.cn/xmxw/202607/t20260731_442743.html"
+    }
+  },
+  {
+    "id": "sport-huli-gym-old",
+    "name": "湖里区体育馆",
+    "district": "湖里区",
+    "type": "hall",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=8",
+      "note": "2004年羽球馆名录列湖里影剧院西侧，远早于五缘体育公园规划。现有资料尚未定位影剧院西侧独立馆体或确认处置状态。",
+      "historicAddress": "https://www.badmintoncn.com/cbo_gym/gym_view.php?id=7"
+    }
+  },
+  {
+    "id": "sport-huli-pool-old",
+    "name": "湖里区游泳馆",
+    "district": "湖里区",
+    "type": "hall",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=8",
+      "note": "旧名未能与经营许可中的学村体育馆泳池等逐一对应。"
+    }
+  },
+  {
+    "id": "sport-hetong-badminton",
+    "name": "和通社区羽毛球馆",
+    "district": "湖里区",
+    "type": "hall",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=8",
+      "note": "旧名可核，尚未锁定独立馆体与游戏底库屋顶。"
+    }
+  },
+  {
+    "id": "sport-haiwan-pool",
+    "name": "海湾公园游泳馆",
+    "district": "思明区",
+    "type": "hall",
+    "status": "built",
+    "evidence": {
+      "source": "https://www.mnw.cn/xiamen/news/2876690.html",
+      "imageDate": "2025-03-20",
+      "imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.0719472%2C24.4765347&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+      "note": "湖滨西路海湾公园南园水花园东侧。市政体育培训晋爵会有2021–2023诚信场馆名录，2025原拍在园路和浅色馆侧看到约50米长室外池、池台和客区。用测得池形保留现行影像色调，池台标高、室内馆分界和2026常态营业待核。",
+      "location": "https://piao.qunar.com/ticket/detail_459202.html",
+      "localGuide": "https://you.ctrip.com/sight/xiamen21/48781.html"
+    },
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            -5329.95,
+            599.24
+          ],
+          [
+            -5302.26,
+            596.53
+          ],
+          [
+            -5295.75,
+            654.57
+          ],
+          [
+            -5326.7,
+            659.99
+          ]
+        ],
+        "color": "#aba796"
+      },
+      {
+        "kind": "pool",
+        "corners": [
+          [
+            -5322.35,
+            601.95
+          ],
+          [
+            -5303.89,
+            600.87
+          ],
+          [
+            -5301.18,
+            651.86
+          ],
+          [
+            -5319.09,
+            652.94
+          ]
+        ],
+        "onSurface": true,
+        "color": "#527f79"
+      }
+    ],
+    "aliases": [
+      "晋爵会海湾公园游泳馆",
+      "海湾公园室外游泳池"
+    ]
+  },
+  {
+    "id": "sport-lianhua-basketball",
+    "name": "莲花篮球场",
+    "district": "思明区",
+    "type": "court",
+    "status": "pending",
+    "evidence": {
+      "source": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9",
+      "note": "旧名可核，莲花街区内多个社区及校园篮球场未能按门牌同一。"
+    }
+  },
+  {
+    "id": "sport-songbai-park-courts",
+    "name": "松柏公园西侧篮球与羽毛球场",
+    "district": "思明区",
+    "type": "court",
+    "status": "built",
+    "aliases": ["松柏网球场", "松柏公园篮球场", "松柏公园羽毛球场"],
+    "formerUse": {
+      "id": "sport-songbai-tennis",
+      "name": "松柏网球场",
+      "status": "retired",
+      "evidence": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9"
+    },
+    "evidence": {
+      "source": "https://www.sohu.com/a/1087142219_121106994",
+      "note": "旧网球用途转为篮球和羽毛球。现状维持同址一条记录，沿用旧名检索。"
+    }
+  },
+  {
+    "id": "sport-yanwu-old",
+    "name": "演武运动场",
+    "district": "思明区",
+    "type": "pitch",
+    "status": "reuse",
+    "group": "厦门大学（思明校区）",
+    "campusRef": "sport-campus-xmu-yanwu",
+    "existingTour": "campus-qunxian",
+    "evidence": {
+      "source": "https://tyjxb.xmu.edu.cn/info/1050/1512.htm",
+      "construction": "https://jjc.xmu.edu.cn/info/1020/54791.htm",
+      "historicalListing": "https://www.xmta.org.cn/wp-content/uploads/2021/07/Guidelines-for-English-Translation-of-Public-Signs-Part-6-Sports-and-Stadiums.pdf#page=9",
+      "note": "公共旧名录与厦门大学校方现名一致。现址、场面和入口均沿用XM-019校园记录。"
+    }
+  }
+]

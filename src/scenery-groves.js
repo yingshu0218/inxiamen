@@ -1,4 +1,15 @@
+import { replacesLaneCanopy } from './gulangyu-lane-edges.js';
+import { wetlandPlantingGap, hubianPlantingGap } from './parks/east/layout.js';
+import { sportsReserved } from './sports/index.js';
+import {hongshanTreeGap} from './parks/south/rail-layout.js';
+import { succulentTreeGap } from './parks/south/succulents.js';
+import { islandParkTreeGap } from './parks/island/layout.js';
+import { islandOpenSand } from './gulangyu-coastal-ground.js';
+import { inSignForeground } from './coast/huangcuo-sign-layout.js';
+import { yunhaiTreeGap } from './parks/yunhai/layout.js';
+import { nanhuPlantingGap } from './parks/nanhu/layout.js';
 import * as THREE from 'three';
+import { canopyPatch, inTerrace, nearTrail } from './parks/linhai/layout.js';
 import { siliReserved } from './sili-layout.js';
 import { airportWorksReserved } from './airport-layout.js';
 import { landmarkReserved } from './scenery-landmarks.js';
@@ -29,9 +40,12 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       bits = locations[i + 2],
       size = (bits & 255) / 8;
     const island = locations === islandCover;
-    if ((bits & 16384) || (!island && x>=patch.xmin && x<=patch.xmax && z>=patch.zmin && z<=patch.zmax)) continue;
+    // Two optical canopy samples fall on the station carriageway in the
+    // 2025-03-20 orthophoto. Keep the median-edge sample at -1313,1219.
+    if (locations === packed && ((x === -1311 && z === 1213) || (x === -1284 && z === 1191))) continue;
+    if ((bits & 16384) || (island && (islandOpenSand(x,z) || replacesLaneCanopy(x,z))) || (!island && x>=patch.xmin && x<=patch.xmax && z>=patch.zmin && z<=patch.zmax)) continue;
     const wet=locations===bankTrees || locations===cityTrees || locations===planted ? geo.waterAt(x,z)!==undefined : geo.coverAt(x,z)===0;
-    if (airportWorksReserved(frame,x,z) || (locations!==planted && landmarkReserved(x,z)) || oldTownReserved(x,z) || siliReserved(x,z) || wet
+    if (sportsReserved(x,z) || wetlandPlantingGap(x,z) || hubianPlantingGap(x,z) || hongshanTreeGap(x,z) || succulentTreeGap(x,z) || islandParkTreeGap(x,z) || yunhaiTreeGap(x,z) || nanhuPlantingGap(x,z) || canopyPatch(x,z) || inTerrace(x,z) || nearTrail(x,z) || airportWorksReserved(frame,x,z) || (locations!==planted && landmarkReserved(x,z)) || oldTownReserved(x,z) || siliReserved(x,z) || wet
         || (locations !== planted && roadVegetationBlocked(x, z, Math.min(5, size * .30)))
         || obstacles.heightAt(x,z)>geo.heightAt(x,z)+2) continue;
     const h = geo.heightAt(x, z),
@@ -39,7 +53,9 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
     const dx = (geo.heightAt(x + 25, z) - geo.heightAt(x - 25, z)) * 0.02,
       dz = (geo.heightAt(x, z + 25) - geo.heightAt(x, z - 25)) * 0.02;
     const slope = Math.min(1, Math.max(0, (0.29 + 0.88 * dx - 0.44 * dz) / Math.hypot(1, dx, dz)));
-    place(x,h,z,size,(bits >> 8) + (island ? 4 : 0),(island ? .37 : .24) + .28*slope + .13*se);
+    const lowPlanting=inSignForeground(x,z);
+    const form=lowPlanting ? 8+(bits>>8)%4 : (bits>>8)+(island?4:0);
+    place(x,h,z,lowPlanting?Math.min(4.5,size):size,form,(island ? .37 : .24) + .28*slope + .13*se);
   }
   for(const planting of plantings) place(...planting);
   const uniform = THREE.UniformsUtils.merge([
@@ -112,23 +128,28 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
     }
   };
   shader.userData.cloudFoliage = true;
+  for (const data of cells.values()) addGroveCell(parent,shader,data);
+  return shader;
+}
+
+// Streamed compounds own only their instance buffers. The atlas and shader
+// stay with the world when the camera travels to another neighbourhood.
+export function addGroveCell(parent,shader,data,name='山坡与庭院 · 树冠') {
+  if (!data.p.length) return;
   const positions = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0],
     uvs = [0, 0, 1, 0, 1, 1, 0, 1];
-  for (const data of cells.values()) {
-    const geometry = new THREE.InstancedBufferGeometry();
-    geometry.setIndex([0, 1, 3, 1, 2, 3]);
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    const centers = new THREE.InstancedBufferAttribute(new Float32Array(data.p), 3);
-    geometry.setAttribute('treeCenter', centers);
-    geometry.setAttribute('form', new THREE.InstancedBufferAttribute(new Float32Array(data.v), 3));
-    geometry.instanceCount = data.p.length / 3;
-    geometry.boundingBox = new THREE.Box3().setFromBufferAttribute(centers);
-    geometry.boundingBox.expandByScalar(30);
-    geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
-    const mesh = new THREE.Mesh(geometry, shader);
-    mesh.name = '山坡与庭院 · 树冠';
-    parent.add(mesh);
-  }
-  return atlas;
+  const geometry = new THREE.InstancedBufferGeometry();
+  geometry.setIndex([0, 1, 3, 1, 2, 3]);
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  const centers = new THREE.InstancedBufferAttribute(new Float32Array(data.p), 3);
+  geometry.setAttribute('treeCenter', centers);
+  geometry.setAttribute('form', new THREE.InstancedBufferAttribute(new Float32Array(data.v), 3));
+  geometry.instanceCount = data.p.length / 3;
+  geometry.boundingBox = new THREE.Box3().setFromBufferAttribute(centers);
+  geometry.boundingBox.expandByScalar(30);
+  geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
+  const mesh = new THREE.Mesh(geometry, shader);
+  mesh.name = name;
+  parent.add(mesh);
 }

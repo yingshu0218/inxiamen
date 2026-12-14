@@ -1,6 +1,8 @@
+import { addFixture, fixtures } from './city-night-lighting.js';
 import plan from './yanwu-plan.json' with { type: 'json' };
 import { bridgeRoute, bridgeColumn, framePoint, highwayDeck, pathTube, strip } from './landmark-haicang.js';
 import { cylinder, litSurface, mix, prism, TAU } from './scenery-mesh.js';
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { yanwuBaichengNormals, yanwuBaichengRoadLevel, yanwuBaichengWidth, yanwuPlatformLevel, yanwuRoadDatum } from './yanwu-layout.js';
 
 const mainWidth = 26, girderDepth = 1.6;
@@ -158,22 +160,34 @@ function slipMarkings(batch, main, j) {
   }
 }
 
-function roadRail(batch, road, lamps, width, openEdge) {
+function roadRail(batch, road, lamps, width, openEdge, first = 0, last = null) {
+  const tier = landmarkTier(batch);
   const half = width / 2 - .22, count = Math.ceil(road.length / 4.6);
+  if (batch.landmarkRegister) {
+    const chunkSize = 72;
+    for (let start = 0; start < count; start += chunkSize) {
+      drawLandmarkPart(batch, '主线护栏 ' + (start / chunkSize + 1), (part, initial) =>
+        roadRail(part, road, initial ? lamps : skipLandmarkRegistration,
+          width, openEdge, start, Math.min(start + chunkSize, count)));
+    }
+    return;
+  }
   const rails = [[.43, .077, '#c8cec9'], [.91, .10, '#e0e1d6']];
-  for (let i = 0; i < count; i++) {
+  for (let i = first; i < (last ?? count); i++) {
     const a = road.step(i / count), b = road.step((i + 1) / count);
     for (const side of [-1, 1]) {
       if (openEdge?.((i + .5) / count, side)) continue;
       const l = side * half;
       for (const [h, size, color] of rails) {
+        if (tier === 0 && h > .5) continue;
         const upper = h + size;
         bevel(batch, road, a, b, l, l, l, l, h, h, upper, upper, color);
-        strip(batch, road, a, b, l - .05, l + .05, upper, '#e0e3db');
+        if (tier > 0) strip(batch, road, a, b, l - .05, l + .05, upper, '#e0e3db',
+          width===mainWidth && h===.43 ? litSurface.yanwuRail : 0);
       }
-      strip(batch, road, a, b, l - .22, l + .22, .17, '#aab2aa');
-      bridgeColumn(batch, a, 0, l, [[a.h+.15,.075,.075],[a.h+1.03,.07,.07]], '#d5d9d0', 4);
-      if (i % 6 === 2) lamps.add(...road.at(a, l, .55), '#ffe0b2', .82);
+      if (tier === 2) strip(batch, road, a, b, l - .22, l + .22, .17, '#aab2aa');
+      if (tier === 2 || (tier === 1 && i % 3 === 0)) bridgeColumn(batch, a, 0, l, [[a.h+.15,.075,.075],[a.h+1.03,.07,.07]], '#d5d9d0', 4);
+      if (i % 6 === 2) addFixture(lamps,road.at(a,l,.55),fixtures.bridgeRail);
     }
   }
 }
@@ -186,28 +200,49 @@ function abutment(batch, geo, road, width, t) {
   prism(batch, ring, foot, n.h - .065, '#acb6ad', '#cad0c2');
 }
 
-function roadFurniture(batch, geo, road, lamps, width, { main = false, openEdge, poles = false, pierBlocked }) {
+function roadPiers(batch, geo, road, main, pierBlocked, stations) {
   // The regular low sections use closely spaced piers and thin constant-depth girders.
   // Taller gores and connector piers have more room between supports.
-  for (let d = 12; d < road.length - 7;) {
-    const n = road.step(d / road.length);
+  if (!stations) {
+    stations = [];
+    for (let d = 12; d < road.length - 7;) {
+      const n = road.step(d / road.length);
+      stations.push(n);
+      d += n.h > 10 ? (main ? 27 : 23) : (main ? 22 : 18);
+    }
+  }
+  if (batch.landmarkRegister) {
+    const chunkSize = 13;
+    for (let i = 0; i < stations.length; i += chunkSize) {
+      const partStations = stations.slice(i, i + chunkSize);
+      drawLandmarkPart(batch, '主线桥墩 ' + (i / chunkSize + 1),
+        part => roadPiers(part, geo, road, main, pierBlocked, partStations));
+    }
+    return;
+  }
+  const tier = landmarkTier(batch);
+  for (const n of stations) {
     for (const l of main ? [-6.15, 6.15] : [0]) {
       const [x,,z] = road.at(n, l), base = Math.max(-2.8, geo.rawHeightAt(x,z) - .22);
       const soffit = n.h - girderDepth;
       if (soffit - base < .66 || pierBlocked(road,x,z,base,soffit)) continue;
       const water = Math.min(soffit - .31, Math.max(base + .14, .65));
       const r = main ? 1.07 : .69;
-      bridgeColumn(batch, n, 0, l, [[base, r * 1.28, r * 1.59], [water, r * 1.25, r * 1.54]], '#899b92', 16);
-      bridgeColumn(batch, n, 0, l, [[water-.04,r,r*1.42],[soffit-.22,r,r*1.42],[soffit+.18,r*1.04,r*1.49]], '#d3d5c8', 20);
+      bridgeColumn(batch, n, 0, l, [[base, r * 1.28, r * 1.59], [water, r * 1.25, r * 1.54]], '#899b92', tier === 2 ? 16 : 6);
+      bridgeColumn(batch, n, 0, l, [[water-.04,r,r*1.42],[soffit-.22,r,r*1.42],[soffit+.18,r*1.04,r*1.49]], '#d3d5c8', tier === 2 ? 20 : tier === 1 ? 10 : 6);
     }
-    d += n.h > 10 ? (main ? 27 : 23) : (main ? 22 : 18);
   }
+}
+
+function roadFurniture(batch, geo, road, lamps, width, { openEdge, poles = false, pierBlocked }) {
+  const tier = landmarkTier(batch);
+  roadPiers(batch, geo, road, false, pierBlocked);
   roadRail(batch, road, lamps, width, openEdge);
   if (!poles) return;
   for (let d = 24; d < road.length - 20; d += 49) {
     const n = road.step(d / road.length), flank = width/2 - .56;
     const points = [[flank, .18], [flank, 6.7], [flank-.82,7.6], [flank-2,7.66]];
-    pathTube(batch, points.map(([l,h])=>road.at(n,l,h)), t=>mix(.085,.046,t), '#9ea9a5', 7);
+    if (tier > 0) pathTube(batch, points.map(([l,h])=>road.at(n,l,h)), t=>mix(.085,.046,t), '#9ea9a5', 7);
     lamps.add(...road.at(n,flank-1.9,7.6), '#ffe4ba', 1.17);
   }
 }
@@ -291,12 +326,26 @@ function hasPassage(n, side, outer) {
   // The middle ramp joins the inner side of the perimeter walk.
   return Math.hypot(n.x - plan.platformMiddle[0][0], n.z - plan.platformMiddle[0][1]) < 9.5;
 }
-function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked) {
+function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked, first = 0, last = null) {
+  const tier = landmarkTier(batch);
   const steps = Math.ceil(road.length / 4.2),
     ds = road.length / steps;
-  let a = road.step(0),
-    aa = walkSection(0, outer);
-  for (let i = 1; i <= steps; i++) {
+  if (batch.landmarkRegister) {
+    const chunkSize = 48;
+    for (let start = 0; start < steps; start += chunkSize) {
+      const name = (outer ? '海上观景平台 ' : '观景平台引桥 ') + (start / chunkSize + 1);
+      drawLandmarkPart(batch, name, (part, initial) => lookoutDeck(part, geo,
+        initial ? lamps : skipLandmarkRegistration, initial ? obstacles : skipLandmarkRegistration,
+        road, outer, pierBlocked, start, Math.min(start + chunkSize, steps)));
+    }
+    return;
+  }
+  last ??= steps;
+  const from = first * ds, to = last * ds;
+  const firstStation = (start, step) => start + Math.max(0, Math.ceil((from - start) / step)) * step;
+  let a = road.step(first / steps),
+    aa = walkSection(first / steps, outer);
+  for (let i = first + 1; i <= last; i++) {
     const t = i / steps,
       b = road.step(t),
       bb = walkSection(t, outer);
@@ -304,13 +353,18 @@ function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked) {
       y = aa.outside,
       u = bb.inside,
       v = bb.outside;
-    // A granite field is framed by warmer aggregate, following the full water edge.
-    pavement(batch, road, a, b, x, u, x + 1.05, u + 1.05, 0, 0, '#b89478');
-    pavement(batch, road, a, b, x + 1.05, u + 1.05, x + 1.27, u + 1.27, 0, 0, '#e2d9c3');
-    const joints = [(i - 1) * ds, i * ds];
-    pavement(batch, road, a, b, x + 1.27, u + 1.27, aa.split, bb.split, 0, 0, '#d4d2c4', joints);
-    pavement(batch, road, a, b, aa.split, bb.split, y - 0.9, v - 0.9, aa.lower, bb.lower, '#d8d2c3', joints);
-    pavement(batch, road, a, b, y - 0.9, v - 0.9, y, v, aa.lower, bb.lower, '#bc987d');
+    if (tier === 2) {
+      // A granite field is framed by warmer aggregate, following the full water edge.
+      pavement(batch, road, a, b, x, u, x + 1.05, u + 1.05, 0, 0, '#b89478');
+      pavement(batch, road, a, b, x + 1.05, u + 1.05, x + 1.27, u + 1.27, 0, 0, '#e2d9c3');
+      const joints = [(i - 1) * ds, i * ds];
+      pavement(batch, road, a, b, x + 1.27, u + 1.27, aa.split, bb.split, 0, 0, '#d4d2c4', joints);
+      pavement(batch, road, a, b, aa.split, bb.split, y - 0.9, v - 0.9, aa.lower, bb.lower, '#d8d2c3', joints);
+      pavement(batch, road, a, b, y - 0.9, v - 0.9, y, v, aa.lower, bb.lower, '#bc987d');
+    } else {
+      pavement(batch, road, a, b, x, u, aa.split, bb.split, 0, 0, '#d4d2c4');
+      pavement(batch, road, a, b, aa.split, bb.split, y, v, aa.lower, bb.lower, '#d8d2c3');
+    }
     if (aa.lower < -0.02 || bb.lower < -0.02) {
       bevel(batch, road, a, b, aa.split, bb.split, aa.split, bb.split, 0, 0, aa.lower, bb.lower, '#b8ab91');
     }
@@ -354,7 +408,9 @@ function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked) {
         '#a0aea6'
       );
       if (!hasPassage(road.step((i - 0.5) / steps), side, outer)) {
-        walkingRail(batch, road, a, b, la, lb, ha, hb, side);
+        if (tier === 2) walkingRail(batch, road, a, b, la, lb, ha, hb, side);
+        else if (tier === 1) bevel(batch, road, a, b, la, lb, la, lb, ha + 1.02, hb + 1.02,
+          ha + 1.16, hb + 1.16, '#a7b0a9');
       }
     }
     obstacles.add(
@@ -364,7 +420,7 @@ function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked) {
     a = b;
     aa = bb;
   }
-  for (let d = 2; d < road.length; d += 5.4) {
+  for (let d = firstStation(2,5.4); tier === 2 && d < to; d += 5.4) {
     const t = d / road.length,
       n = road.step(t),
       section = walkSection(t, outer);
@@ -386,7 +442,7 @@ function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked) {
       );
     }
   }
-  for (let d = 5; d < road.length - 1; d += 15.2) {
+  for (let d = firstStation(5,15.2); tier === 2 && d < Math.min(to,road.length - 1); d += 15.2) {
     const ta = d / road.length,
       tb = (d + 0.16) / road.length,
       a = road.step(ta),
@@ -420,18 +476,24 @@ function lookoutDeck(batch, geo, lamps, obstacles, road, outer, pierBlocked) {
       '#aba28e'
     );
   }
-  for (let d = 13; d < road.length - 3; d += outer ? 22 : 27) {
+  const lightSpacing = outer ? 22 : 27;
+  for (let d = firstStation(13,lightSpacing); d < Math.min(to,road.length - 3); d += lightSpacing) {
     const t = d / road.length,
-      n = road.step(t),
-      sec = walkSection(t, outer);
+      n = road.step(t);
     for (const side of outer ? [-1, 1] : [1]) {
       if (hasPassage(n, side, outer)) continue;
-      const l = side < 0 ? sec.inside : sec.outside,
-        dy = side < 0 ? 0 : sec.lower;
-      lamps.add(...road.at(n, l, dy + 0.38), '#ffd19a', 1.2);
+      // The mesh crosses bends on chords. Sample its actual inner curb corners.
+      const span=Math.floor(t*steps), fraction=t*steps-span;
+      const ends=[span,span+1].map(i=>{
+        const section=walkSection(i/steps,outer);
+        const edge=side<0 ? section.inside : section.outside;
+        return road.at(road.step(i/steps),edge-side*.20,(side<0 ? 0 : section.lower)+.38);
+      });
+      addFixture(lamps,ends[0].map((v,i)=>mix(v,ends[1][i],fraction)),fixtures.platform);
     }
   }
-  for (let d = 16; d < road.length - 7; d += outer ? 28 : 25) {
+  const pierSpacing = outer ? 28 : 25;
+  for (let d = firstStation(16,pierSpacing); d < Math.min(to,road.length - 7); d += pierSpacing) {
     const t = d / road.length,
       n = road.step(t),
       sec = walkSection(t, outer);
@@ -672,6 +734,7 @@ function visitor(batch, n, along, lateral, scale, shirt) {
 }
 function terraceDetails(batch, road) {
   lookoutCourt(batch, road);
+  if (landmarkTier(batch) < 2) return;
   const islets = [
     [0.356, 0.5, 3.3, 1.48],
     [0.375, 0.3, 2.3, 1.42],
@@ -731,6 +794,7 @@ function walkway(geo, line, westRamp, eastRamp) {
 }
 
 function starPassage(batch, middle, lamps) {
+  const tier = landmarkTier(batch);
   // 星光海岸 2 号入口的十二组中空门廊。海上转弯处开始放宽、升高。
   const at = distance => middle.step(distance / middle.length);
   for (let d = 31; d < 93; d += 4) {
@@ -740,7 +804,8 @@ function starPassage(batch, middle, lamps) {
   for (let i = 0; i < 12; i++) {
     const n = at(36 + i * 4.9);
     const ratio = Math.sin(Math.PI * i / 22), high = mix(2.65, 3.72, ratio);
-    for (const [depth, radius, color] of [[-.13,.083,'#879895'],[0,.093,'#dadcd2'],[.13,.070,'#aebbb9']]) {
+    const frames = tier === 2 ? [[-.13,.083,'#879895'],[0,.093,'#dadcd2'],[.13,.070,'#aebbb9']] : [[0,.093,'#dadcd2']];
+    for (const [depth, radius, color] of frames) {
       const ribs = [[-2.9,0],[-2.6,.49],[-3.12,high*.62],[-1.17,high*.69],
         [0,high],[1.17,high*.69],[3.12,high*.62],[2.6,.49],[2.9,0]];
       pathTube(batch, ribs.map(([l,h])=>framePoint(n,depth,l,n.h+h)), radius, color, 7);
@@ -823,7 +888,8 @@ export function buildYanwu(batch, geo, lamps, obstacles) {
   const deck = { fish: true, depthScale: girderDepth / 1.76, barriers: false };
   const north = northLandings(geo,main);
   highwayDeck(batch, main, obstacles, { ...deck, width: mainWidth, lanes: 3, spacing: 6.4, roadColor: '#50565a', openEdge });
-  roadFurniture(batch, geo, main, lamps, mainWidth, { main: true, openEdge, pierBlocked });
+  roadPiers(batch, geo, main, true, pierBlocked);
+  roadRail(batch, main, lamps, mainWidth, openEdge);
   for (const road of north) highwayDeck(batch,road,obstacles,{...deck,width:mainWidth/2,lanes:1,spacing:5,roadColor:'#50565a'});
   abutment(batch, geo, main, mainWidth, 1);
   for (const j of merges) {
@@ -831,17 +897,21 @@ export function buildYanwu(batch, geo, lamps, obstacles) {
     const openInner = (_t, side) => side !== j.side;
     highwayDeck(batch, j.detached, obstacles, options);
     highwayDeck(batch, j.taper, obstacles, { ...options, openEdge: openInner });
-    slipMarkings(batch, main, j);
-    roadFurniture(batch, geo, j.detached, lamps, j.width, { poles: j.key.startsWith('chenggong'), pierBlocked });
-    roadRail(batch,j.taper,lamps,j.width,openInner);
+    drawLandmarkPart(batch, j.key + ' 护栏与灯杆', (part, initial) => {
+      const lights = initial ? lamps : skipLandmarkRegistration;
+      if (landmarkTier(part) > 0) slipMarkings(part, main, j);
+      roadFurniture(part, geo, j.detached, lights, j.width, { poles: j.key.startsWith('chenggong'), pierBlocked });
+      roadRail(part, j.taper, lights, j.width, openInner);
+    });
     if (!j.landing) abutment(batch, geo, j.detached, j.width, j.mainAtStart ? 1 : 0);
   }
   highwayDeck(batch, link, obstacles, { ...deck, width: 5.6, lanes: 1, spacing: 5.5 });
-  roadRail(batch,link,lamps,5.6);
+  drawLandmarkPart(batch, '连接线护栏', (part, initial) => roadRail(part, link, initial ? lamps : skipLandmarkRegistration, 5.6));
   lookoutDeck(batch, geo, lamps, obstacles, outer, true, pierBlocked);
   lookoutDeck(batch, geo, lamps, obstacles, middle, false, pierBlocked);
-  terraceDetails(batch, outer);
-  starPassage(batch, middle, lamps);
+  drawLandmarkPart(batch, '观景平台休憩区', part => terraceDetails(part, outer));
+  drawLandmarkPart(batch, '星光海岸入口', (part, initial) => starPassage(part, middle,
+    initial ? lamps : skipLandmarkRegistration));
   main.name = '演武大桥双向车流';
   main.carOffsets = [2.3, 5.95, 9.55];
   main.streetClearance = 14.6;

@@ -1,7 +1,8 @@
+import survey from './wucun-station-survey.json' with { type: 'json' };
 import plan from './wucun-plan.json' with { type: 'json' };
 import { groundY, inRing } from './scenery-mesh.js';
 import { measuredPath } from './old-town-layout.js';
-import { stationCoordinates, stationPoint } from './railway-layout.js';
+import { northDepartureLevel, stationCoordinates, stationPoint } from './railway-layout.js';
 
 export { plan };
 export const districtRing = ring => ring.map(([u, v]) => stationPoint(u, v));
@@ -28,9 +29,11 @@ export const stationWalks = [
   districtPath([[-109, 139], [-110, 167], [-110, 195], [-110, 215]]),
   districtPath([[104, 139], [103, 161], [103, 194], [101, 219]]),
 ];
+export const northBridge = districtPath(survey.departureBridge);
 export function wucunWalkDeck(geo, path) {
+  if (path === stationWalks[0]) return northDepartureLevel;
   const p = path.sample(path.length * .54);
-  return groundY(geo, p.x, p.z) + .46 + (path === stationWalks[0] ? 6.1 : 6.95);
+  return groundY(geo, p.x, p.z) + .46 + 6.95;
 }
 export const transitYard = districtRing(plan.transitYard);
 
@@ -48,6 +51,18 @@ export function wucunReserved(x, z) {
   const [u, v] = stationCoordinates(x, z);
   if (buildingAreas.some(ring => inRing(u, v, ring))) return true;
   return streets.some(({ path, width }) => path.nearest(x, z).distance < width / 2 + 1.0);
+}
+
+// Exact elevated footway records in the street atlas. The junction also
+// occurs in nearby roads, so a coordinate-only exclusion is too broad.
+const northFootbridgeRows = new Set([
+  '-1,1,1,-1497,848,-1464,897',
+  '-1,1,1,-1464,897,-1474,903,-1464,919',
+  '-1,1,1,-1464,897,-1433,941',
+]);
+export function replacesWucunFootbridge(record) {
+  return record[0] === -1 && record[1] === 1 && record[2] === 1 &&
+    northFootbridgeRows.has(record.join(','));
 }
 
 export function replacesWucunStreet(x, z, dx, dz, elevated) {

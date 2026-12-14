@@ -1,3 +1,4 @@
+import { buildBayAccess, westShore, bayGround, coastWall } from './bay-access.js';
 import { bay, hillRadius } from './bay-fude-layout.js';
 import templePaths from './fude-paths.json' with {type:'json'};
 import { measuredPath, ribbon } from '../old-town-layout.js';
@@ -34,9 +35,10 @@ function lightWalk(batch,geo,lamps){
   }
 }
 function seaWalk(batch,geo,lamps){
-  const shore=[[404,73],[370,92],[330,125],[307,152],[289,184],[274,219],[266,261],[254,309],[246,345],[237,389],[225,448],[213,497],[202,545],[193,574]].map(aerial);
-  pathBand(batch,geo,shore,4.0,'#c3bba7');
-  const path=measuredPath(shore);
+  const path=measuredPath(westShore);
+  const rows=path.sections(2);
+  ribbon(batch,rows,-2.25,2.25,(x,z)=>bayGround(geo,x,z),'#c3bba7',litSurface.stone);
+  coastWall(batch,geo,rows,2.25);
   for(let s=0;s+3.4<path.length;s+=3.4){
     const railAt=d=>{
       const p=path.sample(d);const x=p.x-p.uz*1.72,z=p.z+p.ux*1.72;
@@ -106,6 +108,7 @@ export function buildBay(batch,geo,lamps,obstacles,signs,plantings){
   for(const [w,line] of bay.paths)pathBand(batch,geo,line,w,'#b5ac94');
   waterGarden(batch,geo);familyGround(batch,geo);
   lightWalk(batch,geo,lamps);seaWalk(batch,geo,lamps);grassyHill(batch,geo);
+  buildBayAccess(batch,geo);
   for(const [x,z,size] of bay.trees){
     if(hillRadius(x,z)<1.04)continue;
     plantings.push([x,groundY(geo,x,z),z,size,Math.abs(x-z)%4,.51+size*.018]);

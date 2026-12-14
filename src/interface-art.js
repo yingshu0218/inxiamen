@@ -1,6 +1,7 @@
 import { crossingViews, mapRoute, stations, runway, sunlightView, venueViews } from './route.js';
 import { arrivalMap, arrivalStops } from './airliner-arrival.js';
 import { brtChartLines, brtViews } from './brt-layout.js';
+import { drawExpoChart } from './parks/yuanbo-ground/chart.js';
 
 const symbols = {
   sound:
@@ -49,7 +50,7 @@ function surface(canvas) {
   return { ctx, w, h };
 }
 const arrivalMarks = [...arrivalStops, { id: 'threshold05', name: '高崎 05', ...runway.start }];
-function chartLayout(w, h, large, airliner, exploring) {
+function chartLayout(w, h, large, airliner, exploring, view) {
   const bounds = airliner ? { left: -26000, right: 9800, top: -32300, bottom: 10100 }
     : exploring ? { left: -13400, right: 14600, top: -14700, bottom: 9700 }
     : { left: -9400, right: 10800, top: -13300, bottom: 7400 };
@@ -57,35 +58,104 @@ function chartLayout(w, h, large, airliner, exploring) {
     scale = Math.min(
       (w - 2 * margin) / (bounds.right - bounds.left),
       (h - 2 * margin) / (bounds.bottom - bounds.top)
-    );
+    ) * (view?.zoom ?? 1);
   const centerX = (bounds.left + bounds.right) / 2,
     centerZ = (bounds.top + bounds.bottom) / 2;
-  return { scale, centerX, centerZ,
-    tx: (x) => w / 2 + (x - centerX) * scale,
-    ty: (z) => h / 2 + (z - centerZ) * scale };
+  const screenX = w / 2 + (view?.x ?? 0), screenY = h / 2 + (view?.y ?? 0);
+  return { scale, centerX, centerZ, screenX, screenY,
+    tx: (x) => screenX + (x - centerX) * scale,
+    ty: (z) => screenY + (z - centerZ) * scale };
 }
-export function chartPoint(canvas, clientX, clientY, exploring) {
+export function chartPoint(canvas, clientX, clientY, airliner, exploring, view) {
   const { left, top, width, height } = canvas.getBoundingClientRect();
-  const { scale, centerX, centerZ } = chartLayout(width, height, true, false, exploring);
+  const { scale, centerX, centerZ, screenX, screenY } = chartLayout(width, height, true, airliner, exploring, view);
   return {
-    x: centerX + (clientX - left - width / 2) / scale,
-    z: centerZ + (clientY - top - height / 2) / scale,
+    x: centerX + (clientX - left - screenX) / scale,
+    z: centerZ + (clientY - top - screenY) / scale,
   };
 }
 const islandMarks = [...stations.slice(0, -1), sunlightView, ...crossingViews, ...venueViews.filter(({ chartName }) => chartName)];
-const chartLabels = new WeakMap();
-export function chartLabelAt(canvas, clientX, clientY) {
-  const bounds=canvas.getBoundingClientRect(), x=clientX-bounds.left, y=clientY-bounds.top;
-  return chartLabels.get(canvas)?.find(label=>x>=label.left && x<=label.right && y>=label.top && y<=label.bottom)?.site;
+const chartTargets = new WeakMap();
+const pinRadius = 2.6;
+const hitBox = (box, x, y, pad = 0) =>
+  x >= box.left - pad && x <= box.right + pad && y >= box.top - pad && y <= box.bottom + pad;
+const overlap = (a, b, gap = 0) =>
+  a.left < b.right + gap && a.right > b.left - gap &&
+  a.top < b.bottom + gap && a.bottom > b.top - gap;
+
+export function chartRouteAt(canvas, clientX, clientY) {
+  const bounds = canvas.getBoundingClientRect(), x = clientX - bounds.left, y = clientY - bounds.top;
+  const layout = chartTargets.get(canvas)?.layout;
+  if (!layout?.line) return;
+  const { line, tx, ty } = layout;
+  let nearest, distance = 10;
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i-1], [bx, bz] = line[i];
+    const dx = tx(bx) - tx(ax), dy = ty(bz) - ty(az);
+    if (!dx && !dy) continue;
+    const t = Math.max(0, Math.min(1, ((x-tx(ax))*dx + (y-ty(az))*dy)/(dx*dx+dy*dy)));
+    const gap = Math.hypot(x-tx(ax)-dx*t, y-ty(az)-dy*t);
+    if (gap < distance) {
+      distance = gap;
+      nearest = { x: ax + (bx-ax)*t, z: az + (bz-az)*t };
+    }
+  }
+  return nearest;
 }
-export function drawChart(canvas, islands, flight = null, large = false, relief = null, airliner = !!flight?.airliner, exploring = false, showBrt = false) {
+
+export function chartLabelAt(canvas, clientX, clientY) {
+  const bounds = canvas.getBoundingClientRect(), x = clientX - bounds.left, y = clientY - bounds.top;
+  const targets = chartTargets.get(canvas);
+  if (!targets || !hitBox({ left: 0, top: 0, right: bounds.width, bottom: bounds.height }, x, y)) return;
+  let pin, gap = 9;
+  for (const mark of targets.pins) {
+    const distance = Math.hypot(x - mark.x, y - mark.y);
+    if (distance <= gap) { pin = mark; gap = distance; }
+  }
+  if (gap <= pinRadius) return pin.site;
+  // Pins are painted over labels. Their touch padding must never cover nearby text.
+  const label = targets.labels.findLast(box => hitBox(box, x, y)) ??
+    targets.labels.findLast(box => hitBox(box, x, y, 2));
+  return label?.site ?? pin?.site;
+}
+
+function placeChartLabels(ctx, pins, width, height) {
+  const labels = [];
+  // Give the neighboring airport and Xiangyu labels distinct positions first.
+  const priority = { 'ftz-xiangyu': 2, airport: 1 };
+  const ordered = pins.toSorted((a, b) => (priority[b.site.id] ?? 0) - (priority[a.site.id] ?? 0));
+  const pinBoxes = pins.map(({ x, y }) => ({
+    left: x - pinRadius, right: x + pinRadius, top: y - pinRadius, bottom: y + pinRadius,
+  }));
+  for (const pin of ordered) {
+    const { site, x, y, shift } = pin;
+    const text = site.chartName ?? site.name;
+    const { width: advance, actualBoundingBoxAscent = 10, actualBoundingBoxDescent = 2 } = ctx.measureText(text);
+    const [dx, dy] = shift;
+    const offsets = [shift, [dx, dy - 6], [dx, dy + 6], [-dx, dy],
+      [8, -7], [-8, -7], [8, 14], [-8, 14], [12, -19], [-12, -19],
+      [16, 22], [-16, 22], [18, -30], [-18, -30], [20, 32], [-20, 32]];
+    for (const [horizontal, vertical] of offsets) {
+      const u = x + horizontal, v = y + vertical;
+      const left = horizontal < 0 ? u - advance : u;
+      const box = { site, pin, text, u, v, left, right: left + advance,
+        relocated: horizontal !== dx || vertical !== dy,
+        top: v - actualBoundingBoxAscent, bottom: v + actualBoundingBoxDescent, align: horizontal < 0 ? 'right' : 'left' };
+      if (box.left < 2 || box.right > width - 2 || box.top < 2 || box.bottom > height - 2 ||
+        pinBoxes.some(mark => overlap(mark, box, 1)) || labels.some(other => overlap(other, box, 3))) continue;
+      labels.push(box);
+      break;
+    }
+  }
+  return labels;
+}
+export function drawChart(canvas, islands, flight = null, large = false, relief = null, airliner = !!flight?.airliner, exploring = false, showBrt = false, view = null, display = null) {
   if (!islands) return;
   const s = surface(canvas);
   if (!s) return;
   const { ctx, w, h } = s;
-  const labels = [];
-  if (large) chartLabels.set(canvas,labels);
-  const { scale, tx, ty } = chartLayout(w, h, large, airliner, exploring);
+  const pins = [];
+  const { scale, tx, ty } = chartLayout(w, h, large, airliner, exploring, view);
   function ring(list) {
     ctx.beginPath();
     list.forEach(([x, z], i) => (i ? ctx.lineTo(tx(x), ty(z)) : ctx.moveTo(tx(x), ty(z))));
@@ -132,13 +202,17 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
     ctx.lineWidth = large ? 1.45 : 1.25;
     ctx.stroke();
   }
-  ctx.strokeStyle = airliner ? '#9fe4ee' : large ? '#f0c882' : '#f6d8a3';
-  ctx.lineWidth = large ? 1.5 : 1.05;
-  ctx.setLineDash(large ? [3.8, 3.4] : [2.5, 3]);
-  ctx.beginPath();
-  (airliner ? arrivalMap : mapRoute).forEach(([x, z], i) => (i ? ctx.lineTo(tx(x), ty(z)) : ctx.moveTo(tx(x), ty(z))));
-  ctx.stroke();
-  ctx.setLineDash([]);
+  if(large&&!airliner)drawExpoChart(ctx,tx,ty,scale,w,h,display?.kind==='city');
+  const line = display?.kind === 'city' ? null : airliner ? arrivalMap : mapRoute;
+  if (line) {
+    ctx.strokeStyle = airliner ? '#9fe4ee' : large ? '#f0c882' : '#f6d8a3';
+    ctx.lineWidth = large ? 1.5 : 1.05;
+    ctx.setLineDash(large ? [3.8, 3.4] : [2.5, 3]);
+    ctx.beginPath();
+    line.forEach(([x, z], i) => (i ? ctx.lineTo(tx(x), ty(z)) : ctx.moveTo(tx(x), ty(z))));
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
   if (showBrt) {
     ctx.beginPath();
     for (const line of brtChartLines)
@@ -156,17 +230,15 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
       ctx.fill();
     }
   }
-  for (const station of airliner ? arrivalMarks : islandMarks) {
+  const marks = display?.kind === 'city' ? display.sites :
+    airliner ? arrivalMarks : display?.kind === 'route' ? stations : islandMarks;
+  for (const station of marks) {
     const crossing = !!station.view;
     const x = tx(station.x),
       y = ty(station.z);
-    ctx.beginPath();
-    ctx.fillStyle = airliner || crossing ? '#c3f0e1' : '#ffe5b6';
-    ctx.arc(x, y, large ? 2.6 : 1.8, 0, Math.PI * 2);
-    ctx.fill();
     if (large) {
       const shift = station.chartOffset ?? {
-        '787': [8, 5], '787-city': [-8, -7], '787-harbor': [-6, 13],
+        '787-full': [8, 5], '787': [-10, 13], '787-city': [-8, -7], '787-harbor': [-6, 13],
         '787-final': [-8, 0], '787-taxi': [8, -18], threshold05: [8, -2],
         airport: [-8, -8],
         wuyuan: [8, -4],
@@ -184,28 +256,39 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
         ferry: [-14,-7],
         lujiang: [-9,-24],
         haicang: [-8, -6],
-      }[station.id];
-      if (crossing || ['park','campus','temple','bridge','zhongshan','ferry','lujiang','broadcast'].includes(station.id)) {
-        ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+shift[0]*.85,y+shift[1]-3);
-        ctx.strokeStyle='#cabb95';ctx.lineWidth=.7;ctx.stroke();
-      }
-      ctx.font = '11px system-ui,sans-serif';
-      ctx.textAlign = shift[0] < 0 ? 'right' : 'left';
-      ctx.strokeStyle = '#263f3a';
-      ctx.lineWidth = 3;
-      const label = station.chartName ?? station.name;
-      if (station === sunlightView) {
-        const width=ctx.measureText(label).width;
-        const left=x+shift[0]-(shift[0]<0 ? width : 0);
-        labels.push({site:station,left:left-4,right:left+width+4,top:y+shift[1]-14,bottom:y+shift[1]+4});
-        labels.push({site:station,left:x-3,right:x+3,top:y-3,bottom:y+3});
-      }
-      ctx.strokeText(label, x + shift[0], y + shift[1]);
-      ctx.fillStyle = crossing ? '#c3f0e1' : '#f7edd4';
-      ctx.fillText(label, x + shift[0], y + shift[1]);
-    }
+      }[station.id] ?? [8, -6];
+      if (x >= 0 && x <= w && y >= 0 && y <= h) pins.push({ site: station, x, y, shift, crossing });
+    } else drawPin(x, y, crossing, 1.8);
+  }
+  function drawPin(x, y, crossing, radius) {
+    ctx.beginPath();
+    ctx.fillStyle = airliner || crossing ? '#c3f0e1' : '#ffe5b6';
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
   }
   if (large) {
+    ctx.font = '11px system-ui,sans-serif';
+    const labels = placeChartLabels(ctx, pins, w, h);
+    chartTargets.set(canvas, { pins, labels, layout: { line, tx, ty } });
+    for (const { site, pin, u, v, relocated } of labels) {
+      if (relocated || pin.crossing || ['park','campus','temple','bridge','zhongshan','ferry','lujiang','broadcast'].includes(site.id)) {
+        ctx.beginPath();
+        ctx.moveTo(pin.x, pin.y);
+        ctx.lineTo(u, v - 3);
+        ctx.strokeStyle = '#cabb95';
+        ctx.lineWidth = .7;
+        ctx.stroke();
+      }
+    }
+    for (const { pin, text, u, v, align } of labels) {
+      ctx.textAlign = align;
+      ctx.strokeStyle = '#263f3a';
+      ctx.lineWidth = 3;
+      ctx.strokeText(text, u, v);
+      ctx.fillStyle = pin.crossing ? '#c3f0e1' : '#f7edd4';
+      ctx.fillText(text, u, v);
+    }
+    for (const pin of pins) drawPin(pin.x, pin.y, pin.crossing, pinRadius);
     ctx.fillStyle = '#e4d9bc';
     ctx.font = '11px system-ui';
     ctx.textAlign = 'center';
@@ -218,6 +301,17 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
     ctx.closePath();
     ctx.fill();
   }
+  if (display?.selection) {
+    const { x, z } = display.selection;
+    ctx.beginPath();
+    ctx.arc(tx(x), ty(z), 6, 0, Math.PI*2);
+    ctx.strokeStyle = '#163337';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+    ctx.strokeStyle = '#f8ead0';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   if (flight) {
     ctx.save();
     ctx.translate(tx(flight.x), ty(flight.z));
@@ -228,7 +322,7 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
     ctx.lineTo(0, 2.8);
     ctx.lineTo(-4.5, 5);
     ctx.closePath();
-    ctx.fillStyle = exploring ? '#a5efdc' : '#ffbd6e';
+    ctx.fillStyle = display?.kind === 'route' ? '#ffbd6e' : exploring ? '#a5efdc' : '#ffbd6e';
     ctx.strokeStyle = '#2c3932';
     ctx.lineWidth = 1;
     ctx.fill();

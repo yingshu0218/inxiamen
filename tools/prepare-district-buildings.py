@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["numpy", "pillow", "pyshp>=3.1,<4", "requests", "shapely>=2.1,<3"]
 # ///
-"""Refine the XMC1 written by prepare-city-layout.py. See docs/urban-review/README.md."""
+"""Refine the XMC1 written by prepare-city-layout.py. See the project README."""
 
 import argparse
 import gzip

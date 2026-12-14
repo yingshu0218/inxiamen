@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "district": "湖里区",
+  "label": "蔡塘运动中心南侧露天篮球场",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1554782%2C24.4879748&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-08-06",
+    "openingEvidence": "https://news.xmnn.cn/bwkb/202209/t20220922_20574.html",
+    "openingDate": "2022-09-22",
+    "coverageXZ": [
+      3058.1,
+      -794.75,
+      3093.66,
+      -774.14
+    ],
+    "verifiedSite": "sport-caitang"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            3078.5,
+            -780.5
+          ],
+          [
+            3080,
+            -785
+          ],
+          [
+            3080,
+            -791.5
+          ],
+          [
+            3072,
+            -793
+          ],
+          [
+            3070,
+            -788
+          ],
+          [
+            3070,
+            -781
+          ]
+        ]
+      ],
+      "base": 0,
+      "legacyRevision": "431e5d54500c",
+      "legacyTile": "2_-1",
+      "legacyRow": 190,
+      "reason": "2025-08-06 正射可见连续露天篮球铺面及球线；六点旧环完整落在南球场内，未对应建筑。保留西侧蔡塘学校及球场东侧建筑。"
+    }
+  ]
+}

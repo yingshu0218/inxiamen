@@ -1,0 +1,18 @@
+export const lujiangBusinessViews = [
+  { id: 'lujiang-business-skyline', name: '鹭江道 · 轮渡商务天际线', chartName: '鹭江道商务', chartOffset: [0,-15],
+    aliases: ['鹭江道写字楼', '鹭江道高楼', '轮渡商务街坊', '鼓浪屿看厦门天际线'],
+    kind: '从鼓浪屿一侧望鹭江道的四座写字楼', x: -5626, z: 2460, focusHeight: 70, fov: 59,
+    view: { x: -6500, y: 88, z: 2460 }, portraitView: { x: -7100, y: 135, z: 2440 } },
+  { id: 'lujiang-business-north', parent: 'lujiang-business-skyline', name: '鹭江道北段 · 财富中心与建行大厦',
+    aliases: ['厦门财富中心', '财富中心', '建设银行大厦', '厦门建行大厦', '鹭江道98号', '鹭江道100号'],
+    kind: '从海滨公园一侧看双塔塔脚、冠部与沿街入口', x: -5777, z: 2182, focusHeight: 44, fov: 69,
+    view: { x: -6000, y: 30, z: 2272 }, portraitView: { x: -6017, y: 34, z: 2276 } },
+  { id: 'lujiang-business-south', parent: 'lujiang-business-skyline', name: '鹭江道南段 · 海滨大厦与国际银行大厦',
+    aliases: ['海滨大厦', '厦门国际银行大厦', '国际银行大厦', '鹭江道52号', '鹭江道8号', '鹭江道8–10号'],
+    kind: '从中山路口沿街看石材办公楼、银行双筒与低层前场', x: -5503, z: 2740, focusHeight: 35, fov: 69,
+    view: { x: -5664, y: 17, z: 2683 }, portraitView: { x: -5706, y: 25, z: 2662 } },
+  { id: 'lujiang-business-frontage', parent: 'lujiang-business-skyline', name: '鹭江道 · 办公前场低空',
+    aliases: ['建行前场', '财富中心门前', '开元路口商务街坊'],
+    kind: '沿开元路口以北的人行带看建行门厅和绿化', x: -5799, z: 2227, focusHeight: 5.2, fov: 73,
+    view: { x: -5809, y: 7.3, z: 2246 }, portraitView: { x: -5808, y: 8.6, z: 2251 } },
+];

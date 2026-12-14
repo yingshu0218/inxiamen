@@ -27,7 +27,17 @@ export function addOldTownSigns(parent, signs, atlas) {
   return night => { material.emissiveIntensity = .05 + .95*night; };
 }
 
-const districtSigns = ['禹悦汇','罗宾森广场','梧村汽车站','梧村小学','BRT 火车站','东南亚大酒店','三丘田码头','钢琴码头','内厝澳码头'];
+export const districtSigns = [
+  ['禹悦汇','#78475a','#ffe1d1'], ['罗宾森广场','#4f615b','#eee7d5'],
+  ['梧村汽车站','#3f5761','#eee7d5'], ['梧村小学','#644940','#eee7d5'],
+  ['BRT 火车站','#314d62','#eee7d5'], ['东南亚大酒店','#696455','#eee7d5'],
+  ['三丘田码头','#405e5c','#efcf8e'], ['钢琴码头','#50635e','#efcf8e'],
+  ['内厝澳码头','#74614e','#efcf8e'], ['厦门第一码头','#405e5c','#efcf8e'], ['艺术西区','#333d39','#efcf8e'],
+  ['厦门市人才服务中心','#234967','#fff8e6'], ['厦门人力资源市场','#215454','#fff8e6'],
+  ['岳鹭广场','#433533','#ffe2a1'], ['NOVOTEL','#192e55','#ffffff'],
+  ...[1,2,3,4].map(n => [`地铁 ${n}号口`,'#8a2424','#ffffff']),
+  ['人才中心','#124e40','#fff8e6'],
+];
 
 export function addDistrictSigns(parent, signs) {
   const canvas = document.createElement('canvas');
@@ -37,16 +47,16 @@ export function addDistrictSigns(parent, signs) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 84px "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif';
-  for (const [i,label] of districtSigns.entries()) {
+  for (const [i,[label,background,ink]] of districtSigns.entries()) {
     const row=128*i;
-    ctx.fillStyle = ['#78475a','#4f615b','#3f5761','#644940','#314d62','#696455','#405e5c','#50635e','#74614e'][i];
-    ctx.fillRect(2,row+3,1020,122);
-    ctx.fillStyle = i===0 ? '#ffe1d1' : i>=6 ? '#efcf8e' : '#eee7d5';
+    ctx.fillStyle = background;
+    ctx.fillRect(0,row,1024,128);
+    ctx.fillStyle = ink;
     ctx.fillText(label,512,row+67);
   }
   const vertices=[],texcoords=[],indices=[];
   for (const {label,a,b,y,height} of signs) {
-    const row=districtSigns.indexOf(label);
+    const row=districtSigns.findIndex(([name])=>name===label);
     if(row<0) continue;
     const first=vertices.length/3, lo=1-(row+1)/districtSigns.length+.001, hi=1-row/districtSigns.length-.001;
     vertices.push(...up(a,y),...up(b,y),...up(b,y+height),...up(a,y+height));
@@ -63,7 +73,7 @@ export function addDistrictSigns(parent, signs) {
   geometry.computeVertexNormals();
   const material=new THREE.MeshStandardMaterial({map:texture,emissiveMap:texture,emissive:0xffffff,emissiveIntensity:.06,side:THREE.DoubleSide});
   const mesh=new THREE.Mesh(geometry,material);
-  mesh.name='梧村建筑与鼓浪屿码头标识';
+  mesh.name='梧村、鼓浪屿与人才中心标识';
   parent.add(mesh);
   return {texture,update(night){material.emissiveIntensity=.08+.92*night;}};
 }

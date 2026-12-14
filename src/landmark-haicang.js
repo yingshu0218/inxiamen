@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { anchorStation, center, deckControls, eastAxis, fairwayPoint, halfSpan } from './haicang-layout.js';
+import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { geoPoint, litSurface, mix, TAU } from './scenery-mesh.js';
 
 // The fairway bridge is a suspension bridge. Its six-lane, 32 m deck and
@@ -147,12 +148,39 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
     fish = options.fish ?? false,
     lanes = options.lanes ?? 3,
     depthScale = options.depthScale ?? 1;
-  const segs = Math.ceil(road.length / (options.spacing ?? 16));
-  let a = road.step(0);
-  for (let i = 1; i <= segs; i++) {
-    const b = road.step(i / segs),
-      sa = ((i - 1) * road.length) / segs,
-      sb = (i * road.length) / segs;
+  const tier = landmarkTier(batch);
+  const spacing = options.spacing ?? 16;
+  const sourceSegments = Math.ceil(road.length / spacing);
+  if (batch.landmarkRegister) {
+    const chunkLength = Math.ceil(480 / spacing);
+    for (let start = 0; start < sourceSegments; start += chunkLength) {
+      const end = Math.min(start + chunkLength, sourceSegments);
+      drawLandmarkPart(batch, '桥面 ' + (start / chunkLength + 1), (part, initial) =>
+        highwayDeck(part, road, initial ? obstacles : null, { ...options, start, end }));
+    }
+    return;
+  }
+  const { start = 0, end = sourceSegments } = options;
+  if (obstacles) {
+    let station = road.step(start / sourceSegments);
+    for (let i = start + 1; i <= end; i++) {
+      const end = road.step(i / sourceSegments);
+      obstacles.add([road.at(station, -half), road.at(station, half), road.at(end, half), road.at(end, -half)]
+        .map(([x, , z]) => [x, z]), Math.max(station.h, end.h) + 1.1);
+      station = end;
+    }
+  }
+  const stride = tier === 2 ? 1 : Math.max(1, Math.floor((tier === 1 ? 15 : 24) / spacing));
+  let a = road.step(start / sourceSegments);
+  for (let i = start; i < end;) {
+    const seam = (start > 0 && i === start) || (end < sourceSegments && i === end - 1);
+    const cutoff = end < sourceSegments && !seam ? end - 1 : end;
+    const next = Math.min(cutoff, i + (seam ? 1 : stride));
+    const b = road.step(next / sourceSegments),
+      sa = i * road.length / sourceSegments,
+      sb = next * road.length / sourceSegments;
+    const fraction = (i + next) / (2 * sourceSegments);
+    i = next;
     strip(batch, road, a, b, -half, half, 0, options.roadColor ?? '#626969', litSurface.road, 0.95);
     const section = fish
       ? [
@@ -173,6 +201,22 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
           [0.54, -3.15],
           [0, -3.15],
         ];
+    if (tier < 2 && !seam) {
+      const edge = fish ? -.6 : -.9;
+      const bottom = section.at(-1)[1] * depthScale;
+      for (const side of [-1, 1]) {
+        surfaceBand(batch, road, a, b, sa, sb, side * half, -.035, side * half, edge * depthScale,
+          fish ? '#d1d3c8' : '#99afaf', litSurface.bridge, 1, 0);
+        surfaceBand(batch, road, a, b, sa, sb, side * half, edge * depthScale, side * half * .43, bottom,
+          fish ? '#b6c0ba' : '#78959a');
+        surfaceBand(batch, road, a, b, sa, sb, side * half * .43, bottom, 0, bottom, '#a4b1af');
+        if (tier === 1 && options.barriers !== false && !options.openEdge?.(fraction, side)) {
+          edgeBarrier(batch, road, a, b, sa, sb, side, half, !fish);
+        }
+      }
+      a = b;
+      continue;
+    }
     for (const side of [-1, 1]) {
       for (let j = 1; j < section.length; j++) {
         const p = section[j - 1],
@@ -198,7 +242,7 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
           0
         );
       }
-      if (!options.openEdge?.((i - 0.5) / segs, side)) {
+      if (!options.openEdge?.(fraction, side)) {
         if (options.barriers !== false) edgeBarrier(batch, road, a, b, sa, sb, side, half, !fish);
         strip(batch, road, a, b, side * (half - 1.26), side * (half - 1.05), 0.052, '#e4dfcb');
       }
@@ -210,15 +254,13 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
         strip(batch, road, a, b, side * 0.75, side * 0.95, 0.055, '#d0b36d');
       }
     }
-    if (obstacles)
-      obstacles.add(
-        [road.at(a, -half), road.at(a, half), road.at(b, half), road.at(b, -half)].map((p) => [p[0], p[2]]),
-        Math.max(a.h, b.h) + 1.1
-      );
     a = b;
   }
+  if (tier < 2) return;
   const marks = lanes === 3 ? [0.315, 0.581] : lanes === 2 ? [0.535] : [];
-  for (let distance = 2; distance < road.length - 1; distance += 16.5) {
+  const first = Math.max(0, Math.ceil((start * road.length / sourceSegments - 2) / 16.5));
+  const limit = Math.min(road.length - 1, end * road.length / sourceSegments);
+  for (let distance = 2 + first * 16.5; distance < limit; distance += 16.5) {
     const start = road.step(distance / road.length),
       end = road.step(Math.min(1, (distance + 5.5) / road.length));
     for (const fraction of marks)
@@ -558,7 +600,7 @@ function tower(batch, n, geo, lamps, obstacles) {
   portalLintel(batch, n, 53.5, 8.65, 3.3);
   portalLintel(batch, n, 127.6, 7.2, 3.06);
   rectObstacle(obstacles, n, 0, 0, 2.75, 18.7, 128.1);
-  for (const face of [-1, 1]) bridgeName(batch, n, face);
+  if (landmarkTier(batch) === 2) for (const face of [-1, 1]) bridgeName(batch, n, face);
 }
 
 function cableY(s) {
@@ -580,7 +622,7 @@ function suspendedSystem(batch, lamps, obstacles) {
     ]) {
       const count = Math.ceil((to - from) / 10),
         points = Array.from({ length: count + 1 }, (_, i) => cableAt(mix(from, to, i / count)));
-      pathTube(batch, points, 0.73, '#bec8c6', 8, cableLight);
+      pathTube(batch, points, 0.73, '#bec8c6', landmarkTier(batch) === 2 ? 8 : 5, cableLight);
       // Coarse obstacle strips follow the drooping cable rather than blocking the entire sky above the deck.
       for (let i = 1; i <= count; i += 2) {
         const a = mix(from, to, (i - 1) / count),
@@ -605,15 +647,15 @@ function suspendedSystem(batch, lamps, obstacles) {
         deck = framePoint(n, 0, side * 16.5, n.h - 0.45);
       if (attach[1] > deck[1] + 1.9) {
         const illuminated = side > 0 ? s % 36 === 0 : s % 72 === 0;
-        pathTube(
+        if (landmarkTier(batch) > 0 || s % 24 === 0) pathTube(
           batch,
           [deck, attach],
           illuminated ? 0.29 : 0.205,
           '#a6b5b7',
-          5,
+          landmarkTier(batch) === 2 ? 5 : 4,
           illuminated ? cableLight : 0
         );
-        if (s % 24 === 0) {
+        if (landmarkTier(batch) === 2 && s % 24 === 0) {
           const clampA = framePoint(n, -0.6, side * cableOffset(s), attach[1]),
             clampB = framePoint(n, 0.6, side * cableOffset(s), attach[1]);
           pathTube(batch, [clampA, clampB], 0.77, '#9eaaa8', 7);
@@ -688,8 +730,8 @@ export function bridgeLanterns(batch, road, lamps, spacing = 42) {
         bend = road.at(n, side * 15.38, 7.9);
       const toe = road.at(n, side * 14.92, 8.69),
         head = road.at(n, side * 12.89, 9.02);
-      pathTube(batch, [foot, bend, toe, head], (t) => mix(0.22, 0.108, t), '#74898b', 5);
-      pathTube(batch, [head, road.at(n, side * 12.05, 9.03)], 0.22, '#bcbeac', 5);
+      if (landmarkTier(batch) > 0 || (d - 22) % (spacing * 4) === 0) pathTube(batch, [foot, bend, toe, head], (t) => mix(0.22, 0.108, t), '#74898b', 5);
+      if (landmarkTier(batch) === 2) pathTube(batch, [head, road.at(n, side * 12.05, 9.03)], 0.22, '#bcbeac', 5);
       lamps.add(...road.at(n, side * 12.3, 8.87), '#ffdc9b', 1.78);
     }
 }
@@ -740,10 +782,16 @@ export function buildHaicang(batch, geo, lamps, obstacles) {
   highwayDeck(batch, road, obstacles);
   approachPiers(batch, road, geo);
   for (const sign of [-1, 1]) {
-    tower(batch, fairwayFrame(sign * halfSpan), geo, lamps, obstacles);
-    anchorHouse(batch, sign, geo, lamps, obstacles);
+    drawLandmarkPart(batch, sign < 0 ? '西主塔' : '东主塔', (part, initial) => {
+      const lights = initial ? lamps : skipLandmarkRegistration;
+      const index = initial ? obstacles : skipLandmarkRegistration;
+      tower(part, fairwayFrame(sign * halfSpan), geo, lights, index);
+      anchorHouse(part, sign, geo, lights, index);
+    }, 1.6);
   }
-  suspendedSystem(batch, lamps, obstacles);
-  bridgeLanterns(batch, road, lamps);
-  return [road];
+  drawLandmarkPart(batch, '悬索', (part, initial) => suspendedSystem(part,
+    initial ? lamps : skipLandmarkRegistration, initial ? obstacles : skipLandmarkRegistration), 1.4);
+  drawLandmarkPart(batch, '灯杆', (part, initial) => bridgeLanterns(part, road,
+    initial ? lamps : skipLandmarkRegistration));
+  return [Object.assign(road, {name:'海沧大桥车流'})];
 }

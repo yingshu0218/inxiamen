@@ -1,3 +1,4 @@
+import {sceneTargets} from './public-transport.js';
 import * as THREE from 'three';
 import { box, litSurface, MeshBatch, mix } from './scenery-mesh.js';
 import { plan, railHeight, stationPoint, stationTracks } from './railway-layout.js';
@@ -87,13 +88,24 @@ export function addRailwayTrains(parent, geo, material) {
   park(siding.nearest(...stationPoint(59, 43)).s);
 
   const brakeAt = main.nearest(...stationPoint(-228, -23)).s;
-  return (seconds, plane) => {
+  const targets=sceneTargets();
+  function update(seconds,plane){
+
     group.visible = (plane.x - plan.origin[0]) ** 2 + (plane.z - plan.origin[1]) ** 2 < 2900 ** 2;
-    if (!group.visible) return;
+
     const phase = (seconds + 18) % 154;
     const head = phase < 56 ? mix(main.length + 34, brakeAt, 1 - (1 - phase / 56) ** 1.65)
       : phase < 91 ? brakeAt
       : mix(brakeAt, -carCount * carSpacing - 40, Math.min(1, (phase - 91) / 61) ** 1.6);
-    move(head);
-  };
+    if(group.visible)move(head);
+    const s=head+carLength/2;
+    if(s<=0 || s>=main.length){targets.publish([]);return;}
+    const p=main.sample(s), a=main.sample(s-carLength*.42), b=main.sample(s+carLength*.42);
+    const speed=phase<56?(main.length+34-brakeAt)*1.65/56*(1-phase/56)**.65
+      :phase<91?0:(brakeAt+carCount*carSpacing+40)*1.6/61*((phase-91)/61)**.6;
+    targets.publish([{id:'xiamen-emu-'+Math.floor((seconds+18)/154),label:'厦门站动车组',
+      route:'厦门站 · 站场模拟',status:phase<56?'进站':phase<91?'停站':'出站',
+      x:p.x,z:p.z,altitude:railHeight(geo,p.x,p.z)+1.2,heading:Math.atan2(a.x-b.x,b.z-a.z),speed}]);
+  }
+  return Object.assign(update,targets);
 }

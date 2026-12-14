@@ -19,30 +19,44 @@ export function mainlandRoadWater(geo, x, z) {
 }
 
 const mix = (a, b, t) => a + (b - a) * t;
+const acrossSamples = [0, .075, .25, .5, .75, .925, 1];
+const alongSamples = [0, .25, .5, .75, 1];
 
 export function layMainlandStrip(batch, geo, corners, color, style, kind, uv, occupied) {
   // The input quad is a strip with the two lateral corners at each station.
-  // Heights and visibility are subdivided only where the base quad needs it.
-  const rowPoint = (u, v) => {
-    const component = i => mix(mix(corners[0][i], corners[1][i], u), mix(corners[3][i], corners[2][i], u), v);
-    const x = component(0), z = component(2);
+  const acrossAt = u => [
+    mix(corners[0][0], corners[1][0], u), mix(corners[0][2], corners[1][2], u),
+    mix(corners[3][0], corners[2][0], u), mix(corners[3][2], corners[2][2], u),
+  ];
+  const pointAt = ([x0, z0, x1, z1], v) => {
+    const x = mix(x0, x1, v), z = mix(z0, z1, v);
     return [x, geo.roadTerrainAt(x, z) + .39, z];
   };
   function emit(u0, v0, u1, v1, depth) {
-    const a = rowPoint(u0, v0), b = rowPoint(u1, v0), c = rowPoint(u1, v1), d = rowPoint(u0, v1);
+    const left = acrossAt(u0), right = acrossAt(u1);
+    const a = pointAt(left, v0), b = pointAt(right, v0), c = pointAt(right, v1), d = pointAt(left, v1);
     const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
     const quad = [a, b, c, d];
-    const wetCorners = quad.map(([x, , z]) => mainlandRoadWater(geo, x, z));
-    let anyWet = wetCorners.some(Boolean), anyDry = wetCorners.some(wet => !wet), bends = false;
+    let anyWet = false, anyDry = false, bends = false;
+    for (const [x, , z] of quad) {
+      if (mainlandRoadWater(geo, x, z)) anyWet = true;
+      else anyDry = true;
+    }
     // Check both triangles at the center and near the strip edges. A ridge
     // between the corners or the usual midpoint can still cut through a path.
-    for (const across of [0, .075, .25, .5, .75, .925, 1]) {
-      for (const along of [0, .25, .5, .75, 1]) {
+    samples: for (const across of acrossSamples) {
+      const [x0, z0, x1, z1] = acrossAt(mix(u0, u1, across));
+      for (const along of alongSamples) {
+        if (anyWet && anyDry) break samples;
         if ((across === 0 || across === 1) && (along === 0 || along === 1)) continue;
-        const [x, height, z] = rowPoint(mix(u0, u1, across), mix(v0, v1, along));
+        const t = mix(v0, v1, along);
+        const x = mix(x0, x1, t), z = mix(z0, z1, t);
         const wet = mainlandRoadWater(geo, x, z);
         anyWet ||= wet;
         anyDry ||= !wet;
+        // Mixed cells already subdivide (or are clipped at the depth limit).
+        if (!depth || anyWet || bends) continue;
+        const height = geo.roadTerrainAt(x, z) + .39;
         const forward = along <= across
           ? a[1] * (1 - across) + b[1] * (across - along) + c[1] * along
           : a[1] * (1 - along) + c[1] * across + d[1] * (along - across);
@@ -68,25 +82,43 @@ export function layMainlandStrip(batch, geo, corners, color, style, kind, uv, oc
   emit(0, 0, 1, 1, 4);
 }
 
-export function roadVegetationMask(geo) {
+export function roadVegetationMask(geo, packed = []) {
   const step = 32, cells = new Map();
-  const key = (x, z) => x + ',' + z;
+  // The vegetation mask needs only XZ. Keep offsets in the spatial bins so
+  // they don't retain the temporary 3D road quads during scenery startup.
+  let corners = [];
+  // 32 m cells on a 38 by 32 km map fit within 4096 rows.
+  const key = (x, z) => x * 4096 + z;
   function add(quad) {
-    const xs = quad.map(p => p[0]), zs = quad.map(p => p[2]);
-    for (let x = Math.floor(Math.min(...xs) / step); x <= Math.floor(Math.max(...xs) / step); x++) {
-      for (let z = Math.floor(Math.min(...zs) / step); z <= Math.floor(Math.max(...zs) / step); z++) {
+    const [a, b, c, d] = quad;
+    const offset = corners.length;
+    corners.push(a[0], a[2], b[0], b[2], c[0], c[2], d[0], d[2]);
+    index(corners, offset, packed.length + offset);
+  }
+  function index(source, i, idOffset) {
+    const xmin = Math.floor(Math.min(source[i], source[i+2], source[i+4], source[i+6]) / step);
+    const xmax = Math.floor(Math.max(source[i], source[i+2], source[i+4], source[i+6]) / step);
+    const zmin = Math.floor(Math.min(source[i+1], source[i+3], source[i+5], source[i+7]) / step);
+    const zmax = Math.floor(Math.max(source[i+1], source[i+3], source[i+5], source[i+7]) / step);
+    for (let x = xmin; x <= xmax; x++) {
+      for (let z = zmin; z <= zmax; z++) {
         const id = key(x, z);
-        if (!cells.has(id)) cells.set(id, []);
-        cells.get(id).push(quad);
+        let bin = cells.get(id);
+        if (!bin) cells.set(id, bin = []);
+        bin.push(idOffset);
       }
     }
   }
-  function includes(quad, x, z, margin) {
+  function includes(offset, x, z, margin) {
     // Convex road quads. Apply the margin along each edge to keep crowns clear.
+    const source = offset < packed.length ? packed : corners;
+    if (source === corners) offset -= packed.length;
     let positive = true, negative = true;
-    for (let i = 0; i < 4; i++) {
-      const a = quad[i], b = quad[(i + 1) % 4], dx = b[0] - a[0], dz = b[2] - a[2];
-      const cross = dx * (z - a[2]) - dz * (x - a[0]);
+    for (let i = 0; i < 8; i += 2) {
+      const a = offset + i, b = offset + (i + 2) % 8;
+      const x0 = source[a], z0 = source[a + 1];
+      const dx = source[b] - x0, dz = source[b + 1] - z0;
+      const cross = dx * (z - z0) - dz * (x - x0);
       const limit = margin * Math.hypot(dx, dz);
       positive &&= cross >= -limit;
       negative &&= cross <= limit;
@@ -98,10 +130,13 @@ export function roadVegetationMask(geo) {
     if (mainlandRoadWater(geo, x, z)) return true;
     for (let i = Math.floor((x - margin) / step); i <= Math.floor((x + margin) / step); i++) {
       for (let j = Math.floor((z - margin) / step); j <= Math.floor((z + margin) / step); j++) {
-        if (cells.get(key(i, j))?.some(quad => includes(quad, x, z, margin))) return true;
+        if (cells.get(key(i, j))?.some(offset => includes(offset, x, z, margin))) return true;
       }
     }
     return false;
   }
-  return { add, blocks };
+  return { add, blocks, seedCore(data) {
+    corners=data;
+    for(let i=0;i<corners.length;i+=8)index(corners,i,packed.length+i);
+  }, seed(from, to) { for(let i=from;i<to;i+=8)index(packed,i,i); } };
 }

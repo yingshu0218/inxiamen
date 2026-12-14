@@ -1,3 +1,4 @@
+import { jfcReserved } from './jfc-layout.js';
 import { localFrame, rect } from './landmark-forms.js';
 import { inRing } from './scenery-mesh.js';
 
@@ -60,7 +61,9 @@ export const waterfrontFootprint = exhibitionRing([
   ...waterfrontSections.map(([v, west]) => [west, v]),
   ...waterfrontSections.toReversed().map(([v, , east]) => [east, v]),
 ]);
-export const exhibitionLink = rect(exhibitionPoint, 94, 20, 91, 30);
+export const exhibitionNorthLink = rect(exhibitionPoint,6,-202.4,42,16.2);
+export const hotelArrivalCanopy = rect(exhibitionPoint,144.1,23.5,16.8,28);
+export const exhibitionLink = rect(exhibitionPoint, 94, 21.5, 91, 20);
 
 export const cultureHalls = [
   { name: '厦门科技馆', u: -39.2, v: -82.3, width: 92.6, depth: 149.6, height: 17.7, entrance: 'court' },
@@ -75,10 +78,11 @@ const theatreCourtFootprint = rect(exhibitionPoint, (courtWest + courtEast) / 2,
   courtEast - courtWest, courtSouth - courtNorth);
 const cultureEastCourt = rect(culturePoint, 146, 6, 68, 260);
 
-const exhibitionFootprints = [exhibitionMain, theatreFootprint, theatreCourtFootprint, waterfrontFootprint, exhibitionLink,
+const exhibitionFootprints = [exhibitionMain, theatreFootprint, theatreCourtFootprint, waterfrontFootprint, hotelArrivalCanopy, exhibitionLink, exhibitionNorthLink,
   ...exhibitionHalls.map(({ ring }) => ring)];
 
 export function venueReserved(x, z) {
+  if (jfcReserved(x,z)) return true;
   if (x > 5025 && x < 5935 && z > 720 && z < 1520)
     return exhibitionFootprints.some((ring) => inRing(x, z, ring));
   if (x > -2310 && x < -1920 && z > -1615 && z < -1215)

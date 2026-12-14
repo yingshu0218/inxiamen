@@ -244,7 +244,16 @@ export function buildAirportBuildings(parent, ctx) {
     if (service) {
       vehicle(...p(15, 15.5), angle - .26, 4.8, 2.05, '#dedfd1');
       vehicle(...p(23, 18), angle + .35, 3.0, 1.55, '#c99843');
-      room(...p(27.2, 19.3), 3.45, 1.7, .32, 1.64, '#8d9da0', '#dddacf', { angle: angle + .3 });
+      // A tug and connected baggage cart within the existing service bay.
+      const tow=angle+.3, trailer=basis(...p(27.2,19.3),tow);
+      room(...trailer(0,0),3.45,1.7,.45,.67,'#657073','#88989f',{angle:tow});
+      room(...trailer(-2.20,0),1.25,.12,.48,.56,'#515a63',metal,{angle:tow});
+      for(const x of [-1.17,1.17])for(const side of [-.69,.69])
+        column(...trailer(x,side),apron,base+.56,.22,.21,'#373939',6);
+      for(const x of [-.83,.83])
+        room(...trailer(x,0),1.5,1.55,.67,1.61,'#8d9da0','#dddacf',{angle:tow});
+      column(...p(23,18),base+1.67,base+1.87,.12,.11,'#eb962f',6);
+      light(...p(23,18),base+1.89,'#ffb03d',.56);
     }
   }
   const cyan = '#327391', blue = '#3b5183', crimson = '#aa454a';

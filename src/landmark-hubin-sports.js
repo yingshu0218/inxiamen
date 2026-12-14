@@ -1,7 +1,10 @@
 import { cylinder, groundY, litSurface, prism, TAU } from './scenery-mesh.js';
 import { localFrame, rect, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
+import { drawLandmarkPart, landmarkTier } from './landmark-detail.js';
 import { plan } from './hubin-layout.js';
+import { outdoorFootball, southCourts } from './sports/city-center-layout.js';
+import { buildCitySportsTennis, stadiumEntryPaths, stadiumScoreboard, stadiumSteps } from './sports/city-center-geometry.js';
 
 const chalk='#e1e2cf';
 function fieldFrame(ring){
@@ -22,9 +25,10 @@ function paintedArc(batch,xy,u,v,r,thickness,y,start=0,end=TAU){
     batch.top([p(a,r),p(b,r),p(b,r+thickness),p(a,r+thickness)],chalk);
   }
 }
-function football(batch,ring,y){
+function football(batch,ring,y,stadiumField=false){
   const {xy,width,length}=fieldFrame(ring), w=Math.min(68,width-2), d=Math.min(105,length-2.5);
-  for(let i=0;i<12;i++)stripe(batch,xy,0,-length/2+length*(i+.5)/12,width,length/12+.015,y,
+  const grassWidth=stadiumField?w+.35:width, grassLength=stadiumField?d+.35:length;
+  for(let i=0;i<12;i++)stripe(batch,xy,0,-grassLength/2+grassLength*(i+.5)/12,grassWidth,grassLength/12+.015,y,
     i%2?'#71905e':'#7c9765');
   const ink=y+.039;
   for(const side of [-1,1]){
@@ -43,10 +47,10 @@ function football(batch,ring,y){
   paintedArc(batch,xy,0,0,9.15,.19,ink);
 }
 
-function basketball(batch,ring,y){
+function basketball(batch,ring,y,blue){
   const {xy,width,length}=fieldFrame(ring), w=Math.min(15,width-1.8), d=Math.min(28,length-2.8);
-  stripe(batch,xy,0,0,width,length,y,'#81927c');
-  stripe(batch,xy,0,0,w,d,y+.025,'#b38267');
+  stripe(batch,xy,0,0,width,length,y,blue?'#627886':'#a36d5f');
+  stripe(batch,xy,0,0,w,d,y+.025,blue?'#536f81':'#6d8974');
   const ink=y+.067;
   for(const sign of [-1,1]){
     stripe(batch,xy,sign*w*.5,0,.13,d,ink);
@@ -63,9 +67,10 @@ function basketball(batch,ring,y){
 
 // Use the mapped stadium rim and the pitch's own bearing. A radial section
 // meets both the oval building and the straight sides of a 400 m running track.
-function stadium(batch,geo,lights,obstacles){
+function stadium(batch,geo,lights,obstacles,register){
   const {xy}=fieldFrame(plan.pitch), [cx,cz]=xy(0,0), h=groundY(geo,cx,cz)+.27;
-  const sectors=96, straight=41.3, rows=10, green=['#7b9e85','#6a907e','#739684'];
+  const tier=landmarkTier(batch), sectors=96, straight=42.195, rows=tier===2?18:tier===1?10:4;
+  const green=['#477e76','#3d736e','#4b857c'];
   const sections=[];
   for(let i=0;i<=sectors;i++){
     const theta=i*TAU/sectors, co=Math.cos(theta), si=Math.sin(theta);
@@ -82,7 +87,7 @@ function stadium(batch,geo,lights,obstacles){
       const wall=r/Math.max(.00001,Math.abs(co));
       return Math.abs(wall*si)<=straight?wall:straight*Math.abs(si)+Math.sqrt(Math.max(0,r*r-straight*straight*co*co));
     };
-    sections.push({outer,track,pt:(r,y)=>[cx+dx*r,h+y,cz+dz*r]});
+    sections.push({outer,track,dx,dz,pt:(r,y)=>[cx+dx*r,h+y,cz+dz*r]});
   }
   prism(batch,plan.stadium,h-1.15,h,'#aaa798','#b9b29f');
   for(let i=0;i<sectors;i++){
@@ -90,25 +95,48 @@ function stadium(batch,geo,lights,obstacles){
     const panel=(ra,rb,ya,yb,color,style=0)=>{
       batch.top([l.pt(ra(l),ya),r.pt(ra(r),ya),r.pt(rb(r),yb),l.pt(rb(l),yb)],color,style);
     };
-    const turf=k=>k.track(36.5), trackEnd=k=>k.track(46.25);
+    const turf=k=>k.track(36.5), trackEnd=k=>k.track(46.43);
     batch.top([[cx,h+.08,cz],l.pt(turf(l),.08),r.pt(turf(r),.08)],'#7c975e');
-    panel(turf,trackEnd,.13,.13,'#bb8065');
-    for(let lane=0;lane<=8;lane++){
-      const radius=36.50+1.211*lane;
+    panel(turf,trackEnd,.13,.13,'#ac6154');
+    panel(trackEnd,k=>k.track(48.7),.125,.125,'#628473');
+    for(let lane=0;lane<=8;lane+=tier?1:4){
+      const radius=36.50+1.22*lane;
       panel(k=>k.track(radius),k=>k.track(radius+.105),.153,.153,'#e4c8a9');
     }
     const seat=(k,f)=>k.track(48.7)+(k.outer-7.3-k.track(48.7))*f;
     const aisle=i%6===0, tunnel=i%12===3;
+    const theta=(i+.5)*TAU/sectors, c=Math.cos(theta);
+    const westSeats=c<-.78;
+    const orange=Math.abs(Math.sin(theta))>.135?'#b47f45':'#914e47';
     for(let j=0;j<rows;j++){
-      const y=.94+.95*j,a=j/rows,b=(j+1)/rows;
-      panel(k=>seat(k,a),k=>seat(k,b),y,y+.19,aisle?'#b4b1a0':tunnel&&j<4?'#696e63':green[(j>>1)%3]);
-      const q=[l.pt(seat(l,b),y+.19),r.pt(seat(r,b),y+.19),r.pt(seat(r,b),y+.95),l.pt(seat(l,b),y+.95)];
-      batch.face(q,aisle?'#ada99a':'#779180');
+      const a=j/rows,b=(j+1)/rows, y=.94+9.5*a, tread=y+.18, next=.94+9.5*b;
+      const color=aisle?'#b4b1a0':tunnel&&a<.32?'#62695f':westSeats?orange:green[(j>>1)%3];
+      panel(k=>seat(k,a),k=>seat(k,b),y,tread,color);
+      const q=[l.pt(seat(l,b),tread),r.pt(seat(r,b),tread),r.pt(seat(r,b),next),l.pt(seat(l,b),next)];
+      batch.face(q,aisle?'#ada99a':color);
     }
     panel(k=>seat(k,1),k=>k.outer-3.4,10.44,10.5,'#c5c3b3');
-    batch.face([l.pt(l.outer-3.4,.09),l.pt(l.outer-3.4,10.5),r.pt(r.outer-3.4,10.5),r.pt(r.outer-3.4,.09)],'#bcbcaf',litSurface.studioRibbon,.48);
+    panel(k=>k.outer-3.4,k=>k.outer+.8,4.7,4.8,'#c7c1af',litSurface.paleStone);
+    for(const [offset,bottom,top,color,style] of [
+      [5,.09,4.74,'#b6b7a9',litSurface.shopfront],
+      [-.8,4.42,5.08,'#d0cec0',litSurface.paleStone],
+      [2.4,5.08,10.5,'#bdc0b3',litSurface.studioRibbon],
+    ]){
+      batch.face([l.pt(l.outer-offset,bottom),l.pt(l.outer-offset,top),
+        r.pt(r.outer-offset,top),r.pt(r.outer-offset,bottom)],color,style,.48);
+    }
+    const atGrade=(k,pad)=>{
+      const p=k.pt(k.outer+pad,0);
+      return [p[0],groundY(geo,p[0],p[2])+.055,p[2]];
+    };
+    batch.top([atGrade(l,-.5),atGrade(r,-.5),atGrade(r,11.3),atGrade(l,11.3)],'#b7af9e');
+    batch.top([atGrade(l,11.3),atGrade(r,11.3),atGrade(r,13.7),atGrade(l,13.7)],'#965e58');
+    if(i%4===0){
+      const [x,,z]=l.pt(l.outer-.15,0), support=localFrame([x,z],Math.atan2(l.dz,l.dx));
+      prism(batch,rect(support,0,0,1.08,1.67),groundY(geo,x,z)-.35,h+4.71,'#bfbfb0');
+    }
+    if(i%8===4)stadiumSteps(batch,geo,l,h,tier>0);
     // Two scalloped banks of white tensile roofs, with the goal ends open to the sky.
-    const c=Math.cos((i+.5)*TAU/sectors);
     if(Math.abs(c)<.54)continue;
     const peak=s=>Math.abs((s%4)-2)/2;
     const inner=(k,j)=>k.pt(seat(k,.38)+.7*peak(j),14.35+1.10*peak(j));
@@ -123,28 +151,31 @@ function stadium(batch,geo,lights,obstacles){
       const toe=l.pt(l.outer-4.2,9.5);
       pathTube(batch,[toe,a],.24,'#b7bcb4',6);
       pathTube(batch,[toe,li],.18,'#b7bcb4',5);
-      lights.add(li[0],li[1]-.46,li[2],'#f1e5c4',1.05);
+      if(register)lights.add(li[0],li[1]-.46,li[2],'#f1e5c4',1.05);
     }
-    obstacles.add([li,ri,ro,lo].map(v=>[v[0],v[2]]),h+21);
+    if(register)obstacles.add([li,ri,ro,lo].map(v=>[v[0],v[2]]),h+21);
   }
   const inside=sections.slice(0,-1).map(k=>{const p=k.pt(k.track(48.7),0);return [p[0],p[2]];});
-  obstacles.add(plan.stadium,h+10.5,[inside]);
-  football(batch,plan.pitch,h+.21);
-  // The stadium's freestanding scoreboard sits beyond the south goal.
-  for(const u of [-6.45,6.45])prism(batch,rect(xy,u,97.6,1.12,1.38),h+4.9,h+15.8,'#cecfc2','#a6aea1');
-  prism(batch,rect(xy,0,97.6,18.4,1.9),h+11.8,h+21.1,'#d9d9cd','#b2b7ac');
-  const panel=[up(xy(-7.68,96.63),h+13.1),up(xy(7.68,96.63),h+13.1),up(xy(7.68,96.63),h+19.82),up(xy(-7.68,96.63),h+19.82)];
-  batch.face(panel,'#76949b',litSurface.portico);
-  obstacles.add(rect(xy,0,97.6,18.4,1.9),h+21.1);
+  if(register)obstacles.add(plan.stadium,h+10.5,[inside]);
+  football(batch,plan.pitch,h+.21,true);
+  stadiumScoreboard(batch,xy,h,obstacles,register);
 }
 
-export function buildHubinSports(batch,geo,lights,obstacles){
-  stadium(batch,geo,lights,obstacles);
-  // A level terrace carries each mapped pitch so paint follows the actual playing surface.
-  for(const [i,ring] of [plan.training,...plan.courts].entries()){
-    const h=Math.max(...ring.map(p=>groundY(geo,...p)))+.19;
-    prism(batch,ring,h-2.1,h,'#9d9f8b','#85957c');
-    if(i===0)football(batch,ring,h+.04);
-    else basketball(batch,ring,h+.04);
-  }
+export function buildHubinSports(batch,geo,lights,obstacles,signs=[]){
+  drawLandmarkPart(batch,'体育场', (part,register)=>stadium(part,geo,lights,obstacles,register),2.1);
+  drawLandmarkPart(batch,'网球馆与室外网球场',(part,register)=>
+    buildCitySportsTennis(part,geo,obstacles,signs,landmarkTier(part),register),1.75);
+  drawLandmarkPart(batch,'户外足球场与南侧球场',(part,register)=>{
+    const turf=Math.max(...outdoorFootball.map(p=>groundY(geo,...p)))+.16;
+    prism(part,outdoorFootball,turf-1.6,turf,'#8e9984','#748a65');
+    football(part,outdoorFootball,turf+.04);
+    const openGrass=Math.max(...plan.training.map(p=>groundY(geo,...p)))+.11;
+    prism(part,plan.training,openGrass-.6,openGrass,'#8e9984','#77865f');
+    for(const ring of southCourts){
+      const h=Math.max(...ring.map(p=>groundY(geo,...p)))+.17;
+      const x=ring.reduce((sum,p)=>sum+p[0],0)/ring.length;
+      basketball(part,ring,h,x> -2150);
+    }
+    stadiumEntryPaths(part,geo,signs,register);
+  },1.6);
 }

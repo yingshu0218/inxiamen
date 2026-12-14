@@ -1591,53 +1591,6 @@ function propeller(group, m) {
   };
 }
 
-function lights(shell, lighting, m) {
-  const [image, ctx] = canvasOf(64, 64),
-    g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.16, 'rgba(255,255,255,.80)');
-  g.addColorStop(0.37, 'rgba(255,255,255,.21)');
-  g.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  const map = canvasMap(image);
-  const lamps = [];
-  function lamp(position, color, radius, flashes = false) {
-    const bulb = new THREE.MeshBasicMaterial({ color, toneMapped: false });
-    ellipsoid(shell, bulb, position, [radius * 0.8, radius * 0.72, radius * 1.25]);
-    const material = new THREE.SpriteMaterial({
-      map,
-      color,
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      toneMapped: false,
-    });
-    const halo = new THREE.Sprite(material);
-    halo.position.fromArray(position);
-    halo.renderOrder = 4;
-    lighting.add(halo);
-    lamps.push({ bulb, halo, radius, flashes, color: new THREE.Color(color) });
-  }
-  for (const s of [-1, 1]) {
-    ellipsoid(shell, m.navy, [s * 5.266, 1.142, -0.084], [0.042, 0.03, 0.08]);
-    lamp([s * 5.29, 1.15, -0.098], s === -1 ? 0xff5844 : 0x46e4a0, 0.035);
-  }
-  lamp([0, 1.717, 3.94], 0xff7147, 0.024, true);
-  lamp([0, 0.225, 4.484], 0xffe2a9, 0.018);
-  let time = 0;
-  return (dt, night) => {
-    time = (time + dt) % 1.57;
-    for (const l of lamps) {
-      const pulse = l.flashes ? Math.exp(-((time - 0.14) ** 2) / 0.0015) : 1;
-      l.bulb.color.copy(l.color).multiplyScalar(l.flashes ? 0.38 + 0.76 * pulse : 0.78 + 0.27 * night);
-      l.halo.material.opacity = (0.12 + 0.5 * night) * pulse;
-      l.halo.scale.setScalar(l.radius * (5.9 + night * 3.2));
-    }
-    m.landing.emissiveIntensity = 0.08 + night * 0.9;
-  };
-}
-
 function materials() {
   const propPaint = (color) =>
     standard(color, 0.44, 0.19, {
@@ -1695,14 +1648,12 @@ export function createAircraft() {
     cabin = new THREE.Group(),
     glazing = new THREE.Group();
   const pilot = new THREE.Group(),
-    lighting = new THREE.Group(),
     prop = new THREE.Group();
   group.name = 'B-LD24';
   shell.name = 'Airframe';
   cabin.name = 'Flight deck';
   glazing.name = 'Cabin glazing';
   pilot.name = 'Pilot';
-  lighting.name = 'Navigation lights';
   prop.name = 'Powerplant';
   const m = materials();
   hull(shell, m);
@@ -1712,15 +1663,16 @@ export function createAircraft() {
   canopy(shell, cabin, glazing, m);
   addInterior(cabin, pilot, m);
   const drawDeck = instrumentDeck(cabin, m);
-  const updateProp = propeller(prop, m),
-    updateLights = lights(shell, lighting, m);
+  const updateProp = propeller(prop, m);
+  for (const side of [-1, 1])
+    ellipsoid(shell, m.navy, [side * 5.266, 1.142, -0.084], [0.042, 0.03, 0.08]);
   batch(shell);
   batch(cabin, false);
   batch(pilot, false);
   batch(glazing, false);
   glazing.renderOrder = 3;
   for (const glass of glazing.children) glass.renderOrder = 3;
-  group.add(shell, cabin, pilot, glazing, prop, lighting);
+  group.add(shell, cabin, pilot, glazing, prop);
   const cockpitAnchor = new THREE.Vector3(-0.265, 0.519, -0.024);
   let currentMode = 'chase',
     deckTime = 0;
@@ -1737,7 +1689,7 @@ export function createAircraft() {
     m.glass.uniforms.night.value = night;
     if (!group.visible) return;
     updateProp(step, state);
-    updateLights(step, night);
+    m.landing.emissiveIntensity = 0.08 + night * 0.9;
     deckTime += step;
     if (deckTime >= (currentMode === 'cockpit' ? 0.12 : 0.8)) {
       drawDeck(state, night);

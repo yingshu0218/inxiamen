@@ -1,7 +1,10 @@
+import { replacesLaneCanopy } from './gulangyu-lane-edges.js';
+import { inSignForeground } from './coast/huangcuo-sign-layout.js';
+import { createLandmarkRoadTraffic } from './landmark-road-traffic.js';
+import { sportsReserved } from './sports/index.js';
 import * as THREE from 'three';
 import {
   MeshBatch,
-  LampBatch,
   prism,
   box,
   cylinder,
@@ -24,11 +27,13 @@ import { railwayTrees } from './railway-layout.js';
 import { wucunTrees } from './wucun-layout.js';
 import { airportWorksReserved } from './airport-layout.js';
 import { huangFrame, moorings } from './gulangyu-layout.js';
+import { createFerryProvider } from './ferry-traffic.js';
+import { addMaritimeTraffic } from './maritime-traffic.js';
+import { createVesselFactory } from './maritime-vessels.js';
 import { dongduPontoons } from './west-landmark-layout.js';
 
 const dummy = new THREE.Object3D();
 const rnd = randomSource(1987);
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 function leafGeometry(palm, random) {
   const batch = new MeshBatch();
@@ -157,13 +162,14 @@ export function vegetate(parent, geo, airport, obstacles, material, roadVegetati
     props = new MeshBatch();
   function plant(x, z, scale, palm = false, planted = false) {
     if (
-      (!planted && (geo.coverAt(x, z) === 0 || landmarkReserved(x,z) || oldTownReserved(x,z)
+      sportsReserved(x,z) || (!planted && (inSignForeground(x,z) || geo.coverAt(x, z) === 0 || landmarkReserved(x,z) || oldTownReserved(x,z)
         || roadVegetationBlocked(x, z, scale * 2.2))) ||
       airportWorksReserved(airport, x, z) ||
       obstacles.heightAt(x, z) > geo.heightAt(x, z) + 2
     )
       return;
-    (palm ? palms : trees).push([x, groundY(geo, x, z) - 0.1, z, scale, rnd() * TAU, rnd()]);
+    const tree = [x, groundY(geo, x, z) - 0.1, z, scale, rnd() * TAU, rnd()];
+    if (planted || !replacesLaneCanopy(x,z)) (palm ? palms : trees).push(tree);
   }
   for (const [x,z,scale,palm] of [...parkPlantings, ...templePlantings, ...campusPlantings, ...waterfrontTrees,
     ...railwayTrees, ...wucunTrees, ...hubinTrees.filter(tree=>tree[3])]) plant(x,z,scale,palm,true);
@@ -331,7 +337,7 @@ function passengerDecks(batch, variant, rim) {
   }
 }
 
-function ferryHull(material, variant, darkness, harbour = false) {
+function ferryHull(material, variant, harbour = false) {
   const group = new THREE.Group(),
     b = new MeshBatch();
   const outline = [
@@ -369,14 +375,9 @@ function ferryHull(material, variant, darkness, harbour = false) {
       }
   }
   b.finish(group, material, '客轮船身');
-  const lamps = new LampBatch();
-  lamps.add(-4.3, 4.9, -4.8, '#ff4c41', .80);
-  lamps.add(4.3, 4.9, -4.8, '#69edb7', .80);
-  lamps.add(0, 9.9, -4.9, '#ffe8bc', 1.15);
-  for (const side of [-1, 1]) {
-    for (let z = -7; z <= 9; z += 3.2) lamps.add(side * 4.39, 3.6, z, '#ffcf8b', .57);
-  }
-  lamps.finish(group, darkness);
+  group.userData.vessel = {
+    type:'passenger', length:31, beam:10, deck:2, height:harbour?10.08:10.25, lightingLayout:'legacy-ferry',
+  };
   // Two long tapered sheets and a foamy transom wash all move with the boat.
   const wake = new THREE.BufferGeometry(),
     v = [],
@@ -417,68 +418,13 @@ function ferryHull(material, variant, darkness, harbour = false) {
 }
 
 export function maritime(parent, geo, material, roads, darkness) {
-  const vessels = [];
-  const routes = [
-    [
-      [118.0714, 24.4516],
-      [118.073, 24.4477],
-      [118.0751, 24.4433],
-      [118.0742, 24.438],
-      [118.0729, 24.435],
-      [118.0715, 24.4375],
-      [118.0739, 24.4445],
-      [118.07125, 24.4501],
-    ],
-    [
-      [118.0814, 24.4269],
-      [118.0751, 24.431],
-      [118.067, 24.4316],
-      [118.059, 24.4318],
-      [118.0567, 24.428],
-      [118.07, 24.4285],
-    ],
-    [
-      [118.1769, 24.5445],
-      [118.182, 24.541],
-      [118.191, 24.5417],
-      [118.1874, 24.5456],
-      [118.181, 24.5444],
-    ],
-  ];
-  for (const [route, points] of routes.entries()) {
-    const curve = new THREE.CatmullRomCurve3(
-      points.map((ll) => {
-        const [x, z] = geoPoint(...ll);
-        return new THREE.Vector3(x, 0, z);
-      }),
-      true,
-      'centripetal'
-    );
-    const length = curve.getLength();
-    for (let i = 0; i < (route === 0 ? 3 : 2); i++) {
-      const { ship, wake } = ferryHull(material, i % 2, darkness);
-      ship.scale.setScalar(0.8 + i * 0.12);
-      parent.add(ship);
-      vessels.push({
-        ship, wake,
-        curve,
-        length,
-        speed: 5.5 + i * 0.55,
-        phase: (route === 0 ? 0.15 : 0.2) + i / (route === 0 ? 3 : 2),
-      });
-    }
-  }
-  // One ferry lies alongside the northern pontoon. The southern berth has a
-  // slow harbour circuit, including time alongside and a gentle departure.
-  const moored = ferryHull(material,1,darkness,true);
-  moored.ship.name = '轮渡码头 · 靠泊客轮';
-  moored.ship.scale.setScalar(1.15);
-  moored.ship.position.set(-5805.35,.05,2522.05);
-  moored.ship.rotation.y=Math.atan2(-.579,-.815);
-  moored.wake.visible=false;
-  parent.add(moored.ship);
-  const islandFerries = moorings.map(({name,quay,along,across}) => {
-    const ship = moored.ship.clone();
+  const moveVessels = addMaritimeTraffic(parent, material, darkness);
+  // Both downtown halls serve timed boats. Keep static boats only at
+  // the separate inner-Ao and Dongdu mooring positions.
+  const berthTemplate = ferryHull(material,1,true);
+  berthTemplate.wake.visible=false;
+  const islandFerries = moorings.filter(m=>m.name==='内厝澳').map(({name,quay,along,across}) => {
+    const ship = berthTemplate.ship.clone();
     ship.name = name+'码头 · 靠泊客轮';
     const [x,z] = quay.xy(along,across);
     ship.scale.setScalar(1);
@@ -487,8 +433,8 @@ export function maritime(parent, geo, material, roads, darkness) {
     parent.add(ship);
     return ship;
   });
-  for (const { a, b, width } of dongduPontoons.slice(0, 2)) {
-    const ship = moored.ship.clone();
+  for (const { a, b, width } of dongduPontoons.slice(0, 1)) {
+    const ship = berthTemplate.ship.clone();
     ship.name = '东渡客运码头 · 靠泊客轮';
     const dx = b[0] - a[0], dz = b[1] - a[1], distance = Math.hypot(dx, dz);
     const clearance = width / 2 + 6.25;
@@ -499,102 +445,32 @@ export function maritime(parent, geo, material, roads, darkness) {
     parent.add(ship);
     islandFerries.push(ship);
   }
-  const shuttle = ferryHull(material,0,darkness,true);
-  shuttle.ship.name = '鹭江客轮'; shuttle.ship.scale.setScalar(1.10);
-  const harbour = new THREE.CatmullRomCurve3([
-    [-5773,2575],[-5745,2628],[-5727,2730],[-5710,2878],[-5720,3075],[-5787,3230],
-    [-5874,3226],[-5903,3075],[-5914,2855],[-5882,2665],[-5835,2539],[-5797,2544],
-  ].map(([x,z])=>new THREE.Vector3(x,0,z)),true,'centripetal');
-  parent.add(shuttle.ship);
-  vessels.push({...shuttle,curve:harbour,length:harbour.getLength(),speed:5.3,phase:.007,berth:true});
-  const traffic = [];
-  const colors = ['#e2d9bc', '#68777a', '#b28267', '#c3bca8', '#73928f'];
-  for (const road of roads) {
-    const cars = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1.75, 1.36, 4.05),
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }),
-      24
-    );
-    const phases = [],
-      tint = new THREE.Color();
-    for (let i = 0; i < cars.count; i++) {
-      phases.push(rnd());
-      cars.setColorAt(i, tint.set(colors[i % 5]));
-    }
-    cars.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    cars.frustumCulled = false;
-    cars.name = road.name ?? (road.surfaceStreet ? '鹭江道双向车流' : '桥上车流');
-    parent.add(cars);
-    const bulbs = new LampBatch();
-    for (let i = 0; i < cars.count; i++) {
-      for (const end of [1, -1])
-        for (let side = 0; side < 2; side++) bulbs.add(0, 0, 0, end > 0 ? '#ffeed4' : '#f54228', .73);
-    }
-    const carLights = bulbs.finish(parent, darkness);
-    carLights.frustumCulled = false;
-    carLights.geometry.attributes.position.setUsage(THREE.DynamicDrawUsage);
-    traffic.push({ road, center: road.center ?? road.step(.5), cars, phases, carLights });
-  }
+  const {setLighting:passengerLights} = createVesselFactory(material);
+  const ferry = createFerryProvider(parent, variant=>ferryHull(material,variant,true), darkness);
+  const passengerHulls = new Map(parent.children.filter(ship=>ship.name.startsWith('ferry-')).map(ship=>[ship.name,ship]));
+  const moveRoadCars=createLandmarkRoadTraffic(parent,roads,darkness,rnd);
   let lastMove = -10, lastDarkness = -1;
-  function update(time, plane) {
+  function update(time, plane, localSeconds=time, localDate, seaState=1, wind) {
+    ferry.update(localSeconds,localDate,seaState);
+    for (const row of ferry.getTimetable()) {
+      const ship = passengerHulls.get(row.id);
+      if (!ship) continue;
+      const boarding = row.active && row.scheduledSeconds-localSeconds<=120;
+      const mode = !row.stop ? 'power-underway' : boarding ? 'boarding' : 'berthed';
+      passengerLights(ship,{mode,darkness:darkness.value});
+    }
+    for(const ship of islandFerries) passengerLights(ship,{mode:'berthed',darkness:darkness.value});
+    moveVessels(localSeconds,seaState,wind);
+    moveRoadCars(localSeconds,plane);
     if (Math.abs(time - lastMove) < 0.06 && Math.abs(darkness.value - lastDarkness) < .01) return;
     lastMove = time;
     lastDarkness = darkness.value;
-    moored.ship.position.y=.05+.055*Math.sin(time*.48);
     for(const [i,ship] of islandFerries.entries()) {
       ship.visible = !plane || Math.hypot(plane.x-ship.position.x,plane.z-ship.position.z)<5800;
-      if(ship.visible) ship.position.y=.06+.06*Math.sin(time*.48+i*1.3);
+      if(ship.visible) ship.position.y=.06+.06*seaState*Math.sin(localSeconds*.48+i*1.3);
     }
-    for (const { ship, wake, curve, length, speed, phase, berth } of vessels) {
-      let u = (((phase + (time * speed) / length) % 1) + 1) % 1;
-      let running=1;
-      if(berth){
-        const t=clamp((u-.075)/.925);
-        u=t-Math.sin(t*TAU)/TAU*.94;
-        running=t===0?0:clamp((1-.94*Math.cos(t*TAU))*.85);
-      }
-      wake.opacity = (1-.85*darkness.value)*running;
-      const p = curve.getPointAt(u),
-        ahead = curve.getTangentAt(u);
-      ship.visible = !plane || Math.hypot(plane.x - p.x, plane.z - p.z) < 7000;
-      if (!ship.visible) continue;
-      ship.position.set(p.x, 0.05 + 0.15 * Math.sin(time * 0.72 + phase * 32), p.z);
-      ship.rotation.set(
-        0.008 * Math.sin(time * 0.55 + phase),
-        Math.atan2(-ahead.x, -ahead.z),
-        0.013 * Math.cos(time * 0.49 + phase * 5),
-        'YXZ'
-      );
-    }
-    for (const { road, center, cars, phases, carLights } of traffic) {
-      cars.visible = !plane || Math.hypot(plane.x - center.x, plane.z - center.z) < 4800;
-      carLights.visible = cars.visible && darkness.value > .025;
-      if (!cars.visible) continue;
-      for (let i = 0; i < cars.count; i++) {
-        const sign = i % 2 === 0 ? 1 : -1;
-        const t = (((phases[i] + (time * (10 + (i % 5)) * sign) / road.length) % 1) + 1) % 1,
-          n = road.step(t);
-        const lane = road.carOffsets?.[Math.floor(i / 2) % road.carOffsets.length] ?? (i % 3 === 0 ? 6.5 : 2.6);
-        const p = road.at(n, (road.carCenter ?? 0) + sign * lane, 0.77);
-        dummy.position.set(...p);
-        dummy.rotation.set(0, Math.atan2(n.rz, -n.rx), 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        cars.setMatrixAt(i, dummy.matrix);
-        if (carLights.visible) {
-          let bulb = i * 4;
-          for (const end of [1, -1]) for (const side of [-.64, .64]) {
-            const along = end * sign * 2.09;
-            carLights.geometry.attributes.position.setXYZ(bulb++,
-              p[0] + n.rz*along + n.rx*side, p[1] + .14, p[2] - n.rx*along + n.rz*side
-            );
-          }
-        }
-      }
-      cars.instanceMatrix.needsUpdate = true;
-      if (carLights.visible) carLights.geometry.attributes.position.needsUpdate = true;
-    }
+
   }
-  update(0, null);
-  return update;
+  update(0, null, 0);
+  return Object.assign(update, { ferry, vessel:moveVessels });
 }

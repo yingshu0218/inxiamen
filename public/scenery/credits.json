@@ -1,4 +1,15 @@
 {
+  "islandRoadNetwork": {
+    "asOf": "2026-11-27",
+    "map": "© OpenStreetMap contributors · ODbL. The 36 OSM 0.6 map extracts read on 2026-11-27 retain way direction, shared node identities and available node-via restrictions. Download date is not imagery or opening date.",
+    "mapSource": "https://www.openstreetmap.org/copyright",
+    "imagery": "Esri World Imagery / Vantor. The Lianban rotary and middle Lianqian West Road identify results report LG03 captured 2025-08-06. The Wuyuan main span and east landing report LG02 captured 2025-01-19. These dates apply to those samples only.",
+    "imagerySource": "https://server.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/identify",
+    "works": "The Wucun tunnel outlet / Lianqian West Road project was open by 2024-02-07. The Hengsan Road / Huandao East Road median opening entered use on 2026-04-19. Coastal district artwork records the latter. No inferred opening date for the new BRT extension or Xiamen–Kinmen bridge is used in car routing.",
+    "lianqianSource": "https://www.fjdaily.com/app/content/2024-02/09/content_2349443.html",
+    "huandaoSource": "https://jtyst.fujian.gov.cn/zwgk/jtyw/mtsy/202604/t20260429_7132749.htm",
+    "estimates": "Untagged lane counts, individual strip widths, median displacement up to 1.8 m, lane-change distances, curb-return radii, generic pier spacing, interchange ramps and bank transitions are visual approximations. Centerline length counts divided directions separately. Outside the sampled corridors the network is not field-verified."
+  },
   "derivedGeography": {
     "data": "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors. CMAB V7 by Yecheng Zhang, Huimin Zhao and Ying Long (CC BY 4.0). Contains modified Copernicus Sentinel data 2025.",
     "osmSnapshot": "2026-11-15",
@@ -21,9 +32,26 @@
     },
     "wucun": "src/wucun-plan.json and wucun-ground.webp derive carriageways, the BRT alignment, parcels and selected footprints from © OpenStreetMap contributors, ODbL 1.0. tools/prepare-wucun.py generates the extract and ground artwork. Architectural heights, façades, pedestrian bridges, road markings, lighting and moving vehicles are reconstructed for the game.",
     "northernCrossings": "src/north-crossings-plan.json contains centerlines and approach ramps derived from © OpenStreetMap contributors (ODbL 1.0, API extract 2026-11-24). The two directional ways are paired into an alignment, simplified and projected at runtime onto the game's metre grid. Esri World Imagery was consulted as a visual comparison for shoreline contacts and retaining embankments.",
+    "metroOne": {
+      "data": "© OpenStreetMap contributors, ODbL 1.0. metro-one-plan.json uses the northbound tunnel alignments and stop nodes of relation 8337168 (version 13, edited 2026-09-17), and an averaged northern cross-sea alignment from ways 1548794479 and 1548794481 (edited 2026-08-11). These are map edit dates.",
+      "relations": [
+        "https://www.openstreetmap.org/relation/8337168",
+        "https://www.openstreetmap.org/relation/8110557"
+      ],
+      "operations": "Line 1 opened on 2017-12-31. The 24 stops between Zhenhai Road and Yannei include one elevated station at Jimei School Village.",
+      "references": [
+        "https://www.xmrd.gov.cn/rdlz/rdgb/2021/202105/P020241016591356896709.pdf",
+        "https://www.investxiamen.org.cn/detail/1173.html",
+        "https://xm.fjsen.com/wap/2026-09/03/content_32246343.htm"
+      ],
+      "reconstruction": "Tunnel depths, structure heights, rolling stock details and the repeating timetable are game estimates. The 2026-09-03 report illustrates the operating causeway but does not date its original photograph."
+    },
     "brt": {
       "data": "src/brt-plan.json uses route ways and boarding areas from © OpenStreetMap contributors, ODbL 1.0, extracted 2026-11-24. tools/prepare-brt.py reproduces the extract in local metres.",
-      "relations": ["https://www.openstreetmap.org/relation/2334379", "https://www.openstreetmap.org/relation/2378231"],
+      "relations": [
+        "https://www.openstreetmap.org/relation/2334379",
+        "https://www.openstreetmap.org/relation/2378231"
+      ],
       "references": [
         "https://www.chinautc.com/upload/accessorychinautc/pdf/2010699284260393.pdf",
         "https://ishare.ifeng.com/c/s/7nx72EEsMp5",
@@ -41,7 +69,10 @@
   "island": {
     "terrain": "Gulangyu uses local z14 Mapzen Terrarium samples on a 10 m mesh. Xiamen Island uses a 25 m mesh derived from Copernicus GLO-30. The outlying terrain uses the original 50 m mesh.",
     "layout": "The Gulangyu shoreline in /geo/islands.json and the paths, reef, heritage footprints and ferry structures in src/gulangyu-plan.json derive from © OpenStreetMap contributors (API extract 2026-11-24). tools/prepare-gulangyu-sites.py extracts the mapped ways and projects them into local metres. The north berth was updated from the ferry operator's post-reconstruction photographs and filing.",
-    "coastlineWays": ["https://www.openstreetmap.org/way/164669117", "https://www.openstreetmap.org/way/993673314"],
+    "coastlineWays": [
+      "https://www.openstreetmap.org/way/164669117",
+      "https://www.openstreetmap.org/way/993673314"
+    ],
     "landscape": "gulangyu-ground.webp and gulangyu-cover.bin use the bundled OpenFreeMap/OpenMapTiles land-cover, street and building data and Copernicus Sentinel optical imagery credited above. Individual trees, coastal rocks, roof profiles, arcades, pavement and lighting are artistic reconstructions.",
     "license": "https://opendatacommons.org/licenses/odbl/1-0/"
   },
@@ -51,9 +82,16 @@
       "imagery": "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9",
       "aerodromeChart": "https://opennav.jp/pdf/ZSAM/ZSAM-1.pdf",
       "buildingReference": "https://www.sachsen.com.cn/index.php/Index/cases_show?id=103&mid=3",
-      "map": ["https://www.openstreetmap.org/way/216568922", "https://www.openstreetmap.org/way/326732171"],
+      "map": [
+        "https://www.openstreetmap.org/way/216568922",
+        "https://www.openstreetmap.org/way/326732171"
+      ],
       "pavementGeometry": "tools/prepare-airport-pavement.py merges runway, drawn apron and taxiway footprints into disjoint surfaces. Terminal access ramps follow the mapped public streets.",
-      "landsideReferences": ["https://www.xmcredit.cn/news/newsdetail?id=21623", "https://globalgt.ceair.com/global/static/Announcement/TravelTips/AirportInformations/airportinfo/X_Ariport/", "https://www.archina.com/index.php?a=show&g=works&id=3295&m=index"],
+      "landsideReferences": [
+        "https://www.xmcredit.cn/news/newsdetail?id=21623",
+        "https://globalgt.ceair.com/global/static/Announcement/TravelTips/AirportInformations/airportinfo/X_Ariport/",
+        "https://www.archina.com/index.php?a=show&g=works&id=3295&m=index"
+      ],
       "landsideReconstruction": "The T3 garden and T4 surface parking and open lawn follow aerial imagery and public descriptions. Terrace slopes, marked bays and planted islands are drawn at scene scale.",
       "reconstruction": "Airfield surfaces and terminal footprints were traced against Esri World Imagery, with selected taxiway centre lines, the T4 footprint and T4 gate references checked against © OpenStreetMap contributors (ODbL 1.0). The game models roof and façade details, the tower, apron equipment, parked aircraft and lighting."
     },
@@ -64,7 +102,10 @@
     },
     {
       "site": "翔安大桥",
-      "centerlines": ["https://www.openstreetmap.org/way/1021369642", "https://www.openstreetmap.org/way/1021369643"],
+      "centerlines": [
+        "https://www.openstreetmap.org/way/1021369642",
+        "https://www.openstreetmap.org/way/1021369643"
+      ],
       "engineering": "https://jtyst.fujian.gov.cn/fjjtgczj/zjgl/jjyj/202307/P020230704616690535834.pdf",
       "middleFairway": "https://jtyst.fujian.gov.cn/zwgk/jtyw/gzdt/202204/t20220411_5887138.htm",
       "spanSequence": "https://www.fjdaily.com/app/content/2022-04/07/content_1394683.html",
@@ -80,7 +121,10 @@
     },
     {
       "site": "集美大桥",
-      "centerlines": ["https://www.openstreetmap.org/way/405167169", "https://www.openstreetmap.org/way/405167172"],
+      "centerlines": [
+        "https://www.openstreetmap.org/way/405167169",
+        "https://www.openstreetmap.org/way/405167172"
+      ],
       "ownerAndPhotos": "https://www.xmlq.com.cn/About/detail/13265",
       "engineering": "https://oss.fjhb.org/202111/16/211116055357352.pdf",
       "interchangePhoto": "https://www.xmnn.cn/xxpd/jrbk/202212/t20221202_52664.html",
@@ -94,7 +138,10 @@
     },
     {
       "site": "厦门大桥",
-      "centerlines": ["https://www.openstreetmap.org/way/179408288", "https://www.openstreetmap.org/way/346692349"],
+      "centerlines": [
+        "https://www.openstreetmap.org/way/179408288",
+        "https://www.openstreetmap.org/way/346692349"
+      ],
       "mainSpans": "https://www.fheb.cn/html/special/2023/0522/178.html",
       "sixLaneUpgrade": "https://jtyst.fujian.gov.cn/zwgk/jtyw/gzdt/202112/t20211222_5798427.htm",
       "photo": "https://www.fjdaily.com/app/content/2021-12/19/content_1254099.html",
@@ -109,7 +156,12 @@
     },
     {
       "site": "高集海堤（厦门海堤高崎至集美段）",
-      "centerlines": ["https://www.openstreetmap.org/way/723182913", "https://www.openstreetmap.org/way/1146408929", "https://www.openstreetmap.org/way/627497902", "https://www.openstreetmap.org/way/521564651"],
+      "centerlines": [
+        "https://www.openstreetmap.org/way/723182913",
+        "https://www.openstreetmap.org/way/1146408929",
+        "https://www.openstreetmap.org/way/627497902",
+        "https://www.openstreetmap.org/way/521564651"
+      ],
       "openingsAndPhoto": "https://www.xinhuanet.com/20240223/8aa5b086923247038aecb20e18e739ad/c.html",
       "currentTraffic": "https://xm.fjsen.com/wap/2026-09/03/content_32246343.htm",
       "stationPlan": "https://www.openstreetmap.org/way/1548794478",
@@ -130,12 +182,27 @@
       "site": "演武大桥与观景平台",
       "owner": "https://www.xmlq.com.cn/About/detail/13261",
       "engineering": "https://ptmc.tongji.edu.cn/yyljs/article/pdf/200401006",
-      "map": ["https://www.openstreetmap.org/way/1551188286", "https://www.openstreetmap.org/way/1551188281", "https://www.openstreetmap.org/way/177861882", "https://www.openstreetmap.org/way/177861933", "https://www.openstreetmap.org/way/1329802045", "https://www.openstreetmap.org/way/1329802046", "https://www.openstreetmap.org/way/488970153", "https://www.openstreetmap.org/way/488970155", "https://www.openstreetmap.org/way/1178645233"],
+      "map": [
+        "https://www.openstreetmap.org/way/1551188286",
+        "https://www.openstreetmap.org/way/1551188281",
+        "https://www.openstreetmap.org/way/177861882",
+        "https://www.openstreetmap.org/way/177861933",
+        "https://www.openstreetmap.org/way/1329802045",
+        "https://www.openstreetmap.org/way/1329802046",
+        "https://www.openstreetmap.org/way/488970153",
+        "https://www.openstreetmap.org/way/488970155",
+        "https://www.openstreetmap.org/way/1178645233"
+      ],
       "imagery": "https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9",
       "earlyAerial": "https://www.chinanews.com/tp/hd2011/2017/04-07/730980.shtml",
       "provincialContext": "https://www.fujian.gov.cn/zwgk/ztzl/sxzygwzxsgzx/sdjj/wvjj/202311/t20231102_6289352.htm",
       "starPassage2022": "https://news.xmnn.cn/xmxw/202211/t20221113_49416.html",
-      "reviewed2026": ["https://www.wenweipo.com/s/202608/30/AP6a933c4de4b0c1e50026bef4.html", "https://cta.org.cn/html/a/cont/19151", "https://xm.fjsen.com/2026-08/12/content_32234277.htm", "https://xmbaicheng.com/News/list/13121/1"],
+      "reviewed2026": [
+        "https://www.wenweipo.com/s/202608/30/AP6a933c4de4b0c1e50026bef4.html",
+        "https://cta.org.cn/html/a/cont/19151",
+        "https://xm.fjsen.com/2026-08/12/content_32234277.htm",
+        "https://xmbaicheng.com/News/list/13121/1"
+      ],
       "repairApproval2026": "https://news.xmnn.cn/xmxw/202606/t20260630_437175.html",
       "reconstruction": "OpenStreetMap geometry was extracted on 2026-11-25 and checked against Esri World Imagery, whose local capture date was unverified. The April 2017 aerial publication records the original crescent geometry. The November 2022 report records the completed Starlight Coast and twelve No. 2 entrance portals. August 2026 coverage confirms the three entrances and Starlight Coast's continued use. The image capture dates in the August coverage are unstated. The October 2026 maintenance report and June repair approval do not establish completed visible changes to the bridge. The mesh includes the 26 m through deck, 1.6 m fish-belly beam profile, oval piers, Chenggong and Yanwu interchange ramps, the Baicheng landings, and the three lookout accesses. Grades, pier locations and spacing, rail profiles, local paving, the placement and dimensions of the portals, night lighting, and minor landside paths are estimated."
     },
@@ -157,19 +224,34 @@
       "heritagePhoto2010": "https://whc.unesco.org/en/documents/158225/",
       "frontPhoto20250209": "https://commons.wikimedia.org/wiki/File:鼓浪屿黄荣远堂.jpg",
       "useReported20260710": "https://www.fujian.gov.cn/zwgk/ztzl/sxzygwzxsgzx/flsxkmh/202607/t20260710_7176227.htm",
-      "plan": ["https://www.openstreetmap.org/way/642493152", "https://www.openstreetmap.org/way/1243692709"],
+      "plan": [
+        "https://www.openstreetmap.org/way/642493152",
+        "https://www.openstreetmap.org/way/1243692709"
+      ],
       "reconstruction": "Mapped main footprint. Estimated elevations, stucco colours, courtyard edge, planting and unfaced sides."
     },
     {
       "site": "鼓浪屿 · 三丘田、钢琴及内厝澳码头",
-      "operatorPhotos": ["https://www.xmferry.com/xwzx/chbfc/mtfc/22266.htm", "https://www.xmferry.com/xwzx/chbfc/mtfc/22263.htm", "https://www.xmferry.com/xwzx/chbfc/mtfc/22269.htm"],
+      "operatorPhotos": [
+        "https://www.xmferry.com/xwzx/chbfc/mtfc/22266.htm",
+        "https://www.xmferry.com/xwzx/chbfc/mtfc/22263.htm",
+        "https://www.xmferry.com/xwzx/chbfc/mtfc/22269.htm"
+      ],
       "rebuiltNorthBerth": "https://www.governbond.org.cn/uploadFiles/3502/attachFiles/202308/bfbdcf95-e41d-4bfa-a22d-8646b1632790.pdf",
-      "maps": ["https://www.openstreetmap.org/way/718086997", "https://www.openstreetmap.org/way/732161909", "https://www.openstreetmap.org/way/1010019541"],
+      "maps": [
+        "https://www.openstreetmap.org/way/718086997",
+        "https://www.openstreetmap.org/way/732161909",
+        "https://www.openstreetmap.org/way/1010019541"
+      ],
       "reconstruction": "Berth placement and access bridges follow the maps and operator images. The rebuilt Sanqiutian pontoon is modeled at 90 by 15 metres with five covered passenger bridges. Roof curves, signage, finishes, deck equipment and moored vessels are scenic interpretations."
     },
     {
       "site": "鼓浪屿 · 三一堂、天主堂、海天堂构与美国领事馆旧址",
-      "heritagePhotos": ["https://whc.unesco.org/en/documents/158200/", "https://whc.unesco.org/en/documents/158243/", "https://whc.unesco.org/en/documents/158191/"],
+      "heritagePhotos": [
+        "https://whc.unesco.org/en/documents/158200/",
+        "https://whc.unesco.org/en/documents/158243/",
+        "https://whc.unesco.org/en/documents/158191/"
+      ],
       "heritagePlans": "https://whc.unesco.org/document/155717",
       "reconstruction": "The mapped building plans and heritage photographs guide the massing. Heights without a recorded elevation, facades, courtyards, windows and night lighting are reconstructed."
     },
@@ -182,13 +264,35 @@
     },
     {
       "site": "日光岩",
-      "rockAndLookout": ["https://www.openstreetmap.org/way/905748511", "https://www.openstreetmap.org/way/1526504622", "https://www.openstreetmap.org/way/1526504626"],
-      "eastCliffAndTemple": ["https://www.openstreetmap.org/node/13912926581", "https://www.openstreetmap.org/way/1526504646"],
-      "summitPhotos": ["https://commons.wikimedia.org/wiki/File:Sunlight_Rock_2.jpg", "https://commons.wikimedia.org/wiki/File:日光岩顶峰和山下的鼓浪屿与思明区_7.jpg", "https://commons.wikimedia.org/wiki/File:Sunlight_Rock_(20170120131114).jpg", "https://commons.wikimedia.org/wiki/File:Gulangyu_sunlight_rock_2011_12.jpg"],
-      "ridgeWalkAndViewpoints": ["https://www.openstreetmap.org/way/1526504630", "https://www.openstreetmap.org/way/1526504631", "https://www.openstreetmap.org/way/1526504632", "https://www.openstreetmap.org/way/1526504633", "https://www.openstreetmap.org/node/1762860266", "https://www.openstreetmap.org/node/13912926516"],
+      "rockAndLookout": [
+        "https://www.openstreetmap.org/way/905748511",
+        "https://www.openstreetmap.org/way/1526504622",
+        "https://www.openstreetmap.org/way/1526504626"
+      ],
+      "eastCliffAndTemple": [
+        "https://www.openstreetmap.org/node/13912926581",
+        "https://www.openstreetmap.org/way/1526504646"
+      ],
+      "summitPhotos": [
+        "https://commons.wikimedia.org/wiki/File:Sunlight_Rock_2.jpg",
+        "https://commons.wikimedia.org/wiki/File:日光岩顶峰和山下的鼓浪屿与思明区_7.jpg",
+        "https://commons.wikimedia.org/wiki/File:Sunlight_Rock_(20170120131114).jpg",
+        "https://commons.wikimedia.org/wiki/File:Gulangyu_sunlight_rock_2011_12.jpg"
+      ],
+      "ridgeWalkAndViewpoints": [
+        "https://www.openstreetmap.org/way/1526504630",
+        "https://www.openstreetmap.org/way/1526504631",
+        "https://www.openstreetmap.org/way/1526504632",
+        "https://www.openstreetmap.org/way/1526504633",
+        "https://www.openstreetmap.org/node/1762860266",
+        "https://www.openstreetmap.org/node/13912926516"
+      ],
       "surfaceDetail": "Rock Boulder Dry by Dimitrios Savva and Rico Cilliers, Poly Haven (CC0). The luminance and OpenGL normal XY channels are packed locally and projected onto the modeled rocks. https://polyhaven.com/a/rock_boulder_dry",
       "eastCliffPhoto": "https://commons.wikimedia.org/wiki/File:鼓浪屿日光岩摩崖石刻.JPG",
-      "templePhotos": ["https://commons.wikimedia.org/wiki/File:Sunlight_Rock_Temple_1.jpg", "https://commons.wikimedia.org/wiki/File:Sunlight_Rock_Temple_2.jpg"],
+      "templePhotos": [
+        "https://commons.wikimedia.org/wiki/File:Sunlight_Rock_Temple_1.jpg",
+        "https://commons.wikimedia.org/wiki/File:Sunlight_Rock_Temple_2.jpg"
+      ],
       "summitElevation": "https://report.ndc.gov.tw/ReportFront/PageSystem/reportFileDownload/C09902555/001",
       "reconstruction": "The summit is modeled at 92.7 m. Mapped rock outlines, paths, viewpoints and temple footprints guide the layout. The boulder profiles, intermediate platform elevations, railings, masonry, vegetation and night lighting are approximated from photographs for the game. The inscriptions use newly typeset glyphs arranged after the east cliff photograph."
     },
@@ -196,7 +300,11 @@
       "site": "菽庄花园",
       "heritage": "https://mzj.sh.gov.cn/lnb-lyxx/20260616/19ddd401ff844b559dab2365524d0b35.html",
       "westGatePhoto20231022": "https://commons.wikimedia.org/wiki/File:20231022_Shuzhuang_Huayuan.jpg",
-      "shorePlan": ["https://www.openstreetmap.org/way/1526657613","https://www.openstreetmap.org/way/1243692687","https://www.openstreetmap.org/way/1526657604"],
+      "shorePlan": [
+        "https://www.openstreetmap.org/way/1526657613",
+        "https://www.openstreetmap.org/way/1243692687",
+        "https://www.openstreetmap.org/way/1526657604"
+      ],
       "reconstruction": "Retaining wall follows the mapped line and is tied to the terrain. Bridge spans, deck levels, roofs, rock fissures and individual masonry courses are modeled estimates."
     },
     {
@@ -251,7 +359,10 @@
       "towerReconstruction": "The lake-facing mullions, stepped plinth, seven-column east elevation and rooftop openings were modeled from the linked photographs and mapped frontage. Setbacks, rear roof heights, rear windows and sash positions are estimates.",
       "buildingFootprint": "https://www.openstreetmap.org/way/539711834",
       "stadiumFootprint": "https://www.openstreetmap.org/way/165644302",
-      "busStopLocations": ["https://www.openstreetmap.org/node/4363184472", "https://www.openstreetmap.org/node/4812729671"],
+      "busStopLocations": [
+        "https://www.openstreetmap.org/node/4363184472",
+        "https://www.openstreetmap.org/node/4812729671"
+      ],
       "telecomExterior": "https://fj.sina.com.cn/news/b/2020-05-01/detail-iirczymi9376852.shtml",
       "telecomShop": "https://www.xmnn.cn/xxpd/xxlb/202512/t20251205_381698.html",
       "mobileProduction": "https://comm.xmu.edu.cn/info/2221/63592.htm",
@@ -280,7 +391,10 @@
       "site": "厦门国际会议展览中心 · 主馆、展厅与滨海廊台",
       "operatorAerial": "https://www.xicec.com/venueIntroduction/xicec",
       "mainHallFootprint": "https://www.openstreetmap.org/way/326732173",
-      "northAndSouthHalls": ["https://www.openstreetmap.org/way/286527185", "https://www.openstreetmap.org/way/326732174"],
+      "northAndSouthHalls": [
+        "https://www.openstreetmap.org/way/286527185",
+        "https://www.openstreetmap.org/way/326732174"
+      ],
       "seafrontFootprint": "https://www.openstreetmap.org/way/326732172"
     },
     {
@@ -346,9 +460,24 @@
       "phaseTwoDesign": "https://elandscript.com/portfolio/Xiamen",
       "bridgeOpening": "https://news.xmnn.cn/bwkb/202605/t20260530_431558.html",
       "datedEvidence": [
-        { "date": "2026-05-29", "event": "二期与两期连廊启用", "coverage": "湖滨南路北侧商业体、两期连通。开业报道确认总长94.4米。", "source": "https://fdi.swt.fujian.gov.cn/show-30504.html" },
-        { "date": "2026-05-29", "event": "开业活动", "coverage": "开业现场公开报道所见的红色立面、沿街退让与三层连廊。", "source": "https://www.sohu.com/a/1032235185_119216" },
-        { "date": "2026-06-11", "event": "承建单位文章确认此前已竣工验收及投用", "coverage": "56米主跨、张弦梁。文章未给出具体验收日。", "source": "https://www.zqbao.com.cn/news/16268.html" }
+        {
+          "date": "2026-05-29",
+          "event": "二期与两期连廊启用",
+          "coverage": "湖滨南路北侧商业体、两期连通。开业报道确认总长94.4米。",
+          "source": "https://fdi.swt.fujian.gov.cn/show-30504.html"
+        },
+        {
+          "date": "2026-05-29",
+          "event": "开业活动",
+          "coverage": "开业现场公开报道所见的红色立面、沿街退让与三层连廊。",
+          "source": "https://www.sohu.com/a/1032235185_119216"
+        },
+        {
+          "date": "2026-06-11",
+          "event": "承建单位文章确认此前已竣工验收及投用",
+          "coverage": "56米主跨、张弦梁。文章未给出具体验收日。",
+          "source": "https://www.zqbao.com.cn/news/16268.html"
+        }
       ],
       "bridgeFloor": "https://dzb.sunnews.cn/m/html/2026-01/22/content_836974.htm?div=-1",
       "phaseTwoCladding": "https://www.winsom.com.cn/newsdetail_12093_42_42.html",
@@ -367,8 +496,18 @@
       "creekBridge": "https://www.fjdaily.com/app/content/2026-03/23/content_3981217.html",
       "mappedCrossing": "https://www.openstreetmap.org/way/835755732",
       "datedEvidence": [
-        { "date": "2025-08-01", "event": "截至报道日，桥梁已完工验收", "coverage": "20米长、3.4米宽，钢构、弧形铝板和竹木面。验收具体日与报道照片的拍摄日未注明。", "source": "https://news.xmnn.cn/xmxw/202508/t20250801_357097.html" },
-        { "date": "2026-03-21", "event": "截至报道日，东西园连通通道已投用", "coverage": "可通行的桥、东西两翼及与环湖步道的连接。实际投用日和照片的拍摄日未注明。", "source": "https://finance.sina.com.cn/wm/2026-03-21/doc-inhrtymv5894735.shtml" }
+        {
+          "date": "2025-08-01",
+          "event": "截至报道日，桥梁已完工验收",
+          "coverage": "20米长、3.4米宽，钢构、弧形铝板和竹木面。验收具体日与报道照片的拍摄日未注明。",
+          "source": "https://news.xmnn.cn/xmxw/202508/t20250801_357097.html"
+        },
+        {
+          "date": "2026-03-21",
+          "event": "截至报道日，东西园连通通道已投用",
+          "coverage": "可通行的桥、东西两翼及与环湖步道的连接。实际投用日和照片的拍摄日未注明。",
+          "source": "https://finance.sina.com.cn/wm/2026-03-21/doc-inhrtymv5894735.shtml"
+        }
       ],
       "reconstruction": "保留桃花岛、湖亭和原有石桥。新钢桥用地图交叉位置及两岸边缘估算落点，补桥台、弧形铝板、竹木桥面和接入湖光路北侧的两翼园径。引道曲线、桥台细部和临路铺装按照片、底图估算。"
     },
@@ -386,16 +525,49 @@
       "site": "厦门 SM 城市广场 · 一至四期、嘉禾路天桥与 CHAO BLOCK",
       "phaseOne": "https://www.smsupermalls.cn/city/about.aspx?cid=1",
       "phaseTwo": "https://www.smsupermalls.cn/city/about.aspx?cid=2",
-      "laterPhases": ["https://www.smsupermalls.cn/city/about.aspx?cid=10", "https://www.smsupermalls.cn/city/about.aspx?cid=12"],
+      "laterPhases": [
+        "https://www.smsupermalls.cn/city/about.aspx?cid=10",
+        "https://www.smsupermalls.cn/city/about.aspx?cid=12"
+      ],
       "bridge": "https://www.smsupermalls.cn/newsdisp.aspx?aid=9123",
       "phaseTwoMap": "https://www.openstreetmap.org/way/129111266",
       "datedEvidence": [
-        { "date": "2013-09-26", "event": "一二期天桥向公众开放", "coverage": "94米长度、白色钢架与封闭玻璃。", "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=9123" },
-        { "date": "2022-12-18", "event": "三期商场开业", "coverage": "嘉禾路401号三期商业体，地上四层。", "source": "https://www.smsupermalls.cn/city/about.aspx?cid=10" },
-        { "date": "2024-09-06", "event": "四期A、B地块竣工", "coverage": "A地块旺街地下商业和地面停车场，B地块三栋办公塔楼及商业裙楼。", "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=14495" },
-        { "date": "2026-06-01", "event": "三期voco酒店开业", "coverage": "已建三期商场上方的条形酒店。", "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=15062" },
-        { "date": "2026-09-25", "event": "四期CHAO BLOCK首开", "coverage": "首开逾1.94万平方米，邻接一期。其余约1.3万平方米仍在建。", "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=15138" },
-        { "date": "2026-11-13", "event": "设计方发布首开区实景与图纸", "coverage": "南入口、蓝色连桥、二层内街及其与一期的关系。照片未注明拍摄日。", "source": "https://www.gooood.cn/sm-xiamen-chao-block-by-dyml.htm" }
+        {
+          "date": "2013-09-26",
+          "event": "一二期天桥向公众开放",
+          "coverage": "94米长度、白色钢架与封闭玻璃。",
+          "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=9123"
+        },
+        {
+          "date": "2022-12-18",
+          "event": "三期商场开业",
+          "coverage": "嘉禾路401号三期商业体，地上四层。",
+          "source": "https://www.smsupermalls.cn/city/about.aspx?cid=10"
+        },
+        {
+          "date": "2024-09-06",
+          "event": "四期A、B地块竣工",
+          "coverage": "A地块旺街地下商业和地面停车场，B地块三栋办公塔楼及商业裙楼。",
+          "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=14495"
+        },
+        {
+          "date": "2026-06-01",
+          "event": "三期voco酒店开业",
+          "coverage": "已建三期商场上方的条形酒店。",
+          "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=15062"
+        },
+        {
+          "date": "2026-09-25",
+          "event": "四期CHAO BLOCK首开",
+          "coverage": "首开逾1.94万平方米，邻接一期。其余约1.3万平方米仍在建。",
+          "source": "https://www.smsupermalls.cn/newsdisp.aspx?aid=15138"
+        },
+        {
+          "date": "2026-11-13",
+          "event": "设计方发布首开区实景与图纸",
+          "coverage": "南入口、蓝色连桥、二层内街及其与一期的关系。照片未注明拍摄日。",
+          "source": "https://www.gooood.cn/sm-xiamen-chao-block-by-dyml.htm"
+        }
       ],
       "reconstruction": "一期与二期按底图和94米天桥制作。三期商场、voco酒店及一三期天桥依测绘轮廓与实景补齐。四期建模覆盖A地块地面前场、B地块三塔及CHAO BLOCK首开区。北侧4C按在建用地表达，当前施工体量缺乏定年实测。塔高、屋顶机房、桥标高和蓝色桥的落点为影像估算。底图航片未注明原始拍摄日。"
     },
@@ -407,8 +579,18 @@
       "chapelArchitecture": "https://minnan.wenlvti.net/details/artifact?id=361",
       "frontagePhoto": "https://imgbdb4.bendibao.com/xmbdb/tour/202211/30/20221130180632_93244.jpg",
       "datedEvidence": [
-        { "date": "2025-07-30", "event": "作者标注的南区实拍日", "coverage": "南区室内街和电梯层，航拍外轮廓另以地图及影像定位。", "source": "https://www.youtube.com/watch?v=FNcFbpNTxVA" },
-        { "date": "2026-10-23", "event": "中华城盒马鲜生开门迎客", "coverage": "南区商业开放，11月4日报道进一步确认地下B1焕新。", "source": "https://xm.fjsen.com/2026-10/24/content_32272536.htm" }
+        {
+          "date": "2025-07-30",
+          "event": "作者标注的南区实拍日",
+          "coverage": "南区室内街和电梯层，航拍外轮廓另以地图及影像定位。",
+          "source": "https://www.youtube.com/watch?v=FNcFbpNTxVA"
+        },
+        {
+          "date": "2026-10-23",
+          "event": "中华城盒马鲜生开门迎客",
+          "coverage": "南区商业开放，11月4日报道进一步确认地下B1焕新。",
+          "source": "https://xm.fjsen.com/2026-10/24/content_32272536.htm"
+        }
       ],
       "basementRenewal": "https://dzb.sunnews.cn/html/2026-11/04/content_842900.htm?div=-1",
       "reconstruction": "南北商业体、圆角骑楼、分段屋面和台光街新街堂参照测绘、地面照片及航片。近期运营资料覆盖地下B1。外观航片原始拍摄日未注明，屋面高度、内街局部尺寸和装饰细节为影像估算。"
@@ -419,14 +601,54 @@
       "wheelConstruction": "https://www.fjdaily.com/app/content/2022-05/28/content_1462097.html",
       "wheelManufacturer": "https://cdn.asp.events/CLIENT_DMG_Even_3A648F5C_9502_5004_99E8F7AED794D022/sites/SEA-2023-Arabic/media/libraries/brochures/3780-JUMA-Brochure%E5%AE%A3%E4%BC%A0%E5%9B%BE%E5%86%8C%EF%BC%88%E5%B0%8F%E5%9B%BE%E5%86%8C%EF%BC%8923%E5%B9%B4%E7%89%88.pdf",
       "aerialPhoto": "https://www.fujian.gov.cn/zwgk/ztzl/sxzygwzxsgzx/flsxkmh/202302/W020230223367148857787.jpg",
-      "footprints": ["https://www.openstreetmap.org/way/1133116707", "https://www.openstreetmap.org/way/1498777416", "https://www.openstreetmap.org/way/1498777417"],
+      "footprints": [
+        "https://www.openstreetmap.org/way/1133116707",
+        "https://www.openstreetmap.org/way/1498777416",
+        "https://www.openstreetmap.org/way/1498777417"
+      ],
       "datedEvidence": [
-        { "date": "2026-07-06", "event": "截至福建省商务厅现场介绍发布", "coverage": "潮汐之眼、屋顶卡丁车、观景平台及滨水商业。该文没有标注影像原始拍摄日。", "source": "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/zmsyq/zmzhc_tpxw/202607/t20260706_7172587.htm" },
-        { "date": "2026-09-11", "event": "中秋旅游嘉年华启幕现场", "coverage": "海上世界为开幕场地，潮汐之眼列入现场活动体验。", "source": "https://www.thepaper.cn/newsDetail_forward_34056923" },
-        { "date": "2026-10-01", "event": "中秋旅游嘉年华奇妙夜市集启幕", "coverage": "见现场报道所述的三楼滨海平台；摩天轮日常开放时段未核实。", "source": "https://www.hxnews.com/news/fj/mn/xm/202610/02/2272639.shtml" }
+        {
+          "date": "2026-07-06",
+          "event": "截至福建省商务厅现场介绍发布",
+          "coverage": "潮汐之眼、屋顶卡丁车、观景平台及滨水商业。该文没有标注影像原始拍摄日。",
+          "source": "https://swt.fujian.gov.cn/xxgk/jgzn/jgcs/zmsyq/zmzhc_tpxw/202607/t20260706_7172587.htm"
+        },
+        {
+          "date": "2026-09-11",
+          "event": "中秋旅游嘉年华启幕现场",
+          "coverage": "海上世界为开幕场地，潮汐之眼列入现场活动体验。",
+          "source": "https://www.thepaper.cn/newsDetail_forward_34056923"
+        },
+        {
+          "date": "2026-10-01",
+          "event": "中秋旅游嘉年华奇妙夜市集启幕",
+          "coverage": "见现场报道所述的三楼滨海平台；摩天轮日常开放时段未核实。",
+          "source": "https://www.hxnews.com/news/fj/mn/xm/202610/02/2272639.shtml"
+        }
       ],
       "reconstruction": "沿岸建筑依地图轮廓定位，轮体62米、球形轿厢32个按厂家资料制作。轮盘方位、支架尺寸、屋顶装置和分段露台按照片估算。底图航片未注明原始拍摄日。"
     }
   ],
-  "clouds": "cloud-shape.rg8 and cloud-weather.webp are original seamless procedural noise and weather fields. Cloud forms, sunlight shafts and projected cloud shadows are computed in real time."
+  "clouds": "cloud-shape.rg8 and cloud-weather.webp are original seamless procedural noise and weather fields. Cloud forms, sunlight shafts and projected cloud shadows are computed in real time.",
+  "nanhuParkAndBinlang": {
+    "asOf": "2026-12-02",
+    "scope": "Nanhu Park west lawn and Yundang shore, the east park lake loop, both street entrances and the Hubin East Road footbridge, plus the mapped residential block at Nanhu Haoyuan, Binlang Xili.",
+    "imagery": "Vantor LG04, Esri World Imagery, captured 2025-03-20. The six checked points cover the west lawn, creek and existing east park, the northern peninsula and the Binlang residential frontage.",
+    "westParkOpening": "https://xm.fjsen.com/2023-07/19/content_31364523.htm",
+    "internalBridgeOpening": "https://dzb.sunnews.cn/page/2025-12/29/A08/hxcb20251229A08.pdf",
+    "parkGreeningFieldStudy": "https://gdylzz.ijournals.cn/gdyl/article/pdf/202505015",
+    "housingLocation": "https://www.amap.com/place/B025003SL1",
+    "map": "Mapped pedestrian, water and residential geometry includes © OpenStreetMap contributors (ODbL 1.0). Approximate: roof and enclosure heights, waterside coping, gate architecture, plant counts and the landing detail of the Hubin East Road footbridge. Surface zebra-marking positions after the west Huguang Road works still need a clear original photo."
+  },
+  "yunhaiHealthTrail": {
+    "asOf": "2026-12-01",
+    "extent": "Cruise Center to the west edge of the Tapu works, with a separate Wuyuan Bay branch and a camera at the Guanyin Mountain Dream Beach terminus. The current notice closes the construction area between entrances 9 and 10 through the expected September 2027 works.",
+    "map": "© OpenStreetMap contributors · ODbL 1.0. Shared Linhai spans retain one geometry. The reservoir stair follows way 1231732561 and the separately mapped park approach follows 1231732558 and 1231732556.",
+    "mapSource": "https://www.openstreetmap.org/copyright",
+    "operator": "https://mp.xmjkbd.com/demo/news/newsinfo.html?id=53&type=2",
+    "design": "https://zhghy.com/xuexijiaoliu/769.html",
+    "closure": "https://www.sohu.com/a/957205628_404517",
+    "imagery": "Esri World Imagery / Vantor sampled at Buyun and Yuanshan, captured 2025-03-20; Wuling, captured 2025-02-11; Jinshang, Guanhu and the east bank of Hubian Reservoir, captured 2025-08-06.",
+    "estimates": "Game deck elevations, bridge abutment stations, local spans and slopes, stair dimensions and the tower landing are approximations. The two mapped underpasses east of Guanhu and their accessibility have not been verified from ground imagery."
+  }
 }

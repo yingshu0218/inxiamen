@@ -1,0 +1,26 @@
+export const expoViews = [
+  {
+    id: 'garden-expo-hefei',
+    name: '园博苑合肥园',
+    aliases: ['合肥园', '园博苑和园', '和园（合肥园）'],
+    kind: '从主展岛西片俯看圆形铺地和东侧支径',
+    x: -5829.15,
+    z: -10820.15,
+    focusHeight: 5.2,
+    view: { x: -5803, z: -10796, y: 33 },
+    fov: 48,
+    portraitFovBoost: 26,
+  },
+  {
+    id: 'garden-expo-landscape-designers',
+    name: '园博苑风景园林师园区',
+    aliases: ['风景园林师园', '园林师园区'],
+    kind: '俯看主展岛西南侧的园林师展园片区',
+    x: -5943.95,
+    z: -10752.11,
+    focusHeight: 5.2,
+    view: { x: -5972, z: -10709, y: 58 },
+    fov: 48,
+    portraitFovBoost: 26,
+  },
+];

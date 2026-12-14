@@ -1,10 +1,11 @@
 import { groundY, litSurface, mix, prism, cylinder } from './scenery-mesh.js';
-import { ellipse, localFrame, rect, up } from './landmark-forms.js';
+import { ellipse, localFrame, paveFootprint, rect, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
 import { smOne, smTwo, smTwoBridgeWing, smBridge, smTopaz, smThree, smThreeBridge,
-  smFourB, smFourC } from './mall-landmark-layout.js';
+  smFourB, smFourC, smFourParking } from './mall-landmark-layout.js';
 
 const silver = '#bec8c9', glass = '#719aa9', trim = '#e0e0d4';
+const chaoEntry = localFrame([-208,-2527],-.168);
 
 function mallShell(batch, geo, ring, base, wall, floor, top, roof) {
   prism(batch, ring, Math.min(...ring.map(p=>groundY(geo,...p))) - .6, base + 5.3,
@@ -130,20 +131,131 @@ function phaseThree(batch, geo, base, obstacles, signs) {
   obstacles.add(hotel,crown+3.1);
 }
 
-function chaoWalkway(batch, a, b, y, width, obstacles) {
+function chaoWalkway(batch, a, b, y, width, obstacles, paving='#b2b4ab') {
   const dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz);
   const xy=localFrame(a,Math.atan2(dz,dx));
   const deck=rect(xy,length/2,0,length,width);
-  prism(batch,deck,y-.82,y,'#216da8','#b2b4ab',litSurface.crownMetal);
+  prism(batch,deck,y-.82,y,'#216da8',paving,litSurface.crownMetal);
   for (const v of [-width/2,width/2]) {
     prism(batch,rect(xy,length/2,v,length,.12),y,y+1.24,'#3296ca',null,litSurface.crownMetal);
   }
   obstacles.add(deck,y+1.24);
 }
 
+function chaoStairs(batch, obstacles, a, b, bottom, top, width, sides, tread) {
+  const dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz);
+  const xy=localFrame(a,Math.atan2(dz,dx));
+  const count=Math.ceil((top-bottom)/.23), depth=length/count;
+  for (let i=0;i<count;i++) {
+    const y=mix(bottom,top,(i+1)/count);
+    prism(batch,rect(xy,(i+.5)*depth,0,depth,width),y-(top-bottom)/count-.22,y,sides,tread);
+  }
+  for (const side of [-1,1]) {
+    const at=side*(width/2-.08);
+    pathTube(batch,[up(xy(0,at),bottom-.12),up(xy(length,at),top-.12)],.12,sides,5,litSurface.crownMetal);
+    pathTube(batch,[up(xy(0,at),bottom+1.02),up(xy(length,at),top+1.02)],.06,sides,5,litSurface.crownMetal);
+  }
+  obstacles.add(rect(xy,length/2,0,length,width),top);
+}
+
+function bigBlue(batch, base, obstacles) {
+  const xy=localFrame([-247,-2625],-.168);
+  const levels=[base+1.1,base+7.9,base+13,base+18.1];
+  const blue='#206fae', dark='#195883';
+  for (const [i,y] of levels.entries()) {
+    chaoWalkway(batch,xy(-10,12),xy(14,12),y,3.4,obstacles,blue);
+    if (i>0) chaoWalkway(batch,xy(-10,-11),xy(14,-11),y,3.4,obstacles,blue);
+  }
+  for (const [i,u] of [-3,8,-3].entries()) {
+    const reverse=i===1;
+    chaoStairs(batch,obstacles,xy(u,reverse?-9.4:10.4),xy(u,reverse?10.4:-9.4),
+      levels[i],levels[i+1],3.25,dark,'#2b7db7');
+  }
+  chaoWalkway(batch,xy(8,12),xy(8,-11),levels[3],3.4,obstacles,blue);
+  for (const point of [[-7,-11],[9,-11],[-7,12],[9,12]]) {
+    prism(batch,rect(xy,...point,.34,.38),base,base+20.7,dark,null,litSurface.crownMetal);
+  }
+  // The screen and blue header stand on the tower side of the open stage.
+  const screen=rect(xy,13,0,.32,12);
+  prism(batch,screen,base+11.6,base+18.6,'#2d4c59',null,litSurface.crownMetal);
+  prism(batch,rect(xy,13,0,1.14,24.3),base+18.6,base+20.7,blue,null,litSurface.crownMetal);
+  for (const v of [-12,12]) {
+    prism(batch,rect(xy,13,v,.88,.88),base,base+20.7,blue,null,litSurface.crownMetal);
+    prism(batch,rect(xy,2.8,v,20.6,.38),base+20.25,base+20.7,blue,null,litSurface.crownMetal);
+  }
+  obstacles.add(screen,base+20.7);
+}
+
+function chaoSouthEntrance(batch, geo, base, obstacles, signs) {
+  const entry=chaoEntry;
+  const forecourt=rect(entry,-11,12,63,22);
+  const grade=groundY(geo,...entry(0,15))+.18;
+  prism(batch,forecourt,grade-.36,grade,'#a8a49a','#b1aca0',litSurface.paleStone);
+  chaoStairs(batch,obstacles,entry(0,15),entry(0,-12),grade,base+6.6,10.8,'#989e9e','#bfc2b8');
+  const balcony=rect(entry,0,-12,13.2,6.2);
+  prism(batch,balcony,base+5.95,base+6.6,'#9b9d98','#b8bcb4',litSurface.paleStone);
+  const canopy=rect(entry,1,1.7,26,13.4);
+  prism(batch,canopy,base+10.7,base+13,'#dadfdc','#d2d8d4',litSurface.crownMetal);
+  for(const u of [-10,12.6]){
+    prism(batch,rect(entry,u,-1,.82,.92),grade-.45,base+10.7,'#d4d3c8',null,litSurface.paleStone);
+  }
+  facadeBand(batch,entry(11.9,8.43),entry(-9.5,8.43),base+10.95,base+12.72,'#236491',litSurface.crownMetal);
+  signs.push({label:'CHAO BLOCK',a:entry(-9.5,8.48),b:entry(11.9,8.48),
+    y:base+10.99,height:1.65,ink:'#ebedf0'});
+  obstacles.add(canopy,base+13);
+}
+
+function chaoParking(batch, geo, base, obstacles) {
+  const ring=smFourParking;
+  const roof=base+22.6;
+  const bottom=Math.min(...ring.map(p=>groundY(geo,...p)))-.45;
+  prism(batch,ring,bottom,roof,'#b0b3a9','#c2bfb3',litSurface.crownMetal);
+  const [,b,c,d]=ring;
+  for (let y=base+4.6;y<roof-1;y+=3.2) {
+    facadeBand(batch,b,c,y,y+1.24,'#717c7d',litSurface.railGlass);
+    facadeBand(batch,c,d,y,y+1.24,'#778184',litSurface.railGlass);
+  }
+  const xy=localFrame([-241,-2797],-.188);
+  prism(batch,rect(xy,-3,-4,2.8,37),roof,roof+.55,'#8a8c83','#b0afa3',litSurface.railEave);
+  obstacles.add(ring,roof+.55);
+  chaoWalkway(batch,[-249,-2771],[-243,-2751],base+13,10.2,obstacles);
+}
+
+function phaseFourConstruction(batch, geo, obstacles) {
+  const level=Math.max(...smFourC.map(p=>groundY(geo,...p)))+.13;
+  prism(batch,smFourC,level-.7,level,'#939084','#a6a08a',litSurface.stone);
+  for (let i=0;i<smFourC.length;i++) {
+    const a=smFourC[i], b=smFourC[(i+1)%smFourC.length];
+    facadeBand(batch,a,b,level,level+2.1,'#788d86',litSurface.crownMetal);
+  }
+  // The owner still lists 4C as under construction. The two shells are
+  // massing estimates from the published design and the reported progress.
+  const xy=localFrame([-327,-2794],-.189);
+  const podium=rect(xy,0,0,99,64);
+  prism(batch,podium,level-.4,level+16,'#8f9490','#a5a5a0',litSurface.stone);
+  obstacles.add(podium,level+16);
+  for (const [u,v,w,d,h] of [[-25,-9,37,39,61],[22,-5,38,37,64]]) {
+    const tower=rect(xy,u,v,w,d), roof=level+h;
+    prism(batch,tower,level+16,roof,'#7f8d8b','#949995',litSurface.stone);
+    for (let y=level+19;y<roof-1;y+=3.65) {
+      prism(batch,rect(xy,u,v,w+.38,d+.38),y,y+.42,'#a9aaa3',null,litSurface.paleStone);
+    }
+    prism(batch,rect(xy,u+2,v-4,w*.54,d*.52),roof,roof+1.4,
+      '#9a9c95','#a2a19a',litSurface.stone);
+    obstacles.add(tower,roof+1.4);
+  }
+}
+
 function phaseFour(batch, geo, base, obstacles, signs) {
   const xy=localFrame([-218,-2641],-.168);
-  mallShell(batch,geo,smFourB,base,'#c3c7c2',8.4,17.8,'#a4adab');
+  const [northwest,northeast,southeast,southwest]=smFourB;
+  const entranceFloor=[northwest,northeast,southeast,
+    chaoEntry(14,3.86),chaoEntry(14,-17),
+    southwest.map((s,i)=>mix(s,northwest[i],.091))];
+  const bottom=Math.min(...smFourB.map(p=>groundY(geo,...p)))-.6;
+  prism(batch,entranceFloor,bottom,base+5.3,'#829798',null,litSurface.shopfront,.57);
+  prism(batch,entranceFloor,base+5.3,base+10.7,'#8ea6ac',null,litSurface.railGlass,.61);
+  prism(batch,smFourB,base+10.7,base+17.8,'#bac4c5','#a4adab',litSurface.railGlass,.61,0,22);
   for (const [v,w,d,h] of [[-72,37,48,64],[-1,40,47,69],[69,40,45,73]]) {
     const tower=rect(xy,5,v,w,d), y=base+h;
     prism(batch,tower,base+9.2,y,'#547c91','#bac4c3',litSurface.office,.42,0,litSurface.railRoof);
@@ -168,27 +280,15 @@ function phaseFour(batch, geo, base, obstacles, signs) {
       batch.top(rect(plaza,u,v,.17,4.8).map(p=>up(p,grade+.02)),'#d5cbb6');
     }
   }
-  for (const [a,b] of [[[-241,-2549],[-214,-2535]],[[-243,-2566],[-218,-2563]],
-    [[-251,-2611],[-225,-2604]],[[-263,-2682],[-240,-2670]]]) {
-    chaoWalkway(batch,a,b,base+7.9,4.3,obstacles);
-  }
-  const entry=localFrame([-222,-2534],-.168);
-  const entryGrade=groundY(geo,...entry(1,9.5)), steps=30;
-  for (let step=1;step<=steps;step++) {
-    prism(batch,rect(entry,1,9.5-step*.46,8.2,.475),entryGrade-.28,
-      mix(entryGrade,base+7.9,step/steps),'#a8a9a0','#bfc2b8',litSurface.paleStone);
-  }
-  signs.push({label:'CHAO BLOCK',a:[-214,-2521.45],b:[-192,-2525.57],
-    y:base+8.25,height:2.55,ink:'#2987bf'});
+  const innerStreet=[[-231,-2530],[-263,-2719],[-256,-2720],[-220,-2531]];
+  paveFootprint(batch,innerStreet,(x,z)=>groundY(geo,x,z)+.16,'#acaea5',3);
+  chaoSouthEntrance(batch,geo,base,obstacles,signs);
+  bigBlue(batch,base,obstacles);
+  chaoWalkway(batch,[-263,-2682],[-247,-2683],base+7.9,4.3,obstacles);
   obstacles.add(smFourB,base+17.8);
+  chaoParking(batch,geo,base,obstacles);
 
-  // The northern 4C plot was still under construction at the opening of CHAO BLOCK.
-  const level=Math.max(...smFourC.map(p=>groundY(geo,...p)))+.13;
-  prism(batch,smFourC,level-.7,level,'#939084','#a6a08a',litSurface.stone);
-  for (let i=0;i<smFourC.length;i++) {
-    const a=smFourC[i], b=smFourC[(i+1)%smFourC.length];
-    facadeBand(batch,a,b,level,level+2.1,'#788d86',litSurface.crownMetal);
-  }
+  phaseFourConstruction(batch,geo,obstacles);
 }
 
 export function buildSmXiamen(batch, geo, lamps, obstacles, signs) {

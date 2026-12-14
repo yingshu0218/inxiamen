@@ -1,5 +1,6 @@
-import { CanvasTexture, Group, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3 } from 'three';
+import { CanvasTexture, Group, LoadingManager, MathUtils, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, TextureLoader, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { getAirline } from './airlines.js';
 import { runway } from './route.js';
 
 function hingeAngle(stops, extension) {
@@ -13,11 +14,25 @@ function hingeAngle(stops, extension) {
   return MathUtils.degToRad(stops.at(-1)[1]);
 }
 
-export async function createDreamliner() {
-  const { scene: group } = await new GLTFLoader().loadAsync('/aircraft/787/dreamliner.glb');
-  group.name = '厦门航空 · Boeing 787-9 · B-7838';
+const directory = '/aircraft/787/';
+
+export async function createDreamliner(airlineId = 'xiamenair') {
+  let airline = getAirline(airlineId);
+  const manager = new LoadingManager();
+  manager.setURLModifier(url => {
+    if (url === directory + 'xiamenair.jpg') return directory + airline.skin;
+    if (url === directory + 'genx.jpg') return directory + airline.engine;
+    return url;
+  });
+  const { scene: group } = await new GLTFLoader(manager).loadAsync(directory + 'dreamliner.glb');
+  const materials = { skin: new Set(), engine: new Set() };
+  function identify() {
+    group.name = `${airline.name} · Boeing 787-9 · ${airline.registration}`;
+    group.userData.airlineId = airline.id;
+  }
+  identify();
   const wings = [], hinges = [], trucks = [], wheels = [], fans = [], reversers = [];
-  let beacon, landingLamps;
+  let landingLamps;
   group.traverse(part => {
     switch (part.userData.kind) {
       case 'hinge': hinges.push({ part, axis: new Vector3(...part.userData.axis) }); break;
@@ -31,10 +46,58 @@ export async function createDreamliner() {
     part.receiveShadow = true;
     if (part.morphTargetDictionary?.flex !== undefined) wings.push(part);
     const material = part.material;
+    if (material.name === 'Porcelain paint' || material.name === 'GEnx nacelle') {
+      if (!material.map) throw new Error(`未能加载${airline.name}的机身或发动机贴图`);
+      materials[material.name === 'Porcelain paint' ? 'skin' : 'engine'].add(material);
+    }
     if (material.map) material.map.anisotropy = 4;
-    if (material.name === 'Anti-collision') beacon = material;
+    // Keep the GLB lens geometry. The shared lamp pass owns emission and direction.
+    if (['Anti-collision', 'Port navigation', 'Starboard navigation'].includes(material.name))
+      material.emissiveIntensity = 0;
     if (material.name === 'Landing lamps') landingLamps = material;
   });
+  const loader = new TextureLoader();
+  let revision = 0;
+  let pending = Promise.resolve();
+  function setAirline(id) {
+    const next = getAirline(id), version = ++revision;
+    const change = pending.then(() => applyAirline(next, version));
+    // Serialize decodes and coalesce selections made while another set is loading.
+    pending = change.catch(() => {});
+    return change;
+  }
+  async function applyAirline(next, version) {
+    if (version !== revision || next === airline) return;
+    // Stage both maps before changing any material, including morph-target variants.
+    const slots = Object.keys(materials).filter(slot => next[slot] !== airline[slot]);
+    const results = await Promise.allSettled(slots.map(slot => loader.loadAsync(directory + next[slot])));
+    const failed = results.find(result => result.status === 'rejected');
+    if (version !== revision || failed) {
+      for (const result of results) if (result.status === 'fulfilled') result.value.dispose();
+      if (failed && version === revision) throw failed.reason;
+      return;
+    }
+    const replaced = new Set();
+    for (const [index, slot] of slots.entries()) {
+      const map = results[index].value;
+      for (const material of materials[slot]) {
+        const old = material.map;
+        map.flipY = old.flipY;
+        map.colorSpace = old.colorSpace;
+        map.wrapS = old.wrapS;
+        map.wrapT = old.wrapT;
+        map.anisotropy = old.anisotropy;
+        replaced.add(old);
+        material.map = map;
+      }
+    }
+    for (const old of replaced) {
+      old.dispose();
+      old.image?.close?.();
+    }
+    airline = next;
+    identify();
+  }
   // The distant sun shadow cannot resolve tire contact on the painted pavement.
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
@@ -58,7 +121,7 @@ export async function createDreamliner() {
   const up = new Vector3(0, 1, 0), steering = new Quaternion(), inverse = new Quaternion();
   let flex = 0, fanSpeed = 0, truckAngle = 0;
   return {
-    group, groundClearance: 5.36, chaseScale: 5.8,
+    group, setAirline, get wingFlex() { return flex; }, groundClearance: 5.36, chaseScale: 5.8,
     windowAnchor: new Vector3(2.89, 1.05, 17.7),
     setCameraMode(mode) { group.visible = mode !== 'aerial'; },
     update(dt, flight, darkness) {
@@ -100,7 +163,6 @@ export async function createDreamliner() {
           shadow.material.opacity = .76 * (1 - MathUtils.smoothstep(gap, 0, 3));
         }
       }
-      if (beacon) beacon.emissiveIntensity = flight.elapsed % 1.28 < .11 ? 4 : .08;
       if (landingLamps) landingLamps.emissiveIntensity = flight.gear * (flight.phase === 'parked' ? 0 : 1.5 + darkness * 2);
     },
   };

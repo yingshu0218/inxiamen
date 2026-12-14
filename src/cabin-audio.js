@@ -1,23 +1,59 @@
+import durations from './cabin-announcement-durations.json' with { type: 'json' };
+
 // The route chooses a programme by position, including when joining midway.
-export const cabinPrograms = {
+const harborMusic = { file: 'gulangyu-waves', title: '鼓浪屿之波' };
+const taxiMusic = { file: 'dimanche-et-fetes', title: '假日时光' };
+const legacyFarewell = { file: 'blue-sky-egret', title: '蓝天白鹭之歌' };
+const boarding = { file: 'xiamenair-boarding', title: '鹭岛登机', xiamenOnly: true };
+const deplaning = { file: 'xiamenair-deplaning', title: '海湾归航', xiamenOnly: true };
+const speechClip = (file, title) => ({ file, title, duration: durations[file] });
+const welcome = speechClip('pa-welcome', '欢迎抵达厦门');
+const neutralWelcome = speechClip('pa-welcome-neutral', '欢迎抵达厦门');
+const shortLanding = speechClip('pa-landing-short', '着陆准备');
+const cabinPrograms = {
   clouds: {
     music: { file: 'kitto-mata-itsuka', title: '一定会再会（きっとまたいつか）' },
-    speech: { file: 'pa-descent', title: '开始下降' },
+    speech: speechClip('pa-descent', '下降准备'),
   },
   city: {
-    music: { file: 'dimanche-et-fetes', title: '假日时光' },
-    speech: { file: 'pa-city', title: '杏林湾观景' },
+    music: taxiMusic,
+    speech: speechClip('pa-city', '杏林湾观景'),
   },
   harbor: {
-    music: { file: 'gulangyu-waves', title: '鼓浪屿之波' },
-    speech: { file: 'pa-landing', title: '着陆准备' },
+    music: harborMusic,
+    speech: null,
   },
-  landed: {
-    music: { file: 'blue-sky-egret', title: '蓝天白鹭之歌' },
-    speech: { file: 'pa-welcome', title: '欢迎抵达厦门' },
+  landing: {
+    music: harborMusic,
+    speech: speechClip('pa-landing', '着陆准备'),
   },
+  quiet: { music: null, speech: null },
+  landed: { music: taxiMusic, speech: speechClip('pa-taxi', '滑行安全提示') },
+  parked: { music: deplaning, speech: welcome },
 };
-export const cabinTracks = Object.values(cabinPrograms).map((part) => part.music);
+export const cabinTracks = [cabinPrograms.clouds.music, taxiMusic, harborMusic, legacyFarewell, boarding, deplaning];
+
+export function cabinProgram(stage, airline) {
+  const program = cabinPrograms[stage] ?? cabinPrograms.quiet;
+  if (airline === 'xiamenair') return program;
+  const arrived = stage === 'landed' || stage === 'parked';
+  return { music: arrived ? cabinPrograms.harbor.music : null,
+    speech: stage === 'parked' ? neutralWelcome : program.speech };
+}
+
+export function cabinSpeechWindow(flight) {
+  return flight.cabinSpeechLeft / flight.playback;
+}
+
+export function cabinAnnouncement(flight) {
+  const { speech } = cabinProgram(flight.cabinStage, flight.airline);
+  if (!speech) return null;
+  const remaining = cabinSpeechWindow(flight) - .35;
+  if (flight.cabinStage === 'landing' && (flight.shortCabinApproach || remaining < speech.duration)) {
+    return remaining >= shortLanding.duration ? shortLanding : null;
+  }
+  return remaining >= speech.duration ? speech : null;
+}
 
 // Each channel holds only its current decoded clip. Loading never starts playback
 // itself, so a late response cannot speak over a pause or a different flight.
@@ -29,6 +65,7 @@ export class CabinChannel {
     this.clip = null;
     this.offset = 0;
     this.retryAfter = 0;
+    this.quietUntil = 0;
   }
   select(clip, restart = false) {
     if (this.clip === clip && !restart) return;
@@ -44,13 +81,15 @@ export class CabinChannel {
     this.retryAfter = 0;
   }
   async load() {
-    if (this.request || performance.now() < this.retryAfter) return;
+    if (!this.clip || this.buffer || this.request || performance.now() < this.retryAfter) return;
     const request = new AbortController();
     this.request = request;
     try {
       const response = await fetch('/audio/' + this.clip.file + '.mp3', { signal: request.signal });
       if (!response.ok) throw new Error('客舱音频加载失败');
-      const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+      const bytes = await response.arrayBuffer();
+      if (this.request !== request) return;
+      const buffer = await this.ctx.decodeAudioData(bytes);
       if (this.request === request) this.buffer = buffer;
     } catch {
       if (this.request === request) this.retryAfter = performance.now() + 5000;
@@ -59,10 +98,11 @@ export class CabinChannel {
     }
   }
   play() {
-    if (!this.clip || this.finished || this.voice || this.ctx.state !== 'running') return;
+    if (!this.clip || this.finished || this.voice || this.ctx.state !== 'running' ||
+        this.ctx.currentTime < this.quietUntil) return false;
     if (!this.buffer) {
       this.load();
-      return;
+      return false;
     }
     const now = this.ctx.currentTime;
     const source = this.ctx.createBufferSource(), gain = this.ctx.createGain();
@@ -81,6 +121,12 @@ export class CabinChannel {
       }
     };
     source.start(now, this.offset);
+    return true;
+  }
+  get remaining() {
+    if (this.finished) return 0;
+    const offset = this.voice ? this.ctx.currentTime - this.voice.started : this.offset;
+    return Math.max(0, (this.buffer?.duration ?? this.clip?.duration ?? 0) - offset);
   }
   pause() {
     if (!this.voice) return;
@@ -88,7 +134,8 @@ export class CabinChannel {
     this.voice = null;
     this.offset = Math.min(this.buffer.duration, now - started);
     this.finished = this.offset >= this.buffer.duration;
-    gain.gain.setTargetAtTime(0, now, .018);
-    source.stop(now + .09);
+    this.quietUntil = now + .06;
+    gain.gain.setTargetAtTime(0, now, .012);
+    source.stop(this.quietUntil);
   }
 }

@@ -1,3 +1,7 @@
+import { buildWestDike } from './yundang-west-dike.js';
+import { replacesWestDikePath } from './yundang-west-dike-layout.js';
+import { buildYundangCorridor } from './yundang-corridor.js';
+import { corridorPathAt } from './yundang-corridor-layout.js';
 import { cylinder } from './scenery-mesh.js';
 import { measuredPath, ribbon } from './measured-path.js';
 
@@ -10,7 +14,10 @@ export const yundangPaths = [
     [-3215.5, -343.4]] }, // OSM 435320720
 ].map(path => ({ ...path, line: measuredPath(path.points) }));
 
-export function replacesYundangPath(x, z, dx, dz) {
+export function replacesYundangPath(x, z, dx, dz, bridge = false) {
+  if (replacesWestDikePath(x,z,dx,dz,bridge)) return true;
+  if (corridorPathAt(x,z,dx,dz,bridge)) return true;
+  if (bridge) return false;
   if (x < -5210 || x > -3209 || z < -352 || z > 420) return false;
   return yundangPaths.some(({ line }) => {
     const near = line.nearest(x, z);
@@ -18,7 +25,9 @@ export function replacesYundangPath(x, z, dx, dz) {
   });
 }
 
-export function buildYundangPaths(batch, geo) {
+export function buildYundangPaths(batch, geo, lamps, obstacles) {
+  buildYundangCorridor(batch,geo,obstacles);
+  buildWestDike(batch,geo);
   for (const { kind, width, line } of yundangPaths) {
     const rows = line.sections(3);
     const bridge = kind === 'bridge';

@@ -111,16 +111,25 @@ const speeds = [[0, 113.18], [overXinglin, 108], [baseLeg, 101], [intermediate, 
   [thresholdDistance - 10850, 82.31], [thresholdDistance - 4800, 74], [flareStart, 71]];
 const taxiSpeeds = [[0, 8.5], [55, 6.0], [110, 6.0], [170, 9.3], [236, 9.3],
   [300, 6.1], [345, 5.2], [402, 6.2], [taxiLength, 4.0]];
+const cabinSpeechWindows = {
+  clouds: [0, cityEntry],
+  city: [cityEntry, overXinglin + 5500],
+  harbor: [glideStart, thresholdDistance - 6000],
+  landing: [thresholdDistance - 6000, thresholdDistance - 1450],
+  quiet: [thresholdDistance - 1450, taxiStart],
+  landed: [taxiStart, length],
+};
 
 function stop(id, name, kind, distance) {
   return { id, name, kind, distance, airliner: true, ...track(distance) };
 }
 export const arrivalStops = [
-  stop('787', '云上进场', '厦门西北 · 3,000 m', 0),
+  stop('787', '海湾进近', '距跑道 4.8 公里 · 约 72 秒接地', thresholdDistance - 4800),
   stop('787-city', '俯瞰厦门本岛', '杏林湾西侧 · 左窗', overXinglin + 1700),
   stop('787-harbor', '海沧湾', '右窗看西港与本岛', thresholdDistance - 8500),
   stop('787-final', '高崎五边', '05 跑道短五边', thresholdDistance - 2350),
   stop('787-taxi', '着陆后滑行', '驶离 05 跑道 · 高崎机坪', taxiStart - 48),
+  stop('787-full', '完整云上进场', '厦门西北 · 约 13 分钟', 0),
 ];
 export const arrivalMap = Array.from({ length: Math.ceil(length / 250) + 1 }, (_, i) => {
   const p = track(Math.min(i * 250, length));
@@ -138,7 +147,8 @@ export class AirlinerArrival {
   }
   spawnAt(distance) {
     Object.assign(this, { progress: distance, elapsed: 0, km: 0, arrived: false,
-      autopilot: true, assisted: false, playback: 1, bank: 0 });
+      autopilot: true, assisted: false, playback: 1, bank: 0,
+      shortCabinApproach: distance >= thresholdDistance - 4800 });
     this.sample(0);
   }
   heightAt(d) {
@@ -195,8 +205,16 @@ export class AirlinerArrival {
       this.throttle = .065 + .26 * extraThrust;
     }
     this.phase = onTaxiway ? 'taxi' : this.grounded ? 'rollout' : d >= flareStart ? 'flare' : d >= glideStart ? 'approach' : 'descent';
-    this.cabinStage = d >= this.touchdown + 165 ? 'landed' : d >= glideStart ? 'harbor' :
+    this.cabinStage = onTaxiway ? 'landed' : d >= thresholdDistance - 1450 ? 'quiet' :
+      d >= thresholdDistance - 6000 ? 'landing' : d >= glideStart ? 'harbor' :
       d >= cityEntry ? 'city' : 'clouds';
+    // Conservative programme windows in simulated seconds. The listener can
+    // join any stop and change playback rate while an announcement is active.
+    const cabinSpeed = onTaxiway ? 9.3 : Math.max(1, this.speed);
+    const [speechStart, speechEnd] = cabinSpeechWindows[this.cabinStage];
+    this.cabinSpeechAge = Math.min(this.elapsed, (d - speechStart) / cabinSpeed);
+    this.cabinSpeechLeft = Math.max(0, (speechEnd - d) / cabinSpeed);
+    this.musicApproachGain = this.grounded ? 1 : 1 - MathUtils.smoothstep(d, thresholdDistance - 1800, thresholdDistance - 1450);
     this.place = d < cityEntry ? '厦门西北上空' : d < overXinglin + 5500 ? '杏林湾西侧' :
       d < baseLeg ? '海沧上空' : d < intermediate + 4500 ? '九龙江口' :
       d < thresholdDistance - 2800 ? '海沧湾进近' : !onTaxiway ? '高崎机场' :
@@ -205,6 +223,9 @@ export class AirlinerArrival {
       this.arrived = true;
       this.throttle = 0;
       this.phase = 'parked';
+      this.cabinStage = 'parked';
+      this.cabinSpeechAge = 0;
+      this.cabinSpeechLeft = Infinity;
     }
   }
 }

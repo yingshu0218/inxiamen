@@ -1,5 +1,6 @@
 // Coordinates digitised in the 2025-03-20 LG04 frame. The source image is
 // north-up, cropped at (-2400,-15) and sampled at two pixels per game metre.
+import roofSurvey from './sili-roof-survey.json';
 import { inRing } from './scenery-mesh.js';
 import { localFrame } from './landmark-forms.js';
 
@@ -38,21 +39,12 @@ export function siliReserved(x,z) {
     siliStreets.some(street => inRing(x,z,street.ring));
 }
 
-// Roof centres read from the image. Apply a common small NW correction for
-// visible roof displacement. Heights include the roof head and remain estimates.
-const rows = {
-  B06: [[107,248,36,15,94],[210,219,39,15,96],[309,193,37,15,94],
-        [134,353,36,15,81],[233,332,36,14,84],[344,301,39,15,85]],
-  B07: [[410,164,37,16,98],[518,135,36,15,96],[450,265,35,15,90],[552,236,38,15,91]],
-  B18: [[801,420,33,16,87]],
-  B25: [[857,525,38,16,91]],
-};
-export const siliHomes = Object.entries(rows).flatMap(([lot, buildings]) =>
-  buildings.map(([px,py,w,d,height]) => {
-    const xy=localFrame(siliPoint([px-9,py-7]), -.278);
-    const a=w/2,b=d/2;
-    const outline=[[-a,-b],[a,-b],[a,b],[a*.46,b],[a*.46,b-1.7],
-      [a*.22,b-1.7],[a*.22,b],[-a*.23,b],[-a*.23,b-1.7],[-a*.48,b-1.7],[-a*.48,b],[-a,b]];
-    return {lot,xy,w,d,height,base:0,use:1,mappedHeight:false,reviewedDistrict:true,
-      rings:[outline.map(([u,v])=>xy(u,v))]};
-  }));
+// Traces follow the roof outline. Shift the whole contour along the visible
+// facade's top-to-foot vector; tree-covered corners remain approximate.
+export const siliHomes = roofSurvey.map(({id, lot, height, roofPixels, terrace, core, baseOffsetPixels}) => {
+  const [dx,dz] = baseOffsetPixels;
+  const projected = pixels => siliRing(pixels.map(([u,v]) => [u+dx,v+dz]));
+  const ring = projected(roofPixels);
+  return {id,lot,height,base:0,use:1,mappedHeight:false,reviewedDistrict:true,rings:[ring],
+    terrace:projected(terrace),roofCore:projected(core)};
+});

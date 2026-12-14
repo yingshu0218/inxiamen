@@ -14,6 +14,12 @@ export function stationCoordinates(x, z) {
 export const stationTracks = plan.tracks.map(points => measuredPath(points.map(([u, v]) => stationPoint(u, v))));
 export const railDatum = 14.25;
 export const southSquareLevel = 12.65;
+// Inner joint of the station-side paving, inside the photographed curb.
+export const southApronJoint = {west:-85.2, east:83.8, v:150};
+export const southPlazaPaving = plan.southSquare.map(([u,v]) =>
+  [u, Math.min(v, southApronJoint.v)]);
+// Estimated bridge level tied to the existing BRT landing in scene metres.
+export const northDepartureLevel = 18.14;
 export const northSquareLevel = 13.2;
 export const trackGrade = u => railDatum - u * .0024;
 export function railHeight(geo, x, z) {

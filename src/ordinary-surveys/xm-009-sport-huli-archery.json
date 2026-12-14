@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "district": "湖里区",
+  "label": "湖里区射箭场",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1525637%2C24.5249145&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-01-19",
+    "openingEvidence": "https://fj.sina.cn/hulitoutiao/2024-08-08/detail-inchwxxq6884219.d.html?oid=3817704680850294&vt=4",
+    "openingDate": "2022-09-22",
+    "coverageXZ": [
+      2910.41,
+      -4953.37,
+      2926.43,
+      -4930.33
+    ],
+    "verifiedSite": "sport-huli-archery"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            2916.5,
+            -4924.5
+          ],
+          [
+            2928,
+            -4924.5
+          ],
+          [
+            2928,
+            -4932
+          ],
+          [
+            2925.5,
+            -4933
+          ],
+          [
+            2925,
+            -4942
+          ],
+          [
+            2920,
+            -4943
+          ],
+          [
+            2919,
+            -4946.5
+          ],
+          [
+            2912.5,
+            -4946.5
+          ],
+          [
+            2912.5,
+            -4940
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-huli-archery",
+      "originalCapture": "2025-01-19",
+      "keep": [
+        [
+          [
+            [
+              2928.0,
+              -4924.5
+            ],
+            [
+              2928.0,
+              -4932.0
+            ],
+            [
+              2925.5,
+              -4933.0
+            ],
+            [
+              2925.498,
+              -4933.043
+            ],
+            [
+              2915.837,
+              -4930.325
+            ],
+            [
+              2912.5,
+              -4942.985
+            ],
+            [
+              2912.5,
+              -4940.0
+            ],
+            [
+              2916.5,
+              -4924.5
+            ]
+          ]
+        ],
+        [
+          [
+            [
+              2925.0,
+              -4942.0
+            ],
+            [
+              2923.642,
+              -4942.272
+            ],
+            [
+              2925.276,
+              -4937.026
+            ]
+          ]
+        ]
+      ],
+      "reason": "以射箭场第3片场面外缘裁去已核室外铺面侵入部分；南侧树荫下旧环余部先保留，北端两片绿色低屋面保留为专模。 2025-01-19 正射可见连续规则靶区铺面条带，区方场景可见两片低屋面和敞开的条纹区。13.1 m的旧记录与可见场地相交146.309 m²，其中内缩区104.772 m²，超出场面范围的102.441 m²在树影区尚不能全量核准。"
+    }
+  ]
+}

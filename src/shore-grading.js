@@ -1,11 +1,20 @@
-import { baichengGrade } from './coast/shore.js';
+import { wetlandIsletGrade, wetlandWestShoreGrade } from './parks/east/layout.js';
+import { islandSportsGrades } from './sports/island-grade.js';
+import {eastPortalGrade,portalTerrain,railEnds} from './parks/south/rail-layout.js';
+import { baichengGrade, islandBeachGrades } from './coast/shore.js';
 import { landscapeGrades } from './parks/bay-fude-layout.js';
 import { xiagangGrade, xiagangGradeBounds } from './xiagang-layout.js';
 import { inRing } from './scenery-mesh.js';
+import { haitianWaterGrade } from './dongdu-port-layout.js';
+import { exhibitionTunnelTerrain } from './coast/exhibition-underpass.js';
+import { expoTerrainSite } from './parks/yuanbo-ground/layout.js';
+import { gradeJimeiCivicSquare } from './jimei-civic-square-ground.js';
+import { gradeNanhuLawns } from './parks/nanhu/layout.js';
+import { xianganApproachTerrain } from './xiangan-expo/approach/layout.js';
 
-// Local 5 m display meshes derived from the existing data. Bounds follow the
+// Local display meshes derived from the existing data. Bounds follow the
 // 25/50 m parent cells so each patch meets the original triangulation exactly.
-const step = 5;
+const defaultStep = 5;
 const coastSites = [
   [-1700, -11750, -1250, -11350], // Jimei bridge, Lehai Road
   [1000, -9100, 1400, -8650],    // Jimei bridge, airport shore
@@ -13,7 +22,7 @@ const coastSites = [
   [-3850, -9850, -3450, -9450],  // Xiamen bridge, Jimei bank
 ];
 export const tidalSite = [-3000, -450, -2050, 250]; // Eastern Yundang lake footpaths
-const gradedLakes = ['东坪山水库', '上李水库', '芙蓉湖'];
+const gradedLakes = ['东坪山水库', '东山水库', '上李水库', '芙蓉湖', '松柏湖'];
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -43,6 +52,12 @@ function lakeBank(lake, connected = []) {
     // On the dry side raise low bank triangles and soften the first few metres
     // of high slopes, then return to the original hill or park elevation.
     const weight = 1 - smooth(margin, 42, d);
+    // The old DEM puts high ground beneath the east gallery. Fit the newly
+    // traced waterline and ease into the surveyed slope outside the first cells.
+    if (lake.name === '东山水库') {
+      const edge = lake.h + .08 + d * .16;
+      return edge + (height - edge) * smooth(3, 24, d);
+    }
     const grade = Math.max(target, height - 2.3 * (1 - smooth(0, margin, d)));
     return height + weight * (grade - height);
   };
@@ -60,7 +75,8 @@ export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationFi
   const tidal = lakes.find(lake => lake.name === '筼筜湖');
   if (tidal) {
     const channel = lakes.filter(lake => lake.name === '后埭溪');
-    sites.push({ bounds: tidalSite, grade: lakeBank(tidal, channel) });
+    const bank = lakeBank(tidal, channel);
+    sites.push({ bounds: tidalSite, grade: (x,z,h) => gradeNanhuLawns(x,z,bank(x,z,h)) });
   }
   function marineGrade(x, z, original) {
     const shore = coastDistance(x, z);
@@ -71,11 +87,22 @@ export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationFi
     return Math.min(.37 + shore * .17, original);
   }
   for (const bounds of coastSites) sites.push({ bounds, grade: marineGrade });
-  sites.push(...landscapeGrades, baichengGrade(coastDistance), {
+  sites.push(wetlandIsletGrade, wetlandWestShoreGrade(coastDistance), ...islandSportsGrades);
+  sites.push(eastPortalGrade, haitianWaterGrade, ...landscapeGrades, baichengGrade(coastDistance), ...islandBeachGrades(coastDistance), {
     bounds: xiagangGradeBounds,
-    grade: (x, z, h) => xiagangGrade(x, z, h, baseHeight, coastDistance),
+    grade: (x, z, h) => portalTerrain(railEnds[0],x,z,xiagangGrade(x,z,h,baseHeight,coastDistance)),
   });
-  return sites.map(({ bounds, grade }) => {
+  const exhibition = exhibitionTunnelTerrain(baseHeight);
+  const xinglinBay = expoTerrainSite(coastDistance);
+  sites.push({
+    ...xinglinBay,
+    grade: (x, z, height) => gradeJimeiCivicSquare(x, z, xinglinBay.grade(x, z, height)),
+  });
+  sites.push(xianganApproachTerrain);
+  if(!sites.some(({bounds:[w,n,e,s]})=>w<=exhibition.bounds[0] && n<=exhibition.bounds[1] &&
+    e>=exhibition.bounds[2] && s>=exhibition.bounds[3])) sites.push({bounds:exhibition.bounds,grade:(_x,_z,h)=>h});
+  const [west,north,east,south]=exhibition.bounds;
+  return sites.map(({ bounds, grade, step = defaultStep, nativeCoast, name }) => {
     const [xmin, zmin, xmax, zmax] = bounds;
     const width = (xmax - xmin) / step + 1, height = (zmax - zmin) / step + 1;
     const grid = { xmin, zmin, xmax, zmax, width, height };
@@ -86,11 +113,13 @@ export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationFi
         const x = xmin + i * step;
         const original = baseHeight(x, z);
         const fade = smooth(0, 45, Math.min(x - xmin, xmax - x, z - zmin, zmax - z));
-        data[j * width + i] = fade > 0 ? original + fade * (grade(x, z, original) - original) : original;
+        let surface=fade > 0 ? original + fade * (grade(x, z, original) - original) : original;
+        if(x>west && x<east && z>north && z<south) surface=exhibition.grade(x,z,surface);
+        data[j * width + i] = surface;
       }
     }
     return {
-      grid, data,
+      grid, data, nativeCoast, name,
       sample: elevationField(grid, data),
       contains: (x, z) => x >= xmin && x < xmax && z >= zmin && z < zmax,
     };

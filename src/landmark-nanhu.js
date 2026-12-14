@@ -1,7 +1,7 @@
 import { cylinder, groundY, litSurface, mix, prism, randomSource, TAU } from './scenery-mesh.js';
 import { ellipse, localFrame, rect, sweptRoof, up } from './landmark-forms.js';
 import { measuredPath, ribbon } from './old-town-layout.js';
-import { nanhuBridgeWalks, nanhuCrossing, nanhuGardenBridges, nanhuPavilion, peachIsland } from './downtown-landmark-layout.js';
+import { nanhuCrossing, nanhuGardenBridges, nanhuPavilion, peachIsland } from './downtown-landmark-layout.js';
 
 const sandstone = '#b9a992';
 const rail = '#d2c3a7';
@@ -145,13 +145,8 @@ function garden(batch, lamps) {
 }
 
 function lakefrontPaths(batch, geo, obstacles) {
-  const gardenPath = [[-2548, -124], [-2531, -113], [-2519, -106], [-2511.2, -96.5]];
-  for (const points of [gardenPath, ...nanhuBridgeWalks]) {
-    const path = measuredPath(points);
-    const halfWidth = points === gardenPath ? .83 : 1.38;
-    ribbon(batch, path.sections(2.4), -halfWidth, halfWidth, (x, z) => walkHeight(geo, x, z),
-      '#baa88f', 22);
-  }
+  const gardenPath = measuredPath([[-2548, -124], [-2531, -113], [-2519, -106], [-2511.2, -96.5]]);
+  ribbon(batch, gardenPath.sections(2.4), -.83, .83, (x, z) => walkHeight(geo, x, z), '#baa88f', 22);
   for (const [x, z, w, d, angle, roof] of [
     [-2539, -112, 12.4, 21.5, -.24, '#779298'],
     [-2540, -173, 10.6, 14.3, -.28, '#8d9a8b'],

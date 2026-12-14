@@ -1,0 +1,31 @@
+{
+  "sites": [
+    {
+      "id": "jinbei-exhibition",
+      "name": "金贝展厅",
+      "aliases": ["金贝馆", "金贝展览厅", "金贝观鸟厅"],
+      "island": "main",
+      "zone": "东护岸观鸟长廊",
+      "at": [-5439.57, -11217.44],
+      "basis": ["official-scenic-catalog", "official-exterior", "2025-03-20-ortho"],
+      "officialId": "544194251714461847",
+      "assets": [],
+      "reuse": "007:garden-expo-jinbei",
+      "attribution": "园方单列的临水圆顶木构展厅。2025-06-16 起因内部提升维护闭馆，恢复日期待核。"
+    },
+    {
+      "id": "wetland-education-hall",
+      "name": "厦门园林博览苑湿地科普馆",
+      "aliases": ["湿地科普馆", "园博苑湿地科普馆"],
+      "island": "education",
+      "zone": "圣贤广场车站西侧",
+      "at": [-6403.62, -11863.19],
+      "basis": ["official-scenic-catalog", "opening-2024-02-02", "2025-03-20-ortho"],
+      "officialId": "960228607374920952",
+      "assets": [],
+      "reuse": "007:garden-expo-wetland-hall",
+      "attribution": "园方点在西侧馆组北沿。复刻西侧双屋面和带彩绘门廊，东侧独立屋群与历史园史馆的身份另核。"
+    }
+  ],
+  "features": []
+}

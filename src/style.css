@@ -277,6 +277,7 @@ h1 {
   filter: drop-shadow(0 0 4px #eddcac88);
 }
 #hud {
+  --hud-compass-width: min(26vw, 325px);
   pointer-events: none;
   text-shadow: 0 1px 7px #061415be;
   font-variant-numeric: tabular-nums;
@@ -415,7 +416,7 @@ h1 {
 #compass {
   position: absolute;
   top: max(18px, env(safe-area-inset-top));
-  width: min(26vw, 325px);
+  width: var(--hud-compass-width);
   height: 49px;
   left: 50%;
   transform: translateX(-50%);
@@ -583,9 +584,90 @@ dialog::backdrop {
   height: 210px;
   background: radial-gradient(ellipse at 48% 40%, #335354 0, #203b3e 70%);
   border-radius: 6px;
+  touch-action: none;
 }
 .large-chart.can-jump {
   cursor: crosshair;
+}
+.chart-controls {
+  margin-top: 8px;
+}
+.chart-controls :disabled {
+  opacity: .48;
+  cursor: default;
+}
+.traffic-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+}
+.timetable-tools {
+  justify-content: space-between;
+  align-items: center;
+}
+.timetable-tools p {
+  margin: 0;
+}
+.traffic-controls:has(> :not([hidden])) {
+  margin-bottom: 12px;
+}
+.traffic-controls label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  flex: 1 1 230px;
+  font-size: 13px;
+}
+.transport-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+}
+.transport-fields label { display: grid; gap: 4px; min-width: 0; font-size: 13px; }
+.transport-fields label:has(#transport-mode), .transport-fields label:has(#transport-route) { grid-column: 1 / -1; }
+#transport-status { grid-column: 1 / -1; grid-row: 4; margin: 0; overflow-wrap: anywhere; }
+#transport-board { margin-top: 17px; padding-block: 10px; border-top: 1px solid #9adbed38; }
+#transport-board summary { cursor: pointer; }
+#transport-follow { grid-column: 2; grid-row: 3; }
+.transport-fields button { min-height: 40px; }
+.transport-fields :disabled { opacity: .58; }
+#watch-aircraft, .transport-fields select {
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 1px solid #e6e0bf60;
+  border-radius: 6px;
+  background: #203d42;
+  color: var(--cream);
+  font: inherit;
+}
+#traffic-clock {
+  color: var(--cream);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.traffic-table {
+  width: 100%;
+  margin: 8px 0 14px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: clamp(12px, 2.65vw, 14px);
+}
+.traffic-table :is(th, td) {
+  border-bottom: 1px solid #f8ead027;
+  padding: 8px 5px;
+  vertical-align: top;
+}
+.traffic-table td:first-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.traffic-table small {
+  display: block;
+  color: #d2d1bc;
+  margin-top: 2px;
 }
 #brt-views {
   margin: 10px 0 13px;
@@ -746,6 +828,9 @@ legend {
   background: #f1dfb8;
   color: #1a3232;
   border-color: #f1dfb8;
+}
+@media (pointer: coarse) {
+  #weathers button { min-height: 44px; }
 }
 .light-presets { margin-top: 13px; }
 .primary,
@@ -950,7 +1035,7 @@ legend {
   .night-tour { font-size: 15px; letter-spacing: .015em; gap: .28em; }
   .mini-chart#lobby-chart {
     right: 19px;
-    bottom: calc(8.5% + 216px);
+    bottom: calc(8.5% + 268px);
     width: 115px;
     opacity: 0.84;
   }
@@ -990,8 +1075,8 @@ legend {
   .weather-button strong {
     font-size: 14px;
   }
+  #hud { --hud-compass-width: 28%; }
   #compass {
-    width: 28%;
     height: 40px;
     top: 15px;
   }
@@ -1020,7 +1105,8 @@ legend {
   }
   #hud-chart {
     right: 14px;
-    bottom: 75px;
+    /* Two 39px control rows, dock padding and border, plus a 10px gap. */
+    bottom: calc(max(15px, env(safe-area-inset-bottom)) + 96px);
     width: 96px;
   }
   .instruments {
@@ -1071,14 +1157,22 @@ legend {
     padding: 6px 0;
   }
 }
+@media (max-width: 1120px) and (orientation: landscape), (601px <= width <= 1120px) {
+  .flight-location {
+    right: calc(50% + var(--hud-compass-width) / 2 + 12px);
+    overflow-wrap: anywhere;
+  }
+  .flight-location > div { min-width: 0; }
+  .flight-location .flight-wing { flex: none; }
+}
 @media (max-width: 600px) and (orientation: portrait) {
-  .flight-header {
-    position: absolute;
-    top: max(13px, env(safe-area-inset-top));
-    left: max(15px, env(safe-area-inset-left));
-    right: max(10px, env(safe-area-inset-right));
+  #hud {
+    /* The flight dock, regular instruments and hints use the full HUD as their positioning box. */
+    padding: max(13px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      0 max(15px, env(safe-area-inset-left));
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
     align-items: start;
     gap: 4px 8px;
   }
@@ -1104,16 +1198,16 @@ legend {
     height: 36px;
     transform: none;
   }
-  .touch-mode #compass {
+  :is(.touch-mode, .airliner) #compass {
     grid-area: 2 / 2;
     justify-self: end;
     align-self: center;
   }
-  .touch-mode .instruments {
+  :is(.touch-mode, .airliner) .instruments {
     position: static;
     grid-area: 2 / 1;
   }
-  .touch-mode #hint {
+  :is(.touch-mode, .airliner) #hint {
     position: static;
     grid-area: 3 / 1 / 4 / -1;
     justify-self: center;
@@ -1156,6 +1250,13 @@ legend {
   .instruments {
     bottom: 11px;
   }
+  .airliner .flight-dock {
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .airliner .instruments {
+    /* Reserve the 50px control dock and a 12px gap within the bottom safe area. */
+    bottom: calc(max(8px, env(safe-area-inset-bottom)) + 62px);
+  }
   .touch-mode .instruments {
     top: 66px;
     bottom: auto;
@@ -1179,4 +1280,58 @@ legend {
   *:before {
     transition: none !important;
   }
+}
+
+.arrival-options { display:flex; flex-wrap:wrap; gap:.45rem 1rem; margin:1rem 0 .55rem; }
+.arrival-options label { display:flex; align-items:center; gap:.4rem; color:#fff; font-size:14px; text-shadow:0 1px 3px #24323c; }
+.arrival-options select { max-width:100%; font:inherit; color:#fff; background:#20333ee6; border:1px solid #ffffff80; border-radius:6px; padding:.38rem .4rem; }
+@media (max-width:450px) { .arrival-options { gap:.4rem; } .arrival-options label { font-size:12px; } }
+
+.lobby-maps { display: flex; gap: 8px; margin-top: 10px; }
+.lobby-maps button { min-height: 36px; padding: 4px 12px; border: 1px solid #f3edcf70; border-radius: 5px; background: #162c2fc9; color: var(--cream); font: inherit; }
+.map-tabs { margin-bottom: 12px; }
+.map-key { display: flex; flex-wrap: wrap; gap: 6px 15px; color: #e1ddc7; font-size: 12px; margin-block: 6px 12px; }
+.map-key span::before { content: ''; display: inline-block; width: 9px; height: 7px; background: var(--key-color); margin-right: 5px; vertical-align: 1px; border-radius: 2px; }
+#map-pick { padding: 12px; margin-bottom: 12px; border: 1px solid #dfd5aa55; border-radius: 6px; background: #122d33; }
+#map-pick .field-title { flex-wrap: wrap; gap: 4px 10px; }
+#map-coords { font-variant-numeric: tabular-nums; font-size: 12px; }
+#map-place-list { display: grid; grid-template-columns: minmax(72px, 1fr) minmax(0, 2fr); gap: 8px; font-size: 13px; margin-bottom: 12px; }
+#map-place-list label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; min-width: 0; }
+#map-place-list .map-place-search { grid-column: 1 / -1; }
+#map-place-list :is(select,input) { box-sizing: border-box; width: 100%; min-width: 0; text-overflow: ellipsis; max-width: 100%; min-height: 40px; background: #203d42; color: var(--cream); border: 1px solid #e6e0bf60; border-radius: 5px; font: inherit; padding-inline: 8px; }
+#map-place-search::placeholder { color: #e6e0bfa0; }
+@media (max-width: 600px) {
+  .lobby-maps { gap: 6px; }
+  .mini-chart#lobby-chart { display: none; }
+  .flight-dock { flex-wrap: wrap; justify-content: center; }
+  .flight-dock button:is([data-open="city"], [data-open="map"]) span:first-child { display: none; }
+}
+
+.depart-actions #tour { background: #f4dfae; border-color: #f8e9c0; color: #192f32; }
+.depart-actions #tour:hover { background: #fff1cd; }
+@media (max-width: 600px) {
+  .depart-actions #tour { grid-column: 1 / -1; }
+}
+
+/* The sightseeing rate control adds a seventh button. At laptop widths
+   the instruments and the map need their own row above the entire dock. */
+@media (601px <= width <= 1320px) {
+  #hud { --dock-bottom: max(25px, env(safe-area-inset-bottom)); }
+  .flight-dock { bottom: var(--dock-bottom); }
+  #hud-chart,
+  .instruments { bottom: calc(var(--dock-bottom) + 62px); }
+  #hint {
+    bottom: calc(var(--dock-bottom) + 63px);
+    max-width: min(44vw, calc(100vw - 460px));
+  }
+  .touch-mode #hud-chart { top: 66px; bottom: auto; }
+  .touch-mode .instruments { top: 66px; bottom: auto; }
+}
+@media (601px <= width <= 1320px) and (max-height: 540px) {
+  #hud { --dock-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+@media (601px <= width <= 760px) {
+  .flight-dock button { padding-inline: 5px; gap: 4px; font-size: 13px; }
+  .flight-dock .compact { padding-inline: 5px; }
+  #hint { bottom: calc(var(--dock-bottom) + 142px); max-width: 76%; }
 }

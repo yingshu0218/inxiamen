@@ -3,6 +3,17 @@
   "area": "以北纬 24.48°、东经 118.125° 为原点。核心场景覆盖 38 × 32 千米，客机进场的远景覆盖 84 × 67.5 千米。",
   "sources": [
     {
+      "layer": "集美、翔安及海沧湾局部地面街道",
+      "credit": "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors",
+      "mapSnapshot": "OpenFreeMap 20261122_124456_pt",
+      "copyright": "https://www.openstreetmap.org/copyright",
+      "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "data": [
+        "/geo/outer-streets-c544400a9c09.json.gz"
+      ],
+      "edits": "地面线位裁掉已有场地、已知地面建物和水面。路宽、肩带和灯色估绘。高架、匝道、隧道与施工段未按地面线位新增。"
+    },
+    {
       "layer": "海岸、河湖、道路、跑道、绿地与部分建筑轮廓",
       "credit": "OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors",
       "distribution": "Open Data Commons Open Database License 1.0 (ODbL)",
@@ -100,6 +111,18 @@
       "edits": "乐海路选取九个已建 OSM 住宅地块，投影并融合屋面，转移匹配高度或按地块估算。绿泉新村单楼轮廓与 D07 八栋塔楼按观景尺度近似；地面为地图道路、用地与估绘铺装。影像仅供复核，游戏内没有分发该航片。融合数据库按 ODbL 1.0 提供。"
     },
     {
+      "layer": "厦门本岛及鼓浪屿普通建筑更新",
+      "data": [
+        "/geo/island-footprints.bin"
+      ],
+      "credit": "© OpenStreetMap contributors · Overture Maps Foundation · Qian Shi et al., East Asian Buildings · CMAB V7 (Yecheng Zhang, Huimin Zhao, Ying Long). Contains modified Copernicus Sentinel data 2026.",
+      "mapDate": "2026-11-27 (API retrieval)",
+      "overtureRelease": "2026-11-18.0",
+      "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+      "eastAsianBuildings": "https://doi.org/10.5281/zenodo.8174931",
+      "edits": "按整轮廓投影量化，保留内环，按最新地图身份修正建筑和非建筑用地，缺测高度按邻栋估算。鼓浪屿两段巷道的地图足迹结合 2025-03-20 Vantor LG04 核对屋面；原影像不随游戏分发。"
+    },
+    {
       "layer": "厦门本岛住宅小区与街坊",
       "credit": "© OpenStreetMap contributors · OpenFreeMap · OpenMapTiles · Overture Maps Foundation · Qian Shi et al. (East Asian Buildings)",
       "release": "2026-11-18.0",
@@ -107,8 +130,13 @@
       "copyright": "https://www.openstreetmap.org/copyright",
       "license": "https://opendatacommons.org/licenses/odbl/1-0/",
       "eastAsianBuildings": "https://doi.org/10.5281/zenodo.8174931",
-      "data": ["/geo/residential-blocks.json"],
-      "edits": "按本岛陆地、地图住宅用地和路网划分。路网推断街坊需有成片既有住宅支持。补充的遥感屋面保留来源标识。国贸上城及五缘海悦的屋面核心用两期 Sentinel-2 影像核对，轮廓尺度及高度为估值。Contains modified Copernicus Sentinel data 2026. 核验影像不在游戏中分发。"
+      "data": [
+        "/geo/residential-blocks.json",
+        "/geo/residential-grounds/"
+      ],
+      "courtyardRoads": "岛内小区道路参考 OpenFreeMap 2026-11-22 矢量线位、既有道路与楼脚。洪文、吕岭路沿线、蓝湾国际、艾德花园、高林、围里等局部参考 Esri World Imagery / Vantor 2025-01-19、02-11、03-20、08-06 影像。宽度、遮挡段、部分回路及出入口按净空估绘，仅用于场景展示。未分发原始影像。融合数据库按 ODbL 1.0 提供。",
+      "edits": "按本岛陆地、地图住宅用地和路网划分。路网推断街坊需有成片既有住宅支持。补充的遥感屋面保留来源标识。国贸上城及五缘海悦的屋面核心用两期 Sentinel-2 影像核对，轮廓尺度及高度为估值。Contains modified Copernicus Sentinel data 2026. 核验影像不在游戏中分发。",
+      "doorsteps": "零散住宅楼前接街按楼脚、道路和净空估绘。吕厝路、下堡路、洪莲中路、仙岳路附近四组院落参考 Esri World Imagery / Vantor 2025-08-06 影像。使用 2026-12-08、12-03、11-30 的 Sentinel-2 L2A 地表分类辅助排除植被和水域。20 米分类像元无法确定门位和开放性。合版在 b8f8d5f2714e 楼库下重新生成住宅地面与预烘资源。保留原始测绘的 41 条补线、526 个入口、4 组院落及 702 处入口展宽。按楼脚轮廓将入口映射至现用楼库，其中 72 个入口的楼库条目编号变化。"
     },
     {
       "layer": "鼓浪屿西坡与日光岩山肩局部相对地形",

@@ -50,12 +50,12 @@ export function terrace(batch, geo, ring, clearance = 0.42, paving = '#bbb09c') 
   return top;
 }
 
-export function paveFootprint(batch, ring, height, color, subdivisions=2) {
+export function paveFootprint(batch, ring, height, color, subdivisions=2, style=22) {
   const triangles=ShapeUtils.triangulateShape(ring.map(([x,z])=>new Vector2(x,z)),[]);
   const half=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2];
   function tileTriangle(a,b,c,depth) {
     if (!depth) {
-      batch.top([a,b,c].map(p=>up(p,height(...p))),color,22);
+      batch.top([a,b,c].map(p=>up(p,height(...p))),color,style);
       return;
     }
     const ab=half(a,b), bc=half(b,c), ca=half(c,a);

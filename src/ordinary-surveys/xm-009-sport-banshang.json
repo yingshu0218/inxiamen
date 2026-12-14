@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "坂尚轮滑场露天铺面",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/9/query?geometry=118.1472333%2C24.5300724&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DESC%2CSRC_RES%2CSRC_ACC&returnGeometry=false&f=pjson",
+    "originalCapture": "2025-01-19",
+    "coverageXZ": [
+      2223.5301060000024,
+      -5579.0753700000005,
+      2275.38511199969,
+      -5545.734259999948
+    ],
+    "openingEvidence": "https://news.xmnn.cn/bwkb/202209/t20220922_20574.html",
+    "openingBy": "2022-09-22"
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            2254.5,
+            -5547
+          ],
+          [
+            2255.5,
+            -5553
+          ],
+          [
+            2256.5,
+            -5554
+          ],
+          [
+            2259,
+            -5552
+          ],
+          [
+            2259.5,
+            -5546
+          ],
+          [
+            2269,
+            -5547
+          ],
+          [
+            2270,
+            -5564
+          ],
+          [
+            2263.5,
+            -5564
+          ],
+          [
+            2232.5,
+            -5557.5
+          ],
+          [
+            2233.5,
+            -5545.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-banshang",
+      "originalCapture": "2025-01-19",
+      "reason": "2025-01-19 原片中旧轮廓跨过蓝色轮滑场、白线及南侧露天铺面，均无独立屋面。仅清退这条旧环；东侧县后实测邻楼不在清退范围。"
+    }
+  ]
+}

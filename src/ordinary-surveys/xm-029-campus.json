@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "district": "思明",
+  "label": "厦外附小洪文校区 · 上城南侧临街校舍",
+  "source": {
+    "surveyDate": "2026-12-12",
+    "originalCapture": "2025-08-06",
+    "imagery": "Esri World Imagery / Vantor LG03 0.34 m, nominal accuracy 8.47 m",
+    "coverageXZ": [
+      3240,
+      -430,
+      3405,
+      -293
+    ],
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1566143%2C24.4831503&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.155614%2C24.482150%2C118.157614%2C24.484150&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+    "openingDate": "2025-08-28",
+    "sources": [
+      "https://dzb.sunnews.cn/html/2025-08/29/content_833285.htm?div=-1",
+      "https://www.xmnn.cn/xxpd/xxlb/202506/t20250605_346320.html",
+      "https://edu.xm.gov.cn/jyzc/xxml/202609/t20260901_3015187.htm"
+    ],
+    "limits": "按校区启用前的连续屋面分段估绘。高度、架空处和铺装近似。沿用西侧已测运动场。东侧在建地块不据此图推断现状。"
+  },
+  "buildings": [
+    {"id":"xm-029-campus-north","rings":[[[3259.08,-411.7],[3294.08,-405.3],[3294.08,-407.13],[3372.83,-388.84],[3368.25,-361.86],[3299.5,-376.49],[3294.92,-376.95],[3296.58,-383.35],[3254.92,-390.67]]],"height":21,"heightSource":1,"use":3,"roof":{"kind":"flat"},"facade":{"kind":"ribbon","axisDeg":10}},
+    {"id":"xm-029-campus-gallery","rings":[[[3289.08,-381.06],[3294.08,-379.69],[3291.58,-348.14],[3287.42,-328.02],[3275.33,-331.22],[3281.17,-373.75],[3287.42,-372.83]]],"height":19,"heightSource":1,"use":3,"roof":{"kind":"flat"},"facade":{"kind":"ribbon","axisDeg":100}},
+    {"id":"xm-029-campus-central","rings":[[[3297.42,-365.06],[3334.92,-357.74],[3332.0,-339.45],[3294.5,-347.23]]],"height":21,"heightSource":1,"use":3,"roof":{"kind":"flat"},"facade":{"kind":"ribbon","axisDeg":10}},
+    {"id":"xm-029-campus-south","rings":[[[3247.42,-338.54],[3274.5,-332.14],[3273.67,-329.39],[3287.42,-326.19],[3288.67,-328.48],[3334.08,-318.42],[3339.92,-322.54],[3344.5,-308.82],[3327.0,-300.13],[3243.25,-316.59]]],"height":21,"heightSource":1,"use":3,"roof":{"kind":"flat"},"facade":{"kind":"ribbon","axisDeg":10}},
+    {"id":"xm-029-campus-east","rings":[[[3342.42,-341.74],[3384.92,-365.06],[3396.58,-344.03],[3353.67,-320.25]]],"height":18,"heightSource":1,"use":3,"roof":{"kind":"flat"},"facade":{"kind":"ribbon","axisDeg":-27}}
+  ],
+  "retire": [
+    {"rings":[[[3255.5,-376.5],[3254.5,-400],[3250.5,-401.5],[3252,-403],[3251.062,-413.318],[3248.704,-391.899],[3249,-376.5]]],"requires":["xm-029-campus-north"]},
+    {"rings":[[[3248,-426.5],[3237.5,-425],[3237.5,-417.498],[3250.815,-416.033],[3250,-425]]],"requires":["xm-029-campus-north"]}
+  ]
+}

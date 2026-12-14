@@ -1,9 +1,12 @@
+import { stageLanding, stageLevel, stageRadius, stageOuterRadius, reachesStageSteps } from './xmu-siming/stage-layout.js';
+import { buildXmuSiming } from './xmu-siming/scenery.js';
 import { cylinder, groundY, litSurface, prism } from './scenery-mesh.js';
 import { foundation, groundPaving, localFrame, rect, sweptRoof, terrace, up } from './landmark-forms.js';
 import { ribbon } from './old-town-layout.js';
 import { pathTube } from './landmark-haicang.js';
-import { baicheng, campusRoads, furongHouses, inCampus, jiageng, qunxian, yanwuCourts, yanwuField } from './campus-layout.js';
+import { baicheng, campusRoads, furongHouses, inCampus, jiageng, qunxian, yanwuCourts, yanwuField, yanwuPickleballIds } from './campus-layout.js';
 import { paintOval } from './campus-fields.js';
+import { drawLandmarkPart, landmarkTier } from './landmark-detail.js';
 
 const granite='#c5bdb0', cream='#ded2b9', terracotta='#ad583d', tile='#b65e42';
 const greenTile='#516755', ridge='#998969', dark='#353d36';
@@ -92,6 +95,19 @@ function qunxianBlock(batch,geo,lamps,obstacles,signs,xy, {u,v=3,w,d,h,n,kind}) 
     box(batch,xy,u,10.6,5.9,.46,y+8.54,1.31,'#3c4742');
     label(signs,xy,u,10.85,5.46,y+8.69,1.02,title);
   }
+  // Upper galleries at Tongan and Jimei share the same historic shell.
+  if(kind===1){
+    const vFace=face+.12;
+    box(batch,xy,u,vFace,w-.7,.45,y+4.52,.68,cream,stone);
+    for(let i=0;i<bays;i++){
+      const x=u+(i-(bays-1)/2)*pitch;
+      for(const delta of [-.99,.99]) {
+        const [px,pz]=xy(x+delta,vFace);
+        cylinder(batch,px,pz,y+5.20,y+h-.14,.13,.115,granite,8);
+      }
+    }
+    label(signs,xy,u,vFace+.27,3.8,y+7.61,.62,n);
+  }
   const roofHeight=y+h+4.05;
   obstacles.add(rect(xy,u,v,w,d),roofHeight);
   if(main)obstacles.add(rect(xy,u,2.7,17.3,15.6),y+18.95);
@@ -119,7 +135,7 @@ function historicGroup(batch,geo,lamps,obstacles,signs,plantings) {
     sweptRoof(batch,xy,u,z,width+1.4,6.15,base+3.0,1.62,tile,ridge,.19);
     obstacles.add(rect(xy,u,z,width,5.2),base+4.65);
   }
-  groundPaving(batch,geo,xy,[-98,99,24,60],'#b5ad98');
+  groundPaving(batch,geo,xy,[-15,12,16,56],'#b5ad98');
   for(const side of [-1,1]){
     for(const u of [29,45,66,84,120,138,159]){
       const [x,z]=xy(u*side,19.9);
@@ -312,7 +328,8 @@ function baichengGate(batch,geo,lamps,obstacles,signs) {
 }
 
 function yanwuBallCourts(batch,geo) {
-  for (const [,p,a,w,d] of yanwuCourts) {
+  for (const [id,p,a,w,d] of yanwuCourts) {
+    if(yanwuPickleballIds.has(id))continue;
     const xy=localFrame(p,a), u=w/2-.32, v=d/2-.32;
     groundPaving(batch,geo,xy,[-u,u,-v,v],'#7e5346');
     const trace=(x1,z1,x2,z2)=>{
@@ -334,16 +351,56 @@ function yanwuBallCourts(batch,geo) {
   }
 }
 
+function yanwuPickleball(batch,geo) {
+  const tier=landmarkTier(batch);
+  for(const [id,p,a,w,d] of yanwuCourts){
+    if(!yanwuPickleballIds.has(id))continue;
+    const pane=localFrame(p,a);
+    groundPaving(batch,geo,pane,[-w/2,w/2,-d/2,d/2],'#528da4');
+    for(const offset of [-7.15,7.15]){
+      const xy=localFrame(pane(offset,0),a), length=6.705, width=3.048, kitchen=2.134;
+      const y=q=>groundY(geo,...q)+.295;
+      const trace=(u,v,x,z)=>{
+        const from=xy(u,v), to=xy(x,z);
+        pathTube(batch,[up(from,y(from)),up(to,y(to))],.027,'#e8e5d9',4);
+      };
+      const colors=[[-length,-kitchen,'#537089'],[-kitchen,kitchen,'#858983'],[kitchen,length,'#537089']];
+      for(const [from,to,color] of colors)
+        batch.top(rect(xy,(from+to)/2,0,to-from,2*width).map(q=>up(q,y(q)-.018)),color);
+      if(tier===0)continue;
+      for(const v of [-width,width])trace(-length,v,length,v);
+      for(const u of [-length,-kitchen,kitchen,length])trace(u,-width,u,width);
+      trace(-length,0,-kitchen,0);
+      trace(kitchen,0,length,0);
+      if(tier===1)continue;
+      const left=xy(0,-width-.10),right=xy(0,width+.10);
+      for(const q of [left,right])cylinder(batch,...q,y(q),y(q)+.914,.033,.031,'#234941',6);
+      const rail=[up(left,y(left)+.914),up(right,y(right)+.914)];
+      pathTube(batch,rail,.022,'#e1e2d9',4);
+      const net=[up(left,y(left)+.05),up(right,y(right)+.05),rail[1],rail[0]];
+      batch.face(net,'#4e625c');
+      batch.face(net.toReversed(),'#4e625c');
+    }
+  }
+}
+
 export function buildCampus(batch,geo,lamps,obstacles,signs,plantings=[]) {
+  buildXmuSiming(batch,geo,obstacles,signs,plantings);
   historicGroup(batch,geo,lamps,obstacles,signs,plantings);
   lakesideGroup(batch,geo,lamps,obstacles,signs,plantings);
   for(const hall of furongHouses)furongHall(batch,geo,obstacles,hall);
   baichengGate(batch,geo,lamps,obstacles,signs);
   paintOval(batch,yanwuField,8,'#527b51','#3b7192',geo);
   yanwuBallCourts(batch,geo);
-  for(const {width,path} of campusRoads){
-    const rows=path.sections(5.3);
-    const height=(x,z)=>groundY(geo,x,z)+.43;
+  drawLandmarkPart(batch,'演武运动场 · 匹克球场',part=>yanwuPickleball(part,geo));
+  const stageY=stageLevel(geo);
+  for(const {id,width,path} of campusRoads){
+    const atStage=id===300460810;
+    const rows=path.sections(atStage?1.8:5.3);
+    const middle=atStage && path.sample(path.length/2);
+    const meetsSteps=middle && reachesStageSteps(middle.x,middle.z);
+    const height=atStage?(x,z)=>stageLanding(x,z,stageY+(meetsSteps ? .52 : 0),meetsSteps?stageOuterRadius:stageRadius,groundY(geo,x,z)+.43):
+      (x,z)=>groundY(geo,x,z)+.43;
     const paved=width>=4.2;
     ribbon(batch,rows,-width/2,width/2,height,paved?'#6a6e66':'#aca88d',paved?litSurface.streetAsphalt:litSurface.stone,.52);
     if(paved){

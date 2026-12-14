@@ -1,0 +1,416 @@
+[
+  {
+    "id": "education--17--31",
+    "bounds": [
+      -6720,
+      -12227,
+      -6384,
+      -11913
+    ],
+    "maxY": 32,
+    "gardens": [
+      "children",
+      "university",
+      "grove",
+      "child-flower-vine",
+      "child-fish-shoal",
+      "child-dragon-boat",
+      "child-knowledge",
+      "child-beach-market",
+      "child-rainbow",
+      "child-solar",
+      "education-modern",
+      "education-republic"
+    ]
+  },
+  {
+    "id": "education--17--30",
+    "bounds": [
+      -6664,
+      -11998,
+      -6525,
+      -11894
+    ],
+    "maxY": 32,
+    "gardens": [
+      "education-tearoom"
+    ]
+  },
+  {
+    "id": "education--16--31",
+    "bounds": [
+      -6432,
+      -12239,
+      -5985,
+      -11988
+    ],
+    "maxY": 32,
+    "gardens": [
+      "adopt",
+      "exam",
+      "timeline",
+      "ancient",
+      "kindness",
+      "education-late-qing",
+      "education-song-qing",
+      "education-qin-tang",
+      "three-teachings",
+      "early-education"
+    ]
+  },
+  {
+    "id": "education--16--30",
+    "bounds": [
+      -6408,
+      -12063,
+      -6057,
+      -11839
+    ],
+    "maxY": 32,
+    "gardens": [
+      "sages",
+      "classic"
+    ]
+  },
+  {
+    "id": "hot-spring--16--29",
+    "bounds": [
+      -6470,
+      -11655,
+      -5977,
+      -11201
+    ],
+    "maxY": 32,
+    "gardens": [
+      "spa",
+      "spa-east",
+      "spa-east-yard"
+    ]
+  },
+  {
+    "id": "hot-spring--16--28",
+    "bounds": [
+      -6340,
+      -11336,
+      -6017,
+      -11057
+    ],
+    "maxY": 32,
+    "gardens": [
+      "spa-villas"
+    ]
+  },
+  {
+    "id": "hot-spring--15--29",
+    "bounds": [
+      -5913,
+      -11588,
+      -5848,
+      -11545
+    ],
+    "maxY": 32,
+    "gardens": [
+      "tea-house"
+    ]
+  },
+  {
+    "id": "main--16--27",
+    "bounds": [
+      -6306,
+      -10389,
+      -6224,
+      -10354
+    ],
+    "maxY": 32,
+    "gardens": [
+      "west-hui"
+    ]
+  },
+  {
+    "id": "main--16--26",
+    "bounds": [
+      -6242,
+      -10309,
+      -6153,
+      -10277
+    ],
+    "maxY": 32,
+    "gardens": [
+      "west-service"
+    ]
+  },
+  {
+    "id": "main--15--29",
+    "bounds": [
+      -5906,
+      -11515,
+      -5533,
+      -11163
+    ],
+    "maxY": 32,
+    "gardens": [
+      "north-flower",
+      "flower-music",
+      "shenyang",
+      "taiwan-fruit",
+      "beijing",
+      "dutch",
+      "uk",
+      "bamboo",
+      "north-wood-court"
+    ]
+  },
+  {
+    "id": "main--15--28",
+    "bounds": [
+      -6035,
+      -11225,
+      -5568,
+      -10764
+    ],
+    "maxY": 32,
+    "gardens": [
+      "france",
+      "singapore",
+      "international-plaza",
+      "dalian",
+      "thailand",
+      "yantai",
+      "chengdu",
+      "nanchang",
+      "jinan",
+      "changsha",
+      "yueyang",
+      "wuhan",
+      "changde",
+      "xian",
+      "korea",
+      "japan",
+      "lithuania",
+      "usa",
+      "morocco",
+      "south-africa",
+      "indonesia",
+      "new-zealand",
+      "malawi",
+      "uruguay",
+      "chongqing",
+      "ningbo",
+      "international-north-terrace",
+      "international-south-edge",
+      "hefei"
+    ]
+  },
+  {
+    "id": "main--15--27",
+    "bounds": [
+      -6021,
+      -10800,
+      -5568,
+      -10368
+    ],
+    "maxY": 32,
+    "gardens": [
+      "trier",
+      "dream",
+      "qingdao",
+      "fern",
+      "net",
+      "macau",
+      "hongkong",
+      "sunrise",
+      "petrified",
+      "music-fountain",
+      "visitor",
+      "stone",
+      "swan"
+    ]
+  },
+  {
+    "id": "main--15--26",
+    "bounds": [
+      -5814,
+      -10385,
+      -5728,
+      -10256
+    ],
+    "maxY": 32,
+    "gardens": [
+      "sky-high"
+    ]
+  },
+  {
+    "id": "main--14--29",
+    "bounds": [
+      -5664,
+      -11376,
+      -5426,
+      -11161
+    ],
+    "maxY": 32,
+    "gardens": [
+      "tianjin",
+      "hebei",
+      "zhengzhou",
+      "lanzhou"
+    ]
+  },
+  {
+    "id": "main--14--28",
+    "bounds": [
+      -5681,
+      -11187,
+      -5238,
+      -10752
+    ],
+    "maxY": 32,
+    "gardens": [
+      "hohhot",
+      "shihezi",
+      "lhasa",
+      "guizhou",
+      "ethnic",
+      "jiangnan",
+      "kunming",
+      "nanning",
+      "beihai",
+      "suzhou",
+      "ecology",
+      "east-pier",
+      "birdwalk",
+      "lovers",
+      "guangzhou",
+      "ethnic-west-courts",
+      "folk-tearoom"
+    ]
+  },
+  {
+    "id": "main--14--27",
+    "bounds": [
+      -5803,
+      -10848,
+      -5252,
+      -10168
+    ],
+    "maxY": 32,
+    "gardens": [
+      "nanjing",
+      "lingnan",
+      "native",
+      "orchid",
+      "shenzhen",
+      "baijuyun",
+      "plaza",
+      "works"
+    ]
+  },
+  {
+    "id": "main--14--26",
+    "bounds": [
+      -5583,
+      -10428,
+      -5272,
+      -10250
+    ],
+    "maxY": 32,
+    "gardens": [
+      "gate-flower",
+      "south-lawn"
+    ]
+  },
+  {
+    "id": "mintai--16--30",
+    "bounds": [
+      -6096,
+      -11887,
+      -5904,
+      -11712
+    ],
+    "maxY": 32,
+    "gardens": [
+      "longyan",
+      "insect"
+    ]
+  },
+  {
+    "id": "mintai--15--30",
+    "bounds": [
+      -5941,
+      -11986,
+      -5550,
+      -11590
+    ],
+    "maxY": 32,
+    "gardens": [
+      "tower",
+      "nanping",
+      "putian",
+      "yuan",
+      "mintai-plaza",
+      "arcade",
+      "quanzhou",
+      "jinmen",
+      "pine",
+      "xiamen",
+      "fuzhou",
+      "mingtai-lawn",
+      "minnan-house"
+    ]
+  },
+  {
+    "id": "mintai--14--30",
+    "bounds": [
+      -5669,
+      -11812,
+      -5497,
+      -11616
+    ],
+    "maxY": 32,
+    "gardens": [
+      "zhangzhou",
+      "mintai-pier"
+    ]
+  },
+  {
+    "id": "ocean--15--31",
+    "bounds": [
+      -5890,
+      -12496,
+      -5664,
+      -12288
+    ],
+    "maxY": 32,
+    "gardens": [
+      "ocean-lawn"
+    ]
+  },
+  {
+    "id": "ocean--14--31",
+    "bounds": [
+      -5616,
+      -12310,
+      -5424,
+      -12113
+    ],
+    "maxY": 32,
+    "gardens": [
+      "ocean-bed"
+    ]
+  },
+  {
+    "id": "west-wood--18--31",
+    "bounds": [
+      -7203,
+      -12226,
+      -6828,
+      -12030
+    ],
+    "maxY": 32,
+    "gardens": [
+      "horticulture",
+      "bougainvillea",
+      "d-museum",
+      "d-shared-lawn"
+    ]
+  }
+]

@@ -1,6 +1,7 @@
-import { cylinder, groundY, litSurface, mix, prism } from './scenery-mesh.js';
+import { groundY, litSurface, prism } from './scenery-mesh.js';
 import { groundPaving, rect, up } from './landmark-forms.js';
-import { pathTube } from './landmark-haicang.js';
+import { drawCultureHalls } from './culture-halls/scenery.js';
+import { drawLandmarkPart, skipLandmarkRegistration } from './landmark-detail.js';
 import { cultureHalls, culturePoint as xy } from './venue-layout.js';
 
 const stone = '#c7c5b9';
@@ -80,53 +81,13 @@ function cultureHall(batch, geo, lights, obstacles, signs, hall, index) {
   obstacles.add(rect(xy, door, front + side * 2.55, 32, 5.1), floor + 5.77);
 }
 
-function passageCanopy(batch, geo, lights, obstacles) {
-  groundPaving(batch, geo, xy, [-156.5, 138.5, -4.55, 22.95], '#bbb9aa');
-  const stations = [-128, -52, 24, 100, 133].map((u, i) => ({
-    u, floor: groundY(geo, ...xy(u, 9.2)), side: i % 2 === 0 ? 1 : -1,
-  }));
-  for (const [i, { u, floor, side }] of stations.entries()) {
-    const mast = p(u, 9.2 + side * 10.9, floor + 29.8);
-    cylinder(batch, mast[0], mast[2], floor - 1.5, mast[1], .52, .21, '#c7ccca', 10);
-    cylinder(batch, mast[0], mast[2], floor - 1.45, floor + .24, .91, .75, '#a6a69d', 10);
-    pathTube(batch, [mast, p(u, 9.2 - side * 9.5, floor + 13.65)], .075, '#b1bebd', 5);
-    obstacles.add(rect(xy, u, 9.2 + side * 10.9, 1.8, 1.8), mast[1]);
-    lights.add(...p(u + .5, 9.2, floor + 13.2), '#f4edd6', 1.28);
-    for (const neighbor of [stations[i - 1], stations[i + 1]]) {
-      if (!neighbor) continue;
-      pathTube(batch, [mast, p(mix(u, neighbor.u, .42), 9.2 + side * 10, mix(floor, neighbor.floor, .42) + 12.66)],
-        .078, '#c3c8c2', 5);
-    }
-  }
-  // The white fabric sags between masts and lifts at alternating corners.
-  for (let span = 0; span < stations.length - 1; span++) {
-    const left = stations[span], right = stations[span + 1];
-    const point = (s, t) => {
-      const across = 2 * t - 1;
-      const lift = 2.2 * across * mix(left.side, right.side, s);
-      const y = mix(left.floor, right.floor, s) + 13.9 + lift - 1.75 * Math.sin(s * Math.PI) + 1.25 * across ** 2;
-      return p(mix(left.u, right.u, s), 9.2 + across * (9.7 - 1.5 * Math.sin(s * Math.PI)), y);
-    };
-    for (let i = 0; i < 12; i++) {
-      const a = i / 12, b = (i + 1) / 12;
-      for (let j = 0; j < 4; j++) {
-        const s = j / 4, t = (j + 1) / 4;
-        batch.top([point(a, s), point(b, s), point(b, t), point(a, t)],
-          j === 1 || j === 2 ? '#d9dcd4' : '#d1d4ca');
-      }
-    }
-    for (const side of [0, 1]) {
-      const edge = Array.from({ length: 13 }, (_, i) => point(i / 12, side));
-      pathTube(batch, edge, .112, '#aebcbc', 5);
-    }
-    obstacles.add(rect(xy, (left.u + right.u) / 2, 9.2, right.u - left.u, 19.4),
-      Math.max(left.floor, right.floor) + 17.4);
-  }
-}
-
 export function buildCultureCentre(batch, geo, lights, obstacles, signs) {
-  groundPaving(batch, geo, xy, [118, 131.5, -123, 126], '#a9a99d');
-  for (const [index, hall] of cultureHalls.entries())
-    cultureHall(batch, geo, lights, obstacles, signs, hall, index);
-  passageCanopy(batch, geo, lights, obstacles);
+  drawCultureHalls(batch, geo, obstacles, signs);
+  drawLandmarkPart(batch,'南排图书馆和文化馆',(mesh,first) => {
+    const safeLights=first ? lights : skipLandmarkRegistration;
+    const safeObstacles=first ? obstacles : skipLandmarkRegistration;
+    const safeSigns=first ? signs : skipLandmarkRegistration;
+    for(let i=2;i<cultureHalls.length;i++)
+      cultureHall(mesh,geo,safeLights,safeObstacles,safeSigns,cultureHalls[i],i);
+  },1.15);
 }

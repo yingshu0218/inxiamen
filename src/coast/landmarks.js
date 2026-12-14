@@ -1,7 +1,7 @@
-import * as THREE from 'three';
 import {cylinder} from '../scenery-mesh.js';
 import {pathTube} from '../landmark-haicang.js';
 import {sections,pointAt,ribbon} from './geometry.js';
+import {fishSeawardFoot,fishLandwardFoot} from './walk-connections.js';
 
 export function pedestrianBridge(batch, feature, ground, lights, obstacles) {
   const fish=feature.id===391904806, frames=sections(feature.points,1.8), span=frames.at(-1).distance;
@@ -26,7 +26,7 @@ export function pedestrianBridge(batch, feature, ground, lights, obstacles) {
     cylinder(batch,f.x,f.z,ground(f.x,f.z),deck(0,0,f)-.2,.67,.93,'#adaea4',8);
   }
   // Stair flights continue away from the traffic on the two recorded approaches.
-  const approaches=fish?[[-693,5762],[-627,5721]]:[[-2810,4940],[-2829,4997]];
+  const approaches=fish?[fishSeawardFoot,fishLandwardFoot]:[[-2810,4940],[-2829,4997]];
   for(const [i,end] of approaches.entries()){
     const f=frames[i?frames.length-1:0], stairs=sections([[f.x,f.z],end],.6);
     const low=ground(...end)+.48, length=stairs.at(-1).distance;
@@ -53,22 +53,13 @@ export function beachWorks(batch,ground,lights) {
   for(const f of [frames[0],frames.at(-1)])lights.add(f.x+3,foot+2.3,f.z,'#ffdaa3',1);
 }
 
-export function wavePlaza(group,batch,ground) {
+export function wavePlaza(batch,ground) {
   const frames=sections([[4364,2859],[4433,2805],[4507,2755],[4571,2712]],5);
   for(let i=1;i<frames.length;i++){
     const pair=frames.slice(i-1,i+1);
     const outline=pair.map(f=>pointAt(f,4.3+1.8*Math.sin(f.distance*.092),ground,.25));
     batch.top([pointAt(pair[0],-3.5,ground,.25),...outline,pointAt(pair[1],-3.5,ground,.25)],'#cfbea3');
   }
-  const canvas=document.createElement('canvas'); canvas.width=1024;canvas.height=128;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#ce4d37';ctx.font='bold 115px sans-serif';
-  ctx.textAlign='center';ctx.textBaseline='middle';
-  Array.from('一国两制统一中国').forEach((c,i)=>ctx.fillText(c,64+i*128,69));
-  const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(106,11),new THREE.MeshStandardMaterial({map,alphaTest:.4,side:THREE.DoubleSide}));
-  mesh.position.set(4476,ground(4476,2684)+6.5,2684);mesh.rotation.y=.60;
-  mesh.name='黄厝 · 海浪平台对岸字牌';group.add(mesh);
-  return map;
 }
 
 export function sandBridge(batch,obstacles){

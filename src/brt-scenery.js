@@ -1,3 +1,4 @@
+import { registerLandmarkDetail, skipLandmarkRegistration } from './landmark-detail.js';
 import { alongFrame, offset } from './old-town-layout.js';
 import { ellipse, rect, up } from './landmark-forms.js';
 import { cylinder, groundY, litSurface, MeshBatch, prism } from './scenery-mesh.js';
@@ -23,6 +24,10 @@ function loft(batch, a, b, section, style = 0) {
 function girder(batch, a, b) {
   loft(batch, a, b, ({ half, depth }) => {
     const lip = half + .47, haunch = half * .64, web = half * .52;
+    if(batch.landmarkTier===0)return [
+      [-half,0],[-lip,-.18,blue],[-web,-depth,concrete],
+      [web,-depth,soffit],[lip,-.18,concrete],[half,0,blue],
+    ];
     return [
       [-half, -.011], [-lip, -.10, concrete], [-lip, -.30, blue],
       [-half, -.49 * depth, concrete], [-haunch, -.63 * depth, concrete],
@@ -42,7 +47,9 @@ function parapet(batch, a, b, side, low) {
       [d - .06, .31, '#aeb5ac'], [d - .27, .009, '#9ca8a3'],
     ];
     const curb = [[d + .43, -.13], [d + .43, .16, concrete], [d + .12, .16, '#b6c2bb'], [d + .10, .005, concrete]];
-    const faces = low ? curb : full;
+    const faces = batch.landmarkTier===0 ?
+      [[d+.43,-.13],[d+.43,low?.16:.87,blue],[d,low?.16:.87,concrete],[d,0,concrete]] :
+      low ? curb : full;
     if (side > 0) return faces;
     return faces.map(([x, y], i) => [-x, y, faces[i + 1]?.[2]]).reverse();
   };
@@ -50,6 +57,7 @@ function parapet(batch, a, b, side, low) {
 }
 
 function paint(batch, a, b, loA, hiA, loB, hiB, color) {
+  if(batch.landmarkTier===0)return;
   batch.top([deckPoint(a, loA, .025), deckPoint(a, hiA, .025),
     deckPoint(b, hiB, .025), deckPoint(b, loB, .025)], color);
 }
@@ -58,6 +66,11 @@ function pier(batch, frame, ground, underside, narrow) {
   const y = underside - .21;
   if (y - ground < 1) return;
   const across = narrow ? .81 : 1;
+  if(batch.landmarkTier===0) {
+    prism(batch,rect(frame,0,0,1.58,1.84*across),ground-.43,y-.6,'#a7b5b0');
+    prism(batch,rect(frame,0,0,2.38,3.72*across),y-.6,underside,concrete);
+    return;
+  }
   const profile = [
     [ground - .43, .98, 1.20], [ground + .37, .91, 1.02],
     [ground + (y - ground) * .57, .71, .80], [y - .71, .93, 1.48], [y - .13, 1.15, 1.87],
@@ -86,6 +99,10 @@ function bridgeLamp(batch, lamps, p, side) {
   const d = side * (p.half + .21), reach = side * 1.17;
   const [x,z] = frame(0, d), [lx,lz] = frame(0, d - reach);
   const base = p.y + (p.depth < 1.55 ? .15 : .84);
+  if(batch.landmarkTier===0) {
+    lamps.add(lx,p.y+4.85,lz,'#fff0d8',1.35);
+    return;
+  }
   cylinder(batch, x, z, base, base + .24, .13, .105, concrete, 8);
   cylinder(batch, x, z, base + .19, p.y + 5.02, .068, .050, '#849897', 8);
   prism(batch, rect(frame, 0, d - reach / 2, .09, 1.18), p.y + 4.94, p.y + 5.05, '#92a39e');
@@ -192,11 +209,15 @@ export function buildBrtScenery(parent, geo, material, lamps, obstacles) {
     }
     rows.sort((a,b) => a.s - b.s);
     for (let from = 0; from < path.length; from += 620) {
-      const to = Math.min(path.length, from + 620), batch = new MeshBatch();
-      roadMesh(batch, geo, lamps, obstacles, link, rows, from, to);
-      if (link.turn && to === path.length) turnaround(batch, geo, lamps, obstacles, link);
-      const mesh = batch.finish(parent, material, 'BRT · 箱梁与专用道');
-      mesh.receiveShadow = mesh.castShadow = true;
+      const to = Math.min(path.length, from + 620);
+      // The same samples drive deck width, elevation, obstacles and lamp
+      // positions at all ranges. Expand joints, stripes and posts only nearby.
+      registerLandmarkDetail(parent,material,'BRT · 箱梁与专用道',(batch,first)=>{
+        const lights=first?lamps:skipLandmarkRegistration;
+        const index=first?obstacles:skipLandmarkRegistration;
+        roadMesh(batch,geo,lights,index,link,rows,from,to);
+        if(link.turn && to===path.length)turnaround(batch,geo,lights,index,link);
+      },{scale:.44});
     }
   }
   const { wharfIn, wharfOut, xiahe, qianpu, airport } = brtLinks;

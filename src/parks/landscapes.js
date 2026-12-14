@@ -1,4 +1,6 @@
-import { zhongshan as zs, wuyuan, expo } from './layout.js';
+import { keepWetlandPaths, wetlandPlantingGap } from './east/layout.js';
+import { buildWetlandWaterfront } from './east/scenery.js';
+import { zhongshan as zs, wuyuan } from './layout.js';
 import { cylinder, groundY, randomSource, litSurface, prism } from '../scenery-mesh.js';
 import { localFrame, rect, sweptRoof, up, groundPaving } from '../landmark-forms.js';
 import { measuredPath, ribbon } from '../old-town-layout.js';
@@ -74,7 +76,10 @@ export function buildZhongshanPark(batch,geo,lamps,obstacles,signs,plantings){
 }
 
 export function buildWetland(batch,geo,lamps,obstacles,signs,plantings){
-  walks(batch,geo,wuyuan,plantings);
+  const paths=keepWetlandPaths(wuyuan.paths);
+  const trees=wuyuan.trees.filter(([x,z])=>!wetlandPlantingGap(x,z));
+  walks(batch,geo,{...wuyuan,paths,trees},plantings);
+  buildWetlandWaterfront(batch,geo,plantings);
   const bank=measuredPath(wuyuan.marsh), rng=randomSource(875);
   for(let s=1;s<bank.length;s+=2+rng()*4){
     const p=bank.sample(s);
@@ -126,6 +131,5 @@ function xinglinTower(batch,geo,obstacles) {
   obstacles.add(rect(xy,0,0,25,25),base+56.8);
 }
 export function buildExpo(batch,geo,lamps,obstacles,signs,plantings){
-  walks(batch,geo,expo,plantings);
   xinglinTower(batch,geo,obstacles);
 }

@@ -196,22 +196,8 @@ def fits_neighbors(roof, homes):
 
 
 def landmark_hits(records):
-    check = """
-      import fs from 'node:fs';
-      import {landmarkReserved} from './src/scenery-landmarks.js';
-      import {nanhuBuildingsReserved} from './src/downtown-landmark-layout.js';
-      import {siliReserved} from './src/sili-layout.js';
-      import {airportWorksReserved,airportFrame} from './src/airport-layout.js';
-      import {airportIndustryBuilding} from './src/airport-industry-layout.js';
-      import {runway} from './src/route.js';
-      const frame=airportFrame(runway);
-      const groups=JSON.parse(fs.readFileSync(0,'utf8'));
-      const covered=([x,z])=>landmarkReserved(x,z)||nanhuBuildingsReserved(x,z)||
-        siliReserved(x,z)||airportWorksReserved(frame,x,z)||airportIndustryBuilding(x,z);
-      console.log(JSON.stringify(groups.map(points=>points.some(covered))));
-    """
     result = subprocess.run(
-        ["node", "--input-type=module", "-e", check], input=json.dumps(records),
+        ["node", "tools/island-footprint-reservations.mjs", "--points"], input=json.dumps(records),
         text=True, capture_output=True, check=True, cwd=ROOT,
     )
     return json.loads(result.stdout)
@@ -467,7 +453,7 @@ def main():
     cli.add_argument("--survey", type=Path, default=TOOLS / "data/residential-survey-v2.json")
     cli.add_argument("--reviewed", type=Path, default=TOOLS / "data/residential-reviewed-roofs.json")
     cli.add_argument("--output", type=Path, default=GEO / "residential-blocks.json")
-    cli.add_argument("--coverage", type=Path, default=ROOT / "docs/urban-review/island-residential-coverage.json")
+    cli.add_argument("--coverage", type=Path, help="Optionally write a coverage JSON file")
     args = cli.parse_args()
     land = Polygon(read(GEO / "islands.json")["xiamen"])
     old_town_mask = union(box(*bounds) for bounds in OLD_TOWN)
@@ -526,7 +512,9 @@ def main():
     inventory["source"] = {"openFreeMap": TILE_SNAPSHOT, "overture": RELEASE, "gridMetres": 1000}
     inventory["sourceFeatures"] = len(city)
     inventory["screening"] = dict(screening)
-    args.coverage.write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n")
+    if args.coverage is not None:
+        args.coverage.parent.mkdir(parents=True, exist_ok=True)
+        args.coverage.write_text(json.dumps(inventory, ensure_ascii=False, indent=2) + "\n")
     header = {
         "license": "https://opendatacommons.org/licenses/odbl/1-0/",
         "boundarySource": f"© OpenStreetMap contributors · OpenFreeMap {TILE_SNAPSHOT}; seven pilot boundaries from OSM API 2026-11-25",

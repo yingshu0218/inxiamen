@@ -1,10 +1,21 @@
+import {clockMinute} from './view-clock.js';
+import {updateSeaWeather} from './sea-weather.js';
 import * as THREE from 'three';
+import { snapShadowTarget } from './shadow-placement.js';
+import { createShadowRefresh } from './shadow-refresh.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { clamp, damp } from './flight.js';
 import { createClouds, cloudShadowGLSL, cloudViewGLSL } from './clouds.js';
+import { astronomyDay, advanceCelestialClock, sampleCelestialTime } from './celestial-clock.js';
+import { celestialDiscsGLSL } from './celestial-discs.js';
 import { lakeGeometry } from './inland-water.js';
 
-const RAD = Math.PI / 180;
+import { manualWeather, precipitationAt } from './weather-patterns.js';
+import { weatherModes } from './weather-presets.js';
+import { createLocalPrecipitation } from './local-precipitation.js';
+
+const weatherRenderFields = ['lowCloud', 'midCloud', 'highCloud',
+  'cloudBaseM', 'cloudThicknessM', 'cloudWindX', 'cloudWindZ'];
 const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
@@ -14,66 +25,26 @@ export function clockText(minute) {
   return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
 }
 export function lightPresetMinute(day, preset) {
+  const minute=clockMinute(preset);
+  if(minute!==undefined)return minute;
   if (preset === 'morning') return Math.round(day.sunrise + 165);
   if (preset === 'night') return 20 * 60 + 30;
   if (preset === 'afternoon') return Math.round(day.sunset - 155);
   return Math.round(day.sunset + (preset === 'blue' ? 20 : -45));
 }
+// Keep the existing solar-only query available to scene tools.
 export function solarDay(date = new Date()) {
-  const xiamen = new Date(date.getTime() + 8 * 3600000);
-  const dayOfYear =
-    1 +
-    (Date.UTC(xiamen.getUTCFullYear(), xiamen.getUTCMonth(), xiamen.getUTCDate()) -
-      Date.UTC(xiamen.getUTCFullYear(), 0, 1)) /
-      86400000;
-  const lat = 24.48 * RAD,
-    g = (2 * Math.PI * (dayOfYear - 1)) / 365;
-  const eq =
-    229.18 *
-    (0.000075 +
-      0.001868 * Math.cos(g) -
-      0.032077 * Math.sin(g) -
-      0.014615 * Math.cos(2 * g) -
-      0.040849 * Math.sin(2 * g));
-  const dec =
-    0.006918 -
-    0.399912 * Math.cos(g) +
-    0.070257 * Math.sin(g) -
-    0.006758 * Math.cos(2 * g) +
-    0.000907 * Math.sin(2 * g) -
-    0.002697 * Math.cos(3 * g) +
-    0.00148 * Math.sin(3 * g);
-  const noon = 720 - 4 * (118.125 - 120) - eq;
-  const range =
-    (Math.acos(
-      clamp(
-        (Math.sin(-0.833 * RAD) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec)),
-        -1,
-        1
-      )
-    ) /
-      RAD) *
-    4;
-  return {
-    sunset: noon + range,
-    sunrise: noon - range,
-    direction(minute, out) {
-      const h = ((minute - noon) / 4) * RAD,
-        cd = Math.cos(dec),
-        sd = Math.sin(dec),
-        cl = Math.cos(lat),
-        sl = Math.sin(lat);
-      return out
-        .set(-cd * Math.sin(h), sl * sd + cl * cd * Math.cos(h), -(cl * sd - sl * cd * Math.cos(h)))
-        .normalize();
-    },
-  };
+  const day = astronomyDay(date);
+  return { ...day, direction(minute, out) {
+    return out.copy(sampleCelestialTime(day, minute).sun.direction);
+  } };
 }
 
 const skyModel = `
 uniform sampler2D tDay; uniform sampler2D tDusk; uniform sampler2D tCloud;
 uniform vec3 sunDir; uniform vec3 moonDir; uniform float skyTime; uniform float cloudiness; uniform float mist; uniform float night;
 uniform float dusk; uniform vec3 mistColor;
+uniform bool manualCloudSky;
 const float PI=3.14159265;
 float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float cityDome(vec3 d,vec2 center,float radius){
@@ -92,26 +63,10 @@ float starField(vec2 uv,vec2 grid){
   float area=radius*radius+pixel*pixel*.23;
   return smoothstep(.950,.997,brightness)*exp(-dot(delta,delta)/area)*(radius*radius/area);
 }
-vec3 moonlight(vec3 d){
-  vec3 east=normalize(cross(vec3(0.,1.,0.),moonDir));
-  vec3 up=cross(moonDir,east);
-  vec2 disc=vec2(dot(d,east),dot(d,up))/.0085;
-  float radius=length(disc), angle=length(d-moonDir);
-  vec3 halo=vec3(.08,.15,.28)*exp(-angle*19.)+vec3(.23,.32,.45)*exp(-angle*77.);
-  if(radius<1.15 && dot(d,moonDir)>0.){
-    float edge=1.-smoothstep(.91,1.06,radius);
-    float z=sqrt(max(0.,1.-radius*radius));
-    float phase=smoothstep(-.08,.37,dot(vec3(disc,z),normalize(vec3(-.57,.19,.72))));
-    float maria=.88-.20*exp(-dot(disc-vec2(-.16,.17),disc-vec2(-.16,.17))*19.)
-                   -.13*exp(-dot(disc-vec2(.26,-.23),disc-vec2(.26,-.23))*28.);
-    halo+=edge*mix(vec3(.14,.19,.25),vec3(2.7,2.78,2.65)*maria,phase);
-  }
-  return halo*smoothstep(-.012,.07,moonDir.y);
-}
 vec3 harborSky(vec3 d,float az,float v,float shift,bool showStars){
   float city=min(1.3,cityDome(d,vec2(-3500.,1900.),3900.)+.65*cityDome(d,vec2(-10900.,-3200.),3600.));
   vec2 uv=vec2(fract(az/(2.*PI)+.28+shift),max(.505,v));
-  float cloudLuma=dot(texture2D(tCloud,uv).rgb,vec3(.23,.62,.15));
+  float cloudLuma=manualCloudSky ? 0. : dot(texture2D(tCloud,uv).rgb,vec3(.23,.62,.15));
   float cloudMask=clamp((.22+.95*smoothstep(.11,.62,cloudLuma))*cloudiness+mist*.40,0.,1.);
   cloudMask=mix(cloudMask,.985,smoothstep(.65,.94,cloudiness));
   vec3 sky=mix(vec3(.027,.043,.084),vec3(.003,.009,.028),smoothstep(-.02,.62,d.y));
@@ -120,7 +75,6 @@ vec3 harborSky(vec3 d,float az,float v,float shift,bool showStars){
   if(showStars){
     float stars=starField(vec2(fract(az/(2.*PI)+.5),v),vec2(508.,228.));
     sky+=vec3(.72,.84,1.)*stars*smoothstep(.035,.39,d.y)*pow(1.-cloudMask,2.)*(1.-.47*min(1.,city));
-    sky+=moonlight(d)*(1.-cloudMask*.91);
   }
   return sky;
 }
@@ -157,11 +111,18 @@ vec3 skyRadiance(vec3 d,bool showStars){
   vec3 clearSky=mix(upper,skyline,exp(-7.5*max(0.,d.y)));
   float clearAir=max(.60*(1.-smoothstep(.14,.44,cloudiness)),.94*aloft);
   daylight=mix(daylight,clearSky,clearAir*(1.-dusk*.94)*(1.-mist*.72));
+  if(manualCloudSky){
+    // The volume supplies the visible banks. Keep the sky in the gaps clear
+    // at ground level as well as aloft, including through blue hour.
+    vec3 twilightSky=mix(vec3(.25,.23,.33),vec3(.05,.085,.20),smoothstep(.0,.56,d.y));
+    daylight=mix(clearSky,twilightSky,dusk*.84);
+    daylight+=vec3(.34,.10,.018)*horizon*pow(sunSide,5.)*warm*(1.-dusk);
+  }
   vec3 sky=mix(daylight,nightSky,night);
   float theta=acos(clamp(dot(d,sunDir),-1.,1.));
   float visible=smoothstep(-.021,.015,sunDir.y)*(1.-.76*mist);
   vec3 sunlight=mix(vec3(1.2,.32,.07),vec3(1.36,1.12,.76),smoothstep(-.005,.28,sunDir.y));
-  sky+=sunlight*(3.1*(1.-smoothstep(.0060,.0080,theta))+.60*exp(-theta*17.))*visible;
+  sky+=sunlight*.60*exp(-theta*17.)*visible;
   return mix(sky,mistColor,haze);
 }`;
 
@@ -202,7 +163,10 @@ function waterSlopes() {
       const i = (z * n + x) * 4;
       data[i] = Math.round(127.5 + clamp(sx, -1, 1) * 127.5);
       data[i + 1] = Math.round(127.5 + clamp(sy, -1, 1) * 127.5);
-      data[i + 2] = 128;
+      // The blue mip chain carries E[|slope|²]. Filtered RG alone loses
+      // the spread of subpixel normals before the nonlinear sun highlight.
+      const dx = data[i] / 127.5 - 1, dy = data[i + 1] / 127.5 - 1;
+      data[i + 2] = Math.round(127.5 * (dx * dx + dy * dy));
       data[i + 3] = 255;
     }
   const texture = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
@@ -214,13 +178,46 @@ function waterSlopes() {
   return texture;
 }
 
-export async function createAtmosphere(scene, geo, renderer) {
+// Keep the fragment-depth shader off open water so hardware depth rejection
+// still works there. The two indexed meshes tile the same flat water surface.
+function splitWaterPlane(geo) {
+  const buffers = Array.from({length:2}, () => ({position:[],index:[]}));
+  const size=126000, step=size/40, cell=step/8;
+  const {xmin,xmax,zmin,zmax}=geo.bounds;
+  const coastal=geo.touchesCoast ?? (() => true);
+  function quad(x,z,width,edge){
+    const {position,index}=buffers[edge ? 1 : 0], n=position.length/3;
+    position.push(x,-z,0, x+width,-z,0, x,-z-width,0, x+width,-z-width,0);
+    index.push(n,n+2,n+1,n+1,n+2,n+3);
+  }
+  for(let z=-size/2;z<size/2;z+=step)for(let x=-size/2;x<size/2;x+=step){
+    if(x+step<xmin || x>xmax || z+step<zmin || z>zmax || !coastal(x,z,x+step,z+step)){
+      quad(x,z,step,false);
+      continue;
+    }
+    for(let j=0;j<8;j++)for(let i=0;i<8;i++){
+      const left=x+i*cell, top=z+j*cell;
+      quad(left,top,cell,coastal(left,top,left+cell,top+cell));
+    }
+  }
+  return buffers.map(({position,index})=>{
+    const mesh=new THREE.BufferGeometry();
+    mesh.setAttribute('position',new THREE.Float32BufferAttribute(position,3));
+    mesh.setIndex(index);
+    return mesh;
+  });
+}
+
+export function prepareAtmosphere(scene, renderer) {
   const loader = new THREE.TextureLoader();
-  const [clouds, tex] = await Promise.all([createClouds(scene, renderer), Promise.all(
+  return Promise.all([createClouds(scene, renderer), Promise.all(
     ['marine-gold', 'marine-dusk', 'marine-cloud'].map((name) =>
       loader.loadAsync('/art/' + name + '.webp')
     )
   )]);
+}
+export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmosphere(scene,renderer)) {
+  const [clouds,tex]=await assets;
   for (const t of tex) {
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
@@ -228,7 +225,17 @@ export async function createAtmosphere(scene, geo, renderer) {
     t.minFilter = THREE.LinearFilter;
   }
   tex[0].mapping = THREE.EquirectangularReflectionMapping;
-  scene.environment = tex[0];
+  // Generate before any material binds samplers. Lazy PMREM would run a
+  // nested draw inside the first terrain draw, leaving its three slots in use.
+  let environment;
+  function refreshEnvironment(){
+    const generator = new THREE.PMREMGenerator(renderer);
+    try {
+      environment = generator.fromEquirectangular(tex[0]);
+      scene.environment = environment.texture;
+    } finally { generator.dispose(); }
+  }
+  refreshEnvironment();
   const fog = new THREE.FogExp2(0xb9b4ab, 0.000042);
   scene.fog = fog;
   const uniforms = {
@@ -238,8 +245,13 @@ export async function createAtmosphere(scene, geo, renderer) {
     tCloud: { value: tex[2] },
     sunDir: { value: new THREE.Vector3() },
     moonDir: { value: new THREE.Vector3() },
+    discRadii: { value: new THREE.Vector2() },
+    lunarLightDirection: { value: new THREE.Vector3() },
+    horizonSin: { value: 0 },
+    moonIllumination: { value: 1 },
     skyTime: { value: 0 },
     cloudiness: { value: 0.36 },
+    manualCloudSky: { value: false },
     mist: { value: 0.12 },
     night: { value: 0 },
     dusk: { value: 0 },
@@ -255,11 +267,11 @@ export async function createAtmosphere(scene, geo, renderer) {
       vertexShader:
         'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:
-        skyModel + cloudViewGLSL +
+        skyModel + cloudViewGLSL + celestialDiscsGLSL +
         `varying vec3 d;void main(){
     vec3 ray=normalize(d);
     float shafts=texture2D(cloudDepth,airUV(ray)).g;
-    gl_FragColor=vec4(skyRadiance(ray,true)+airBeamColor(sunDir)*shafts,1.);
+    gl_FragColor=vec4(skyRadiance(ray,true)+stormGlow(cameraPosition,ray)+celestialRadiance(ray)+airBeamColor(sunDir)*shafts,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     }`,
@@ -276,29 +288,40 @@ export async function createAtmosphere(scene, geo, renderer) {
     urbanSurface: { value: geo.urbanSurface },
     urbanBounds: { value: geo.urbanBounds },
     chartBounds: { value: new THREE.Vector4(xmin, zmin, xmax - xmin, zmax - zmin) },
+    waveDrift: {value:new THREE.Vector2()},
+    bridgeGain: {value:1},
     rough: { value: 0.5 },
     fogDensity: { value: 0 },
     waves: { value: waterSlopes() },
   };
   const waterSky = `
-    vec3 reflectedSky(vec3 point, vec3 ray) {
+    vec3 reflectedSky(vec3 point, vec3 ray, float slopeVariance) {
       ray.y=max(.009,ray.y);
+      if(manualCloudSky && cloudiness<=0.)return skyRadiance(ray,false);
       float range=min(46000.,(airBase+airHeight*.32-point.y)/max(.012,ray.y));
-      vec2 uv=airUV(normalize(point+ray*range-cloudEye));
+      vec3 hit=point+ray*range-cloudEye, look=normalize(hit);
+      vec2 uv=airUV(look);
       // Filter the premultiplied cloud radiance and coverage together. The azimuth
       // wraps at one turn, so a derivative across that seam takes the shorter arc.
       vec2 dx=dFdx(uv),dy=dFdy(uv);
       dx.x-=round(dx.x); dy.x-=round(dy.x);
       vec2 size=vec2(textureSize(cloudLight,0));
       float footprint=max(length(dx*size),length(dy*size));
-      float lod=log2(max(1.,sqrt(footprint*footprint+2.25)));
+      // Neighbouring pixel centres can agree even when many different wave
+      // normals fall inside each pixel. Project their angular spread into the
+      // focused cloud panorama, including the grazing water-to-cloud path.
+      float warpScale=sqrt(1.-focusWarp*focusWarp)/(1.-focusWarp*dot(look,cloudFocus));
+      float cone=min(.20,2.*sqrt(slopeVariance)*range/max(1.,length(hit))/max(.20,ray.y));
+      float radius=.60*size.y/PI*warpScale*cone;
+      float lod=log2(max(1.,sqrt(footprint*footprint+radius*radius+2.25)));
       vec4 clouds=textureLod(cloudLight,uv,lod);
-      return skyRadiance(ray,false)*(1.-clouds.a)+3.*clouds.rgb;
+      return skyRadiance(ray,false)*(1.-clouds.a)+3.*clouds.rgb+stormGlow(point,ray);
     }`;
   const smallScreen = matchMedia('(pointer:coarse)').matches;
   const mirrorWidth = smallScreen ? 336 : 640, mirrorHeight = smallScreen ? 240 : 390;
   waterUniforms.mirrorTexel = {value: new THREE.Vector2(1/mirrorWidth,1/mirrorHeight)};
-  const sea = new Reflector(new THREE.PlaneGeometry(126000, 126000), {
+  const [offshoreGeometry, shoreGeometry] = splitWaterPlane(geo);
+  const sea = new Reflector(offshoreGeometry, {
     textureWidth: mirrorWidth,
     textureHeight: mirrorHeight,
     multisample: 0,
@@ -311,10 +334,10 @@ export async function createAtmosphere(scene, geo, renderer) {
       fragmentShader:
         skyModel + cloudViewGLSL + cloudShadowGLSL + waterSky +
         `
-    varying vec3 wp; varying vec4 mirrorCoord; uniform sampler2D tDiffuse; uniform sampler2D shoreMap; uniform sampler2D waves; uniform vec4 chartBounds; uniform float rough; uniform float fogDensity;
+    varying vec3 wp; varying vec4 mirrorCoord; uniform float moonIllumination; uniform sampler2D tDiffuse; uniform sampler2D shoreMap; uniform sampler2D waves; uniform vec2 waveDrift; uniform vec4 chartBounds; uniform float rough; uniform float fogDensity;
     uniform sampler2D urbanSurface; uniform vec4 urbanBounds;
     float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);}
-    uniform vec2 mirrorTexel; uniform mat4 textureMatrix;
+    uniform vec2 mirrorTexel; uniform mat4 textureMatrix; uniform float bridgeGain;
     // Integrate a rough reflection over its footprint. All taps share one slowly
     // advecting swell; a subpixel cable or window keeps its energy when it moves.
     vec4 harborReflection(vec2 uv,vec2 along,float radius,float lod){
@@ -339,6 +362,15 @@ export async function createAtmosphere(scene, geo, renderer) {
       // Let the opaque bank hide the plane: an oblique ray under the bank
       // intersects water at a different XZ than the terrain mask above it.
       if(waterClass>.76)discard;
+      vec2 regionUV=(p-chartBounds.xy)/chartBounds.zw;
+      float shore=(128.-texture2D(shoreMap,clamp(vec2(regionUV.x,1.-regionUV.y),0.,1.)).r*255.)*2.;
+      if(any(lessThan(regionUV,vec2(0.)))||any(greaterThan(regionUV,vec2(1.))))shore=1000.;
+      #ifdef COASTAL_WATER
+        float shoreFootprint=fwidth(shore);
+        if(shore < -32.-min(100.,.5*shoreFootprint) && hydro.a>=.90)discard;
+      #else
+        if(shore < -32. && hydro.a>=.90)discard;
+      #endif
       float sheltered=hydro.a<.90 ? 1. : 0.;
       // The ferry basin is behind a vertical seawall. Swell and breaking surf
       // fade towards the berths, while the exposed side of the strait stays open.
@@ -346,25 +378,39 @@ export async function createAtmosphere(scene, geo, renderer) {
       float alongQuay=clamp(dot(p-quayStart,quaySpan)/dot(quaySpan,quaySpan),0.,1.);
       float berthWater=1.-smoothstep(65.,222.,length(p-quayStart-alongQuay*quaySpan));
       sheltered=max(sheltered,.94*berthWater);
+      #ifdef COASTAL_WATER
+      // Resolve the shore material against colour from the water beneath it.
+      // At altitude a 0.5 m sand lip and the sea can share a depth code. Only
+      // the depth of this overlap is separated; wave and reflection rays
+      // still use the original water plane, including inside the coastal pixel.
+      float coastOverlap=(1.-smoothstep(50.,110.,abs(shore)))*(1.-sheltered);
+      float depthGuard=coastOverlap*smoothstep(350.,1600.,cameraPosition.y);
+      gl_FragDepth=min(1.,gl_FragCoord.z+depthGuard*(8./16777216.));
+      #endif
       float t=skyTime, detail=1.-smoothstep(1300.,11000.,dist);
+      float metresPerPixel=max(length(dFdx(p)),length(dFdy(p)));
+      // Cover the slant footprint as the view opens out. The coarse end
+      // spans 1.32 times the ordinary mip footprint; close ripples retain it.
+      float waveBias=.40*smoothstep(4.,38.,metresPerPixel);
       float waveGroup=noise2(p*.0027+vec2(t*.003,-t*.002));
-      vec2 w0=texture2D(waves,p*.00091+vec2(t*.00053,-t*.00033)).rg*2.-1.;
-      vec2 w1=texture2D(waves,p*.0058+vec2(t*.0031,t*.0022)+w0*.05).rg*2.-1.;
-      vec2 w2=texture2D(waves,mat2(.71,.70,-.70,.71)*p*.018+vec2(-t*.006,t*.004)).rg*2.-1.;
-      vec2 slope=(w0*.105+w1*.084+w2*(.036*detail))*rough*(.78+.44*waveGroup)*mix(1.,.39,sheltered);
+      vec3 band0=texture2D(waves,(p+waveDrift)*.00091+vec2(t*.00053,-t*.00033),waveBias).rgb;
+      vec2 w0=band0.rg*2.-1.;
+      vec3 band1=texture2D(waves,(p+waveDrift)*.0058+vec2(t*.0031,t*.0022)+w0*.05,waveBias).rgb;
+      vec3 band2=texture2D(waves,mat2(.71,.70,-.70,.71)*p*.018+vec2(-t*.006,t*.004),waveBias).rgb;
+      vec2 w1=band1.rg*2.-1.,w2=band2.rg*2.-1.;
+      vec3 amplitude=vec3(.105,.084,.036*detail)*rough*(.78+.44*waveGroup)*mix(1.,.39,sheltered);
+      vec2 slope=w0*amplitude.x+w1*amplitude.y+w2*amplitude.z;
+      vec3 unresolved=max(vec3(0.),2.*vec3(band0.b,band1.b,band2.b)-vec3(dot(w0,w0),dot(w1,w1),dot(w2,w2)));
+      float componentVariance=.5*dot(unresolved,amplitude*amplitude);
       vec3 normal=normalize(vec3(slope.x,1.,slope.y));
       vec3 reflected=reflect(-viewDir,normal); reflected.y=max(.009,reflected.y);
       float fr=.045+.71*pow(1.-clamp(dot(viewDir,normal),0.,1.),3.8);
-      vec2 regionUV=(p-chartBounds.xy)/chartBounds.zw;
-      float shore=(128.-texture2D(shoreMap,clamp(vec2(regionUV.x,1.-regionUV.y),0.,1.)).r*255.)*2.;
-      if(any(lessThan(regionUV,vec2(0.)))||any(greaterThan(regionUV,vec2(1.))))shore=1000.;
-      if(shore< -32. && hydro.a>=.90)discard;
       float shallow=1.-smoothstep(10.,285.,shore);
       float daylight=1.-night*.93;
       vec3 base=mix(vec3(.013,.061,.073),vec3(.069,.19,.15),shallow*.67)*daylight;
       base=mix(base,vec3(.033,.103,.091)*daylight,sheltered*.88);
       base*=.90+.15*waveGroup;
-      vec3 sky=reflectedSky(wp,reflected);
+      vec3 sky=reflectedSky(wp,reflected,componentVariance);
       float direct=directSunAt(wp);
       base*=mix(.66,1.08,direct);
       vec2 proj=mirrorCoord.xy/mirrorCoord.w;
@@ -381,9 +427,15 @@ export async function createAtmosphere(scene, geo, renderer) {
       // The capture is over transparent black. Its filtered colour already contains coverage.
       sky=sky*(1.-edge*mirror.a)+mirror.rgb*edge;
       vec3 col=base*(1.-fr)+sky*fr;
-      col+=max(mirror.rgb-vec3(.075),vec3(0.))*edge*night*.092*(.91+waveGroup*.16);
+      // Use filtered, visible windows and fixtures as sources for the lake,
+      // ferry terminals and east coast. No second light map or screen pass.
+      float sheen=(.12+.09*sheltered)*(1.-.49*mist);
+      float streak=.73+.38*waveGroup+.22*dot(mirrorSwell,radial);
+      col+=max(mirror.rgb-vec3(.057),vec3(0.))*edge*night*sheen*clamp(streak,.48,1.38);
       vec3 halfDir=normalize(viewDir+sunDir);
-      float shiny=pow(max(dot(normal,halfDir),0.),mix(570.,1100.,detail));
+      float gloss=mix(570.,1100.,detail);
+      float concentration=1./(1.+.55*gloss*componentVariance);
+      float shiny=concentration*pow(max(dot(normal,halfDir),0.),gloss*concentration);
       float gleam=shiny*(.53+.68*waveGroup)*smoothstep(-.02,.035,sunDir.y);
       col+=vec3(1.72,.81,.30)*gleam*(1.22-.57*mist)*direct*direct;
       float airPath=(1.-exp(-dist*.00021))*texture2D(cloudDepth,airUV(-viewDir)).g;
@@ -398,19 +450,29 @@ export async function createAtmosphere(scene, geo, renderer) {
                     +harborGlint(vec3(-5764.,10.,2519.),glintNormal,viewDir)
                     +harborGlint(vec3(-5532.,7.,2840.),glintNormal,viewDir);
         if(p.y< -300. && p.y> -3900. && p.x> -7850. && p.x< -3600.)
-          harbor+=harborGlint(vec3(-6038.,65.,-1904.),glintNormal,viewDir)
+          harbor+=bridgeGain*(harborGlint(vec3(-6038.,65.,-1904.),glintNormal,viewDir)
                  +harborGlint(vec3(-5390.,65.,-1889.),glintNormal,viewDir)
-                 +.63*harborGlint(vec3(-5714.,57.,-1897.),glintNormal,viewDir);
-        col+=vec3(.91,.40,.13)*harbor*night*(.51+.37*waveGroup);
+                 +.63*harborGlint(vec3(-5714.,57.,-1897.),glintNormal,viewDir));
+        // Limit the painted harbor glints where the mirror already shows a lamp.
+        float reflectedLight=max(max(mirror.r,mirror.g),mirror.b)*edge;
+        col+=vec3(.91,.40,.13)*harbor*night*(.51+.37*waveGroup)
+             *(1.-.82*smoothstep(.08,.70,reflectedLight))*(1.-.74*mist);
         vec3 lunarHalf=normalize(viewDir+moonDir);
         float lunar=pow(max(dot(glintNormal,lunarHalf),0.),mix(365.,565.,detail));
-        col+=vec3(.67,.82,1.0)*lunar*night*smoothstep(.0,.10,moonDir.y)
+        col+=vec3(.67,.82,1.0)*lunar*night*moonIllumination*smoothstep(.0,.10,moonDir.y)
              *(1.-.80*cloudiness)*(1.-.83*mist)*(.69+.34*waveGroup);
         col+=vec3(.001,.0025,.005)*night*(.6+waveGroup);
       }
+      #ifdef COASTAL_WATER
       float swell=shore*.37+2.1*sin(p.x*.041+p.y*.024)+t*.72+3.4*noise2(p*.074);
-      float crest=pow(.5+.5*cos(swell),8.)*smoothstep(.29,.71,noise2(p*.081+w0*.58));
+      // A sharp breaker repeats every 17 m along the shore normal. Retain
+      // its mean radiance when several bright and dark intervals share a pixel.
+      float phaseSpan=.37*shoreFootprint+2.1*fwidth(dot(p,vec2(.041,.024)));
+      float peak=mix(pow(.5+.5*cos(swell),8.),.1963806,smoothstep(.6,4.,phaseSpan));
+      float breaks=mix(smoothstep(.29,.71,noise2(p*.081+w0*.58)),.5,smoothstep(.45,1.6,.081*metresPerPixel));
+      float crest=peak*breaks;
       col+=vec3(.22,.31,.285)*crest*(1.-smoothstep(2.5,32.,shore))*(1.-sheltered)*(.36+detail*.52)*daylight;
+      #endif
       float haze=1.-exp(-pow(dist*fogDensity*.87,1.52));
       col=mix(col,mistColor,clamp(haze,0.,.94));
       float highHorizon=smoothstep(800.,2300.,cameraPosition.y)*smoothstep(28000.,50000.,dist);
@@ -422,6 +484,18 @@ export async function createAtmosphere(scene, geo, renderer) {
     },
   });
   Object.assign(sea.material.uniforms, waterUniforms);
+  const coastalWater = new THREE.ShaderMaterial({
+    name:'岸带水面', uniforms:sea.material.uniforms, defines:{COASTAL_WATER:1},
+    vertexShader:sea.material.vertexShader, fragmentShader:sea.material.fragmentShader,
+  });
+  // Hiding the parent for the mirror pass hides both disjoint water meshes.
+  // The land outside the blending strip has already filled the depth buffer.
+  // Finish the water and its blended bank before submitting the city, so hills
+  // and banks occlude buildings in both the main view and the mirror.
+  sea.renderOrder=-3;
+  const shoreWater=new THREE.Mesh(shoreGeometry,coastalWater);
+  shoreWater.renderOrder=-2;
+  sea.add(shoreWater);
   const mirrorTexture = sea.getRenderTarget().texture;
   mirrorTexture.generateMipmaps = true;
   mirrorTexture.minFilter = THREE.LinearMipmapLinearFilter;
@@ -435,9 +509,9 @@ export async function createAtmosphere(scene, geo, renderer) {
     vertexShader: `varying vec3 wp;
       void main(){vec4 w=modelMatrix*vec4(position,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: skyModel + cloudViewGLSL + cloudShadowGLSL + waterSky + `
-      varying vec3 wp;uniform sampler2D waves;uniform float rough;uniform float fogDensity;
+      varying vec3 wp;uniform sampler2D waves; uniform vec2 waveDrift;uniform float rough;uniform float fogDensity;
       void main(){
-        vec2 uv=wp.xz*.0033;
+        vec2 uv=(wp.xz+waveDrift*.42)*.0033;
         vec2 ripples=texture2D(waves,uv+skyTime*vec2(.00087,-.00051)).rg*2.-1.;
         vec2 fine=texture2D(waves,uv*4.5+skyTime*vec2(-.0027,.0021)).rg*2.-1.;
         vec2 slope=(ripples*.061+fine*.029)*rough;
@@ -445,7 +519,7 @@ export async function createAtmosphere(scene, geo, renderer) {
         float fr=.065+.63*pow(1.-clamp(dot(viewDir,n),0.,1.),3.);
         float sun=directSunAt(wp);
         vec3 deep=vec3(.027,.086,.071)*(1.-night*.95)*(.66+.39*sun);
-        vec3 col=mix(deep,reflectedSky(wp,reflect(-viewDir,n)),fr);
+        vec3 col=mix(deep,reflectedSky(wp,reflect(-viewDir,n),0.),fr);
         float shine=pow(max(0.,dot(n,normalize(viewDir+sunDir))),860.);
         col+=vec3(1.4,.83,.42)*shine*sun*smoothstep(-.01,.055,sunDir.y);
         float dist=distance(wp,cameraPosition);
@@ -461,19 +535,29 @@ export async function createAtmosphere(scene, geo, renderer) {
     clearColor = new THREE.Color(),
     lastMirrorPos = new THREE.Vector3();
   const lastMirrorRotation = new THREE.Quaternion();
+  let mirrorFrames=0,mirrorPasses=0;
   let lastMirror = -1,
-    mirrorMinute = -2000;
+    mirrorMinute = -2000, mirrorAspect=0, mirrorFov=0;
   sea.onBeforeRender = function (r, s, c) {
+    mirrorFrames++;
     const time = uniforms.skyTime.value,
       changedTime = Math.abs(state.minute - mirrorMinute) > 1;
-    if (
-      !changedTime &&
-      time >= lastMirror &&
-      time - lastMirror < (smallScreen ? 1/15 : 1/24) &&
-      lastMirrorPos.distanceToSquared(c.position) < .0225 &&
-      lastMirrorRotation.angleTo(c.quaternion) < .00035
-    )
-      return;
+    // Reflections are projected in world space with the previous capture's
+    // matrix. Refresh immediately on a cut, and as soon as parallax is visible.
+    const altitude = THREE.MathUtils.smoothstep(c.position.y, 900, 4200);
+    const dist2=lastMirrorPos.distanceToSquared(c.position);
+    const rotation=lastMirrorRotation.angleTo(c.quaternion);
+    const still=dist2<.0001 && rotation<.00001;
+    // At 5.2 km, 65 m of lateral travel shifts the reflection of a
+    // 200 m tower by under half a texel on the 640 px mirror. Refresh
+    // immediately for cuts, zoom, rapid turns and low-level parallax.
+    const travel = .15 + 65 * altitude;
+    const interval=still ? 1/12+altitude*.07 : (smallScreen ? 1/15 : 1/24) + altitude*.107;
+    // A changed frustum needs a new projection even at a stationary eye.
+    if (!changedTime && mirrorAspect===c.aspect && mirrorFov===c.fov && time >= lastMirror &&
+        time - lastMirror < interval && dist2 < travel*travel && rotation < .00035 + altitude*.006) return;
+    mirrorPasses++;
+    mirrorAspect=c.aspect; mirrorFov=c.fov;
     lastMirror = time;
     mirrorMinute = state.minute;
     lastMirrorPos.copy(c.position);
@@ -497,7 +581,8 @@ export async function createAtmosphere(scene, geo, renderer) {
   const sun = new THREE.DirectionalLight(0xffddae, 2.42);
   scene.add(sun, sun.target);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  const shadowSize = navigator.hardwareConcurrency <= 4 ? 1024 : 2048;
+  sun.shadow.mapSize.set(shadowSize, shadowSize);
   Object.assign(sun.shadow.camera, {
     left: -1550,
     right: 1550,
@@ -507,23 +592,16 @@ export async function createAtmosphere(scene, geo, renderer) {
     far: 10200,
   });
   sun.shadow.camera.updateProjectionMatrix();
-  sun.shadow.bias = -0.00012;
-  sun.shadow.normalBias = 0.55;
+  sun.shadow.bias = -0.000045;
+  sun.shadow.normalBias = 0.30;
   renderer.shadowMap.autoUpdate = false;
+  const shadowDue = createShadowRefresh();
   let previousShadow = -1,
     shadowMinute = -2000;
-  const rainCount = 560,
-    rainPositions = new Float32Array(rainCount * 6);
-  const rainGeometry = new THREE.BufferGeometry();
-  rainGeometry.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
-  const rain = new THREE.LineSegments(
-    rainGeometry,
-    new THREE.LineBasicMaterial({ color: 0xced6d7, transparent: true, opacity: 0, depthWrite: false })
-  );
-  rain.frustumCulled = false;
-  scene.add(rain);
-  const seeds = Float32Array.from({ length: rainCount * 3 }, () => Math.random());
-  const day = solarDay(),
+  const precipitation = createLocalPrecipitation(scene);
+  const { rain } = precipitation;
+  clouds.view.stormStrike.value = precipitation.strike;
+  const day = astronomyDay(),
     warmFog = new THREE.Color(0xd1b8aa),
     dayFog = new THREE.Color(0xacbfc6),
     nightFog = new THREE.Color(0x313b52),
@@ -541,40 +619,42 @@ export async function createAtmosphere(scene, geo, renderer) {
     rain: 0,
     wind: { x: 0.88, z: -0.48 },
     darkness: 0,
+    bridgeGain: waterUniforms.bridgeGain,
     weather: '晴间多云',
+    weatherSnapshot: null,
+    lowCloud: null, midCloud: null, highCloud: null,
+    cloudBaseM: null, cloudThicknessM: null, cloudWindX: null, cloudWindZ: null,
   };
-  function update(dt, camera, aircraft, viewer) {
+  function setWeatherSnapshot(snapshot) {
+    state.weatherSnapshot = snapshot;
+  }
+  let lastWeatherMode, weatherStart = 0;
+  function update(dt, camera, aircraft, viewer, overview,region=geo) {
     state.time += dt;
-    state.minute = (state.minute + (dt * state.rate) / 60) % 1440;
+    const celestial = advanceCelestialClock(state, dt);
     const m = state.time;
     const weatherWave = 0.5 + 0.33 * Math.sin(m / 127 - 0.9) + 0.17 * Math.sin(m / 57 + 0.6);
-    let cloud = 0.21 + weatherWave * 0.69,
-      mist = 0.052 + weatherWave ** 2 * 0.52,
-      rainAmt = smooth(0.77, 0.99, weatherWave) * 0.8;
-    if (state.mode === 'clear') {
-      cloud = 0.12;
-      mist = 0.045;
-      rainAmt = 0;
+    const mode = state.mode, preset = manualWeather[mode];
+    const forecast = mode === 'live' ? state.weatherSnapshot?.weather : null;
+    const weather = preset ?? forecast;
+    const switchedMode = mode !== lastWeatherMode;
+    if (switchedMode || m < weatherStart) weatherStart = m;
+    lastWeatherMode = mode;
+    const naturalRain = mode === 'live' ? 0 : smooth(.77, .99, weatherWave) * .8;
+    const { rain:rainAmt, flash } = precipitationAt(mode, weather, m - weatherStart, naturalRain);
+    const cloud = weather?.cloud ?? (mode === 'live' ? .49 : .21 + weatherWave * .69);
+    let mist = weather?.mist ?? (mode === 'live' ? .12 : .052 + weatherWave ** 2 * .52);
+    if (mode === 'rain' || mode === 'thunderstorm') mist += .23 * rainAmt;
+    const regionalClouds = preset?.lowCloud != null || !!forecast;
+    const cloudBoundary = !!forecast && (cloud === 0 || state.cloud === 0);
+    for (const field of weatherRenderFields) {
+      const target = weather?.[field] ?? null;
+      state[field] = preset || switchedMode || cloudBoundary || target === null || state[field] === null ? target : damp(state[field], target, .35, dt);
     }
-    if (state.mode === 'cumulus') {
-      cloud = .49;
-      mist = .12;
-      rainAmt = 0;
-    }
-    if (state.mode === 'mist') {
-      cloud = 0.59;
-      mist = 0.85;
-      rainAmt = 0;
-    }
-    if (state.mode === 'rain') {
-      cloud = 0.96;
-      mist = 0.67;
-      rainAmt = 0.93;
-    }
-    state.cloud = damp(state.cloud, cloud, 0.22, dt);
-    state.mist = damp(state.mist, mist, 0.17, dt);
-    state.rain = damp(state.rain, rainAmt, 0.2, dt);
-    state.weather =
+    state.cloud = preset || cloudBoundary || (forecast && switchedMode) ? cloud : damp(state.cloud, cloud, 0.22, dt);
+    state.mist = preset ? mist : damp(state.mist, mist, 0.17, dt);
+    state.rain = preset || forecast ? rainAmt : damp(state.rain, rainAmt, 0.2, dt);
+    state.weather = (preset ? weatherModes[mode] : weather?.label) ?? (state.mode === 'live' ? '演示 · 晴间多云' :
       state.rain > 0.25
         ? '海上阵雨'
         : state.mist > 0.44
@@ -583,25 +663,28 @@ export async function createAtmosphere(scene, geo, renderer) {
             ? '多云'
             : state.cloud < 0.24
               ? '晴朗'
-              : '晴间多云';
-    state.wind.x = (0.65 + 0.48 * Math.sin(m / 76)) * (1 + state.rain * 1.8);
-    state.wind.z = (-0.46 + 0.36 * Math.sin(m / 92)) * (1 + state.rain * 1.4);
-    const sd = day.direction(state.minute, uniforms.sunDir.value),
-      night = 1 - smooth(-0.19, -0.006, sd.y);
-    const lunarHour = ((state.minute - day.sunset - 34) / 4) * RAD;
-    const lunarDec = -12 * RAD, lat = 24.48 * RAD;
-    const md = uniforms.moonDir.value.set(
-      -Math.cos(lunarDec) * Math.sin(lunarHour),
-      Math.sin(lat) * Math.sin(lunarDec) + Math.cos(lat) * Math.cos(lunarDec) * Math.cos(lunarHour),
-      Math.sin(lat) * Math.cos(lunarDec) * Math.cos(lunarHour) - Math.cos(lat) * Math.sin(lunarDec)
-    );
-    const moonStrength = night * smooth(-.012,.12,md.y) * (1 - state.cloud * .64) * (1 - state.mist * .68);
+              : '晴间多云');
+    updateSeaWeather(state,waterUniforms.waveDrift.value,dt);
+    const sd = uniforms.sunDir.value.copy(celestial.sun.direction);
+    const moon = celestial.moon, md = uniforms.moonDir.value.copy(moon.direction);
+    const night = 1 - smooth(-.19, -.006, sd.y);
+    uniforms.discRadii.value.set(celestial.sun.angularRadiusRad, moon.angularRadiusRad);
+    uniforms.moonIllumination.value = moon.illuminatedFraction;
+    const phaseCosine = 2 * moon.illuminatedFraction - 1;
+    uniforms.lunarLightDirection.value.copy(moon.brightSideDirection)
+      .multiplyScalar(Math.sqrt(Math.max(0, 1 - phaseCosine * phaseCosine)))
+      .addScaledVector(md, -phaseCosine);
+    const earthRadius = 6371000, height = Math.max(0, camera.position.y - sea.position.y);
+    uniforms.horizonSin.value = -Math.sqrt(height * (2 * earthRadius + height)) / (earthRadius + height);
+    const moonStrength = night * smooth(-.012,.12,md.y) * moon.illuminatedFraction *
+      (1 - state.cloud * .64) * (1 - state.mist * .68);
     const dusk = 1 - smooth(-0.12, 0.12, sd.y),
       gold = 1 - smooth(0.09, 0.4, sd.y);
     state.darkness = 1 - smooth(-0.12, 0.045, sd.y);
-    clouds.update(dt, camera, state, sd, md, night, aircraft.airliner);
+    clouds.update(dt, camera, state, sd, md, night, aircraft?.airliner);
     Object.assign(uniforms.skyTime, { value: m });
     uniforms.cloudiness.value = state.cloud;
+    uniforms.manualCloudSky.value = regionalClouds;
     uniforms.mist.value = state.mist;
     uniforms.night.value = night;
     uniforms.dusk.value = dusk;
@@ -611,49 +694,61 @@ export async function createAtmosphere(scene, geo, renderer) {
       .lerp(blueFog, .82 * Math.exp(-(((sd.y + .085) / .072) ** 2)))
       .lerp(nightFog, night);
     fogTarget.lerp(dayFog, state.mist * 0.35 * (1 - night));
+    precipitation.update(dt, state, camera, clouds.field, flash, region.heightAt);
+    if (flash > 0) fogTarget.offsetHSL(0, 0, .055 * flash);
     fog.color.copy(fogTarget);
     uniforms.mistColor.value.copy(fogTarget);
     fog.density = 0.000072 + state.mist * 0.00019 + state.rain * 0.000058;
-    if (aircraft.airliner) fog.density *= 1 - .56 * smooth(430, 2800, camera.position.y);
+    // A marine fog bank and falling precipitation obscure nearby landmarks below
+    // the layer while a drone above can still see the bank through clearer air.
+    const belowDeck = 1 - smooth(clouds.field.airBase.value, clouds.field.airBase.value + 850, camera.position.y);
+    fog.density += belowDeck * (.00090 * state.rain ** 1.65 + .0013 * smooth(.59,.85,state.mist));
+    if (aircraft?.airliner) fog.density *= 1 - .56 * smooth(430, 2800, camera.position.y);
+    if (overview) fog.density *= 1 - .74 * smooth(650, 4600, camera.position.y);
     waterUniforms.fogDensity.value = fog.density;
-    waterUniforms.rough.value = 0.9 + state.cloud * 0.4 + state.rain * 0.52;
+    waterUniforms.rough.value = state.seaState;
     sun.color.setRGB(1 - .53 * night, 0.94 - 0.35 * gold + .09 * night, 0.82 - 0.47 * gold + .65 * night);
+    const overcast = regionalClouds || state.mode === 'live' ? smooth(.60, .98, state.cloud) : 0;
     sun.intensity =
-      (1.15 + 1.67 * smooth(-0.04, 0.3, sd.y)) * smooth(-0.018, 0.035, sd.y) * (1 - state.rain * 0.62)
+      (1.15 + 1.67 * smooth(-0.04, 0.3, sd.y)) * smooth(-0.018, 0.035, sd.y) * (1 - state.rain * 0.62) * (1 - .52 * overcast)
       + .57 * moonStrength;
     hemi.color.setRGB(0.9 - 0.07 * gold - night * 0.32, 0.96 - 0.07 * gold - night * 0.2, 1.0);
-    hemi.intensity = (1.13 - night * 0.96) * (1 - state.rain * 0.15);
+    hemi.intensity = (1.13 - night * 0.96) * (1 - state.rain * 0.15) + .58 * flash;
     camera.getWorldDirection(forward);
     const x = viewer.x + forward.x * 500,
       z = viewer.z + forward.z * 500;
-    sun.target.position.set(Math.round(x / 16) * 16, geo.heightAt(x, z), Math.round(z / 16) * 16);
+    sun.target.position.set(x, region.heightAt(x, z), z);
     keyDirection.copy(sd).lerp(md, night).normalize();
+    snapShadowTarget(sun.target.position, keyDirection, sun.shadow.camera, sun.shadow.mapSize);
+    sun.shadow.intensity = (.91 - .32 * state.rain - .13 * state.mist) * (1 - .58 * overcast) * smooth(-.015, .14, sd.y)
+      + .28 * moonStrength;
+    sun.shadow.radius = 1 + .55 * state.rain + .30 * gold;
     sun.position.copy(sun.target.position).addScaledVector(keyDirection, 4900);
-    if (m < previousShadow || m - previousShadow > 0.16 || Math.abs(state.minute - shadowMinute) > 0.8) {
+    if (renderer.shadowMap.enabled && shadowDue(performance.now(), camera.position.y - sun.target.position.y,
+        shadowSize <= 1024, aircraft?.playback || 1, m < previousShadow || Math.abs(state.minute - shadowMinute) > .8)) {
       renderer.shadowMap.needsUpdate = true;
       previousShadow = m;
       shadowMinute = state.minute;
     }
     scene.environmentIntensity = (0.63 - night * 0.56) * (1 - state.rain * 0.3);
     sky.position.copy(camera.position);
-    geo.uniforms.night.value = state.darkness;
-    rain.visible = state.rain > 0.035;
-    if (rain.visible) {
-      rain.position.copy(camera.position);
-      rain.material.opacity = state.rain * 0.38;
-      for (let i = 0; i < rainCount; i++) {
-        const j = i * 3,
-          k = i * 6,
-          y = ((((seeds[j + 1] * 60 - m * 24) % 60) + 60) % 60) - 28;
-        const x = (seeds[j] - 0.5) * 75 + Math.sin(seeds[j + 2] * 40) * y * 0.08,
-          z = (seeds[j + 2] - 0.5) * 76;
-        rainPositions.set([x, y, z, x - 0.19, y + 2.5, z + 0.1], k);
-      }
-      rainGeometry.attributes.position.needsUpdate = true;
-    }
+    geo.setNight(state.darkness);
+
   }
   return {
     state,
+    setWeatherSnapshot,
+    releaseTargets() {
+      clouds.invalidate();
+      sea.getRenderTarget().dispose();
+      sun.shadow.dispose();
+      sun.shadow.map=null;
+      environment?.dispose();
+      lastMirror=-1;
+      mirrorMinute=-2000;
+    },
+    refreshEnvironment,
+    mirrorStats:()=>({frames:mirrorFrames,passes:mirrorPasses}),
     clouds,
     update,
     facadeSky: {
@@ -663,6 +758,9 @@ export async function createAtmosphere(scene, geo, renderer) {
     },
     shadeSurfaces: clouds.shadeSurfaces,
     reset() {
+      weatherStart = 0;
+      lastWeatherMode = undefined;
+      state.day = day;
       state.minute = day.sunset - 45;
       state.time = 0;
       state.cloud = 0.37;

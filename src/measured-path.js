@@ -46,6 +46,12 @@ export function measuredPath(points) {
   return { length, sample, nearest, sections };
 }
 
+// Follow a painted lane through the same mitered vertices as its pavement.
+export function offsetLane(path, lateral) {
+  const vertices = path.sections(Number.MAX_VALUE);
+  return measuredPath(vertices.map(p=>[p.x+p.rx*lateral,p.z+p.rz*lateral]));
+}
+
 export function ribbon(batch, rows, left, right, height, color, style = 0, seed = 0) {
   const pair = (p) => [left,right].map(lateral => {
     const x=p.x+lateral*p.rx, z=p.z+lateral*p.rz;

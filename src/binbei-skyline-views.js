@@ -1,0 +1,18 @@
+export const binbeiSkylineViews = [
+  {id:'binbei-jianye-business',name:'建业大厦与中银大厦',aliases:['建业路写字楼','官任商圈','中国银行厦门市分行','建业大厦','中银大厦'],
+    kind:'从湖滨北路南侧看建业裙楼与中银屋顶，沿路可接会堂',
+    x:-4675,z:-5,focusHeight:26,fov:56,portraitFovBoost:20,
+    view:{x:-4775,y:120,z:236},portraitView:{x:-4700,y:169,z:321}},
+  {id:'binbei-yundang-skyline',name:'湖滨北路商务天际线 · 中闽大厦',aliases:['滨北商圈','北岸写字楼','中闽大厦','筼筜湖北岸'],
+    kind:'从筼筜湖回看建业路、官任、人民会堂和中闽大厦',
+    x:-4483,z:-3,focusHeight:54,fov:53,portraitFovBoost:28,
+    view:{x:-4510,y:252,z:631},portraitView:{x:-4410,y:305,z:945},portraitFocus:{x:-4375,y:49,z:-3}},
+  {id:'huwei-pearl-plaza',name:'海上明珠观光塔 · 塔下前场',aliases:['厦门气象塔','狐尾山观景台','气象主题公园','狐尾山气象台'],
+    kind:'从气象路东侧看塔基、球幕影院与观景平台',
+    x:-4569,z:-517,focusHeight:133,fov:55,portraitFovBoost:30,
+    view:{x:-4410,y:191,z:-471},portraitView:{x:-4400,y:219,z:-444}},
+  {id:'binbei-jianye-entrances',name:'建业路 · 两座大厦沿街入口',aliases:['建业路口','中银大厦入口'],
+    kind:'从湖滨北路上方看营业厅雨棚、裙楼退界与临街前场',
+    x:-4690,z:-22,focusHeight:16,fov:72,portraitFovBoost:22,
+    view:{x:-4692,y:64,z:-93},portraitView:{x:-4692,y:116,z:-147}},
+];

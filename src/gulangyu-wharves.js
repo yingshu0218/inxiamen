@@ -232,6 +232,7 @@ function buildPiano(batch,geo,lamps,obstacles,signs) {
     obstacles.add(rect(hall,0,0,length,16.2),level+4.42+lift);
   }
   berthSign(signs,xy,32,8.24,level+2.25,12.6,1.52,'钢琴码头');
+  signs.push({label:'钢琴码头',a:xy(9.5,-7.69),b:xy(-9.5,-7.69),y:level+2.04,height:1.36});
   for (const [shore,float] of plan.piano.gangways) gangway(batch,obstacles,shore,float,level,3.05,true);
   for (const ring of plan.piano.pontoons) {
     const f = footprintFrame(ring,angle);

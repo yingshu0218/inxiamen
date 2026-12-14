@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "五缘湾运动馆东侧露天停车通道",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "originalCapture": ["2025-01-19"],
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?f=json&geometry=118.182982612132%2C24.530252025202522&geometryType=esriGeometryPoint&sr=4326&layers=all&tolerance=0&returnGeometry=false&mapExtent=118.180982612132%2C24.528252025202523%2C118.18498261213199%2C24.53225202520252&imageDisplay=1500%2C1500%2C96",
+    "operator": "https://www.xmtycyjt.com/industrychangguan.html",
+    "roadReference": "src/neighborhood-road-survey.json",
+    "coverageXZ": [5852.5, -5577.5, 5890, -5529.5],
+    "imagery": "Vantor 0.34 m 原拍可辨运动馆东侧露天车道、车位、树冠和独立馆顶。旧环对应地面通道和树冠。XM-003 的缘通路西侧场馆入口在疑点西侧收口，另一端是泗水道地块入口，两端之间没有公共穿行路。"
+  },
+  "retire": [
+    {
+      "rings": [[[5869.5, -5529.5], [5876, -5531.5], [5877, -5539], [5871, -5564], [5889.5, -5571], [5890, -5577.5], [5857, -5577.5], [5852.5, -5576.5], [5852.5, -5570], [5863, -5530]]],
+      "keep": [],
+      "wayIds": [270297780],
+      "reason": "5324 近景格 5_-6 第 44 条（零基）、道路联调版 5374 第 37 条。20.8 米旧普通楼环全落在露天通道和绿化，原照可见车位及车辆。西侧有独立白顶馆体，东南侧有独立建筑。"
+    }
+  ],
+  "buildings": []
+}

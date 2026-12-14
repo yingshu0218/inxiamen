@@ -1,0 +1,224 @@
+{
+  "version": 1,
+  "district": "思明、湖里",
+  "label": "校园露天运动场内六处错误旧楼",
+  "source": {
+    "surveyDate": "2026-12-01",
+    "reference": "docs/acceptance/2026-12-01/xm-019-campus-sports/site-evidence.json",
+    "originalCapture": null,
+    "captureDates": [
+      "2025-03-20",
+      "2025-08-06"
+    ]
+  },
+  "buildings": [],
+  "retire": [
+    {
+      "rings": [
+        [
+          [
+            -4025.5,
+            4411.5
+          ],
+          [
+            -4020,
+            4411.5
+          ],
+          [
+            -4020,
+            4405
+          ],
+          [
+            -4033.5,
+            4406
+          ],
+          [
+            -4033.5,
+            4414.5
+          ],
+          [
+            -4027.5,
+            4414.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-campus-osm-20298216",
+      "legacyTile": "-4_4",
+      "legacyRow": 49,
+      "originalCapture": "2025-03-20",
+      "reason": "旧环全部落入露天场北端，无可见屋面。"
+    },
+    {
+      "rings": [
+        [
+          [
+            -3212,
+            -2846
+          ],
+          [
+            -3219.5,
+            -2846.5
+          ],
+          [
+            -3220.5,
+            -2836
+          ],
+          [
+            -3213,
+            -2835.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-campus-osm-10959959",
+      "legacyTile": "-3_-3",
+      "legacyRow": 293,
+      "originalCapture": "2025-03-20",
+      "reason": "大部分落在东侧红色跑道，其余为连贯通行铺面，无可见独立屋面。"
+    },
+    {
+      "rings": [
+        [
+          [
+            2130,
+            -1368
+          ],
+          [
+            2123.5,
+            -1368
+          ],
+          [
+            2123.5,
+            -1361
+          ],
+          [
+            2130,
+            -1361
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-campus-osm-1226212112",
+      "legacyTile": "1_-2",
+      "legacyRow": 354,
+      "originalCapture": "2025-08-06",
+      "reason": "完全位于可见露天草坪。"
+    },
+    {
+      "rings": [
+        [
+          [
+            2134,
+            -1374.5
+          ],
+          [
+            2135,
+            -1382
+          ],
+          [
+            2144,
+            -1381
+          ],
+          [
+            2145.5,
+            -1390.5
+          ],
+          [
+            2138.5,
+            -1391.5
+          ],
+          [
+            2135.5,
+            -1386.5
+          ],
+          [
+            2134,
+            -1387
+          ],
+          [
+            2134,
+            -1390.5
+          ],
+          [
+            2127.5,
+            -1391
+          ],
+          [
+            2124.5,
+            -1381
+          ],
+          [
+            2124.5,
+            -1374.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-campus-osm-1226212112",
+      "legacyTile": "1_-2",
+      "legacyRow": 355,
+      "originalCapture": "2025-08-06",
+      "reason": "投影覆盖足球北端和北侧露天球线，无可见屋面。"
+    },
+    {
+      "rings": [
+        [
+          [
+            451,
+            -2032.5
+          ],
+          [
+            445,
+            -2033
+          ],
+          [
+            445,
+            -2026
+          ],
+          [
+            451,
+            -2026
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-campus-image-653338135-1",
+      "legacyTile": "0_-2",
+      "legacyRow": 263,
+      "originalCapture": "2025-08-06",
+      "reason": "南端旧方环覆盖连续红色铺装，原片无立体屋面。"
+    },
+    {
+      "rings": [
+        [
+          [
+            -2026.5,
+            -59
+          ],
+          [
+            -2029,
+            -71.5
+          ],
+          [
+            -2041.5,
+            -69
+          ],
+          [
+            -2039,
+            -56.5
+          ]
+        ]
+      ],
+      "base": 0,
+      "siteId": "sport-campus-image-1311267168-1",
+      "legacyTile": "-2_-1",
+      "legacyRow": 254,
+      "originalCapture": "2025-03-20",
+      "reason": "旧独立体量完全在可见足球草坪内。",
+      "physicalSite": "湖明小学南湖校区（湖滨东路216号，滨东小学原过渡校址）",
+      "openingEvidence": "https://news.xmnn.cn/xmxw/202509/t20250901_362730.html",
+      "campusReopeningEvidence": "https://xm.fjsen.com/wap/2025-08/29/content_32027553.htm"
+    }
+  ]
+}

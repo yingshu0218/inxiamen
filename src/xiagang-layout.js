@@ -1,6 +1,7 @@
 import plan from './xiagang-plan.json' with { type: 'json' };
 import { measuredPath, ribbon } from './measured-path.js';
 import { inRing, litSurface } from './scenery-mesh.js';
+import { xiagangRailSeam } from './parks/south/rail-layout.js';
 
 export const xiagangStreets = plan.streets.map(([name, width, points]) =>
   ({ name, width, points, path: measuredPath(points) }));
@@ -53,9 +54,10 @@ export function buildXiagang(batch, geo, lamps, obstacles, signs, plantings) {
   for (const { path, width } of xiagangStreets) {
     ribbon(batch, path.sections(2.5), -width / 2, width / 2, height, '#73736e', litSurface.streetAsphalt);
   }
-  for (const { path, width } of xiagangWalks) {
+  for (const { name, path, width } of xiagangWalks) {
+    const approach = name === xiagangRailSeam.name ? xiagangRailSeam.approach : path;
     // Keep the existing asphalt visible where the park meets public streets.
-    ribbon(batch, path.sections(2.5), -width / 2, width / 2,
+    ribbon(batch, approach.sections(2.5), -width / 2, width / 2,
       (x, z) => height(x, z) - .035, '#b7a48c', 17);
   }
   for (const bed of plantingBeds) {

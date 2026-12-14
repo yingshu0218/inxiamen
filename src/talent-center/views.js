@@ -1,0 +1,18 @@
+export const talentCenterViews = [
+  { id: 'siming-talent-center', name: '厦门市人才服务中心', chartName: '人才服务中心', chartOffset: [10, -7],
+    aliases: ['人才中心', '人才服务中心', '厦门市人才市场', '厦门人力资源市场', '人事人才公共服务中心', '湖滨东路319号'],
+    kind: '湖滨东路319号 · 服务楼前场与院落', x: -2850, z: -1324, focusHeight: 16, fov: 63,
+    view: { x: -2610, y: 233, z: -1264 }, portraitView: { x: -2576, y: 308, z: -1246 } },
+  { id: 'siming-talent-center-transit', parent: 'siming-talent-center', name: '人才中心站 · 湖滨东路',
+    aliases: ['人才中心地铁站', '人才中心公交站', '人才中心站1号口'], x: -2715, z: -1324, focusHeight: 13, fov: 67,
+    kind: '湖滨东路两侧出入口、公交站与过街天桥',
+    view: { x: -2660, y: 28, z: -1240 }, portraitView: { x: -2640, y: 41, z: -1232 } },
+  { id: 'siming-talent-center-block', parent: 'siming-talent-center', name: '金桥路 · 博士新村与人才市场',
+    aliases: ['博士新村', '金桥路街坊', '仙岳里'], x: -3003, z: -1280, focusHeight: 21, fov: 63,
+    kind: '从住宅院落沿金桥路到人才市场西门',
+    view: { x: -3212, y: 108, z: -1242 }, portraitView: { x: -3240, y: 137, z: -1216 } },
+  { id: 'siming-talent-center-yuelu', parent: 'siming-talent-center', name: '岳鹭广场与诺富特',
+    aliases: ['岳鹭广场', '厦门中心雅高诺富特酒店', '湖滨东路345号', '湖滨东路347号'],
+    kind: '湖滨东路南段 · 办公、酒店与沿街广场', x: -2711, z: -1112, focusHeight: 35, fov: 65,
+    view: { x: -2583, y: 112, z: -1136 }, portraitView: { x: -2536, y: 151, z: -1144 } },
+];

@@ -1,5 +1,5 @@
 import plan from './hubin-plan.json' with { type: 'json' };
-import { inRing } from './scenery-mesh.js';
+import { groundY,inRing } from './scenery-mesh.js';
 import { localFrame, rect } from './landmark-forms.js';
 import { measuredPath, offset } from './old-town-layout.js';
 
@@ -32,11 +32,19 @@ export function hubinReserved(x,z) {
     corridors.some(([path,width])=>path.nearest(x,z).distance<width);
 }
 
-export function replacesHubinStreet(x,z,ux,uz) {
+// The anonymous base-map lane is offset up to 14 m from the surveyed
+// boulevard at Jinqiao. Only its covered length belongs to the detailed road.
+export function isLegacyHubinLane(record) {
+  return !record.way && record[0]===3 && record[1]===0 && record[2]===0 &&
+    record.some((x,i)=>i>=3 && i%2===1 && x===-2830 && record[i+1]===-568);
+}
+
+export function replacesHubinStreet(x,z,ux,uz,legacyHubinLane=false) {
   if (!inDistrict(x,z)) return false;
   return corridors.some(([path,width])=>{
     const near=path.nearest(x,z);
-    return near.distance<width && Math.abs(ux*near.ux+uz*near.uz)>.83;
+    const reach=legacyHubinLane && path===avenue && near.s>0 && near.s<path.length ? 18 : width;
+    return near.distance<reach && Math.abs(ux*near.ux+uz*near.uz)>.83;
   });
 }
 
@@ -93,3 +101,72 @@ for(const [x,z,s,palm] of [[-2736,-652,1.27,true],[-2725,-655,1.05,true],[-2713,
   [-2714,-765,1.8,false],[-2721,-758,1.65,false],[-2726,-769,1.42,false],[-2708,-773,1.64,false],
   [-2748,-672,1.34,false],[-2749,-679,1.52,false],[-2739,-634,1.38,false],
   [-2610,-693,1.03,false],[-2591,-722,1.40,false],[-2598,-753,1.23,false]]) hubinTrees.push([x,z,s,palm]);
+
+// Join generic divided carriageways at the actual end planes of the two
+// detailed boulevards. Carry the tangent outside the cap during the transition.
+export function hubinApproach(way,x,z,ux,uz) {
+  if(x<-3140||x>-1985||z<-945||z>-379)return null;
+  const path=way.name==='湖滨北路' ? avenue : way.name==='湖滨东路' ? eastRoad : null;
+  if(!path)return null;
+  const n=path.nearest(x,z),p=path.sample(n.s),alignment=ux*p.ux+uz*p.uz;
+  const beyond=(x-p.x)*p.ux+(z-p.z)*p.uz;
+  if(Math.abs(n.side)>21||Math.abs(beyond)>30||Math.abs(alignment)<.70)return null;
+  const offset=(path===avenue?1.05:.8)+5.32, sign=Math.sign(alignment);
+  return {path,s:n.s,beyond,inside:Math.min(n.s,path.length-n.s),
+    blend:Math.max(0,1-Math.abs(beyond)/30),ux:p.ux*sign,uz:p.uz*sign,
+    x:p.x+beyond*p.ux-sign*p.uz*offset,z:p.z+beyond*p.uz+sign*p.ux*offset};
+}
+
+const avenueEnds=[avenue.sample(0),avenue.sample(avenue.length)];
+const endStation=(p,x,z)=>(x-p.x)*p.ux+(z-p.z)*p.uz;
+const endSide=(p,x,z)=>(z-p.z)*p.ux-(x-p.x)*p.uz;
+
+// Insert the surveyed approach's intersection with the detailed end plane.
+// The generic strip can then stop at that row from either driving direction.
+export function insertHubinEndRows(points){
+  for(const end of avenueEnds){
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],sa=endStation(end,...a),sb=endStation(end,...b);
+      if(sa*sb>=0 || Math.abs(sa-sb)<.001)continue;
+      const t=sa/(sa-sb),x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+      if(Math.abs(endSide(end,x,z))<21)points.splice(i++,0,[x,z]);
+    }
+  }
+}
+
+// Both renderers meet on one planar cross-section for each carriageway.
+// Blend the measured longitudinal grade back in over twelve metres.
+export function hubinEndPaving(geo,x,z,asphaltY){
+  for(const end of avenueEnds){
+    if(Math.abs(x-end.x)>25 || Math.abs(z-end.z)>25)continue;
+    const s=endStation(end,x,z),d=endSide(end,x,z);
+    if(Math.abs(s)>=12 || Math.abs(d)>19)continue;
+    const sign=Math.sign(d)||1;
+    const edgeY=offset=>geo.roadTerrainAt(end.x-end.uz*offset*sign,end.z+end.ux*offset*sign)+.39;
+    const inner=edgeY(1.05),outer=edgeY(11.69);
+    const cap=inner+(outer-inner)*(Math.abs(d)-1.05)/10.64;
+    const weight=Math.abs(s)/12,blend=weight*weight*(3-2*weight);
+    return cap+(asphaltY-cap)*blend;
+  }
+  return asphaltY;
+}
+
+const clamp01=v=>Math.min(1,Math.max(0,v));
+export const hubinGroundGrade=(geo,x,z)=>Math.max(1.1,groundY(geo,x,z))+.34;
+export function hubinBridgeLevel(s) {
+  const [start,end]=plan.bridge;
+  return 4.75+1.14*Math.sin(Math.PI*clamp01((s-start)/(end-start)));
+}
+export function hubinRoadHeight(geo,path,x,z,s) {
+  // The rendered island grid raises its shallow bank vertices. Road, curb
+  // and wheels must follow those triangles, not the pre-render DEM there.
+  if(path===avenue){
+    const asphalt=Math.max(1.1,geo.roadTerrainAt(x,z))+.411;
+    return hubinEndPaving(geo,x,z,asphalt)-.071;
+  }
+  const land=hubinGroundGrade(geo,x,z);
+  if(path!==eastRoad) return land;
+  const [a,b]=plan.bridge, distance=Math.max(a-s,s-b,0);
+  const f=clamp01(1-distance/43);
+  return land+(hubinBridgeLevel(s)-land)*f*f*(3-2*f);
+}

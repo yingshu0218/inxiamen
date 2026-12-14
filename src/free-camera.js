@@ -1,6 +1,6 @@
 import { Euler, Vector3, MathUtils } from 'three';
 
-const speeds = [1, 4, 12];
+const speeds = [1, .125, 3];
 const { clamp } = MathUtils;
 
 // Fit the surveyed shoreline by changing the offshore distance at a fixed
@@ -51,7 +51,11 @@ export class FreeCamera {
     const aheadX = x + 4 * Math.sin(heading), aheadZ = z - 4 * Math.cos(heading);
     const surface = Math.max(region.heightAt(x,z), this.obstacleHeight(x,z),
       this.obstacleHeight(aheadX,aheadZ));
-    return .55 + 3.45 * MathUtils.smoothstep(y - surface, 15, 100);
+    const clearance=y-surface;
+    // At 5 km the former 4 m near plane quantised whole streets into the
+    // same depth slice. Leave the low-altitude near plane unchanged.
+    return .55 + 3.45 * MathUtils.smoothstep(clearance,15,100)
+      + 76 * MathUtils.smoothstep(clearance,1100,4800);
   }
 
   get heading() { return -this.angle.y; }
@@ -76,9 +80,9 @@ export class FreeCamera {
     this.near = near;
   }
 
-  goTo({ position, heading, tilt, fov, name = null }) {
+  goTo({ position, heading, tilt, roll = 0, fov, name = null }) {
     this.position.copy(position);
-    this.angle.set(tilt, -heading, 0, 'YXZ');
+    this.angle.set(tilt, -heading, roll, 'YXZ');
     this.name = name;
     this.arrival = position.clone();
     this.setReference(fov, .55);
@@ -94,7 +98,11 @@ export class FreeCamera {
   }
 
   zoom(delta) {
-    this.fov = clamp(this.fov + delta * .035, 24, 94);
+    this.fov = clamp(this.fov + delta * .035, 24, Math.max(94, this.referenceFov));
+  }
+
+  get rateLabel() {
+    return this.rate === 1 ? '标准' : this.rate < 1 ? '慢速' : '快速';
   }
 
   cycleRate() {
@@ -107,16 +115,22 @@ export class FreeCamera {
     if (!dt || !(forward || right || up)) return;
     const sin = Math.sin(this.heading), cos = Math.cos(this.heading);
     this.motion.set(forward * sin + right * cos, up, right * sin - forward * cos);
-    this.motion.clampLength(0, 1).multiplyScalar(45 * this.rate * (boost ? 3 : 1) * dt);
+    this.motion.clampLength(0, 1).multiplyScalar(240 * this.rate * (boost ? 3 : 1) * dt);
     const { x, y, z } = this.position;
     const { bounds, heightAt } = this.region;
     const nextX = clamp(x + this.motion.x, Math.min(x, bounds.xmin), Math.max(x, bounds.xmax));
     const nextZ = clamp(z + this.motion.z, Math.min(z, bounds.zmin), Math.max(z, bounds.zmax));
-    const clearance = clamp(y - heightAt(x, z), .45, 2);
-    const floor = heightAt(nextX, nextZ) + clearance;
-    const nextY = clamp(y + this.motion.y, floor, 4200);
-    this.position.set(nextX, nextY, nextZ);
-    this.speed = Math.hypot(nextX - x, nextY - y, nextZ - z) / dt;
+    const requestedY = Math.min(y + this.motion.y, Math.max(y, 4200));
+    const resolveLocal = this.region.resolveFreeCameraStep ?? this.geo.resolveFreeCameraStep;
+    const local = resolveLocal?.(this.position, { x: nextX, y: requestedY, z: nextZ });
+    if (local) {
+      this.position.copy(local);
+    } else {
+      const clearance = clamp(y - heightAt(x, z), .45, 2);
+      const floor = Math.max(0, heightAt(nextX, nextZ)) + clearance;
+      this.position.set(nextX, Math.max(requestedY, floor), nextZ);
+    }
+    this.speed = Math.hypot(this.position.x - x, this.position.y - y, this.position.z - z) / dt;
     if (this.name && this.position.distanceToSquared(this.arrival) > 1800 ** 2) this.name = null;
   }
 

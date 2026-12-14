@@ -1,0 +1,3648 @@
+[
+  {
+    "id": "sport-campus-osm-167952863",
+    "name": "厦门市湖里实验中学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市湖里实验中学",
+    "aliases": [
+      "湖里区枋湖北路280号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          1630.32,
+          -4173.21
+        ],
+        "angle": 1.5506,
+        "straight": 32.3,
+        "radius": 24.99,
+        "width": 7.05,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            1606.93,
+            -4209.87
+          ],
+          [
+            1607.62,
+            -4138.21
+          ],
+          [
+            1654.86,
+            -4138.67
+          ],
+          [
+            1654.16,
+            -4210.33
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1411136%2C24.5175636&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.140114%2C24.516564%2C118.142114%2C24.518564&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-02-11"
+      }
+    ],
+    "campusId": "xm019-campus-153"
+  },
+  {
+    "id": "sport-campus-osm-20820356",
+    "name": "福建省厦门第一中学（思明校区）·运动场（高中部）",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "福建省厦门第一中学（思明校区）",
+    "aliases": [
+      "厦门市思明区文园路93号（思明校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -3068.52,
+          2080.94
+        ],
+        "angle": 1.57492,
+        "straight": 39.79,
+        "radius": 39.62,
+        "width": 8.15,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "edgeLimit": [
+          [
+            -3115.05,
+            2117.77
+          ],
+          [
+            -3123.4,
+            2058.36
+          ]
+        ]
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3102.28,
+            2133.61
+          ],
+          [
+            -3035.26,
+            2133.86
+          ],
+          [
+            -3034.87,
+            2029.82
+          ],
+          [
+            -3101.89,
+            2029.57
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0946908%2C24.4612742&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.093691%2C24.460274%2C118.095691%2C24.462274&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-107"
+  },
+  {
+    "id": "sport-campus-osm-20403409",
+    "name": "厦门市大同中学（兴华校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市大同中学（兴华校区）",
+    "aliases": [
+      "思明区兴华路2号（兴华校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4014.09,
+          2590.06
+        ],
+        "angle": 0.67287,
+        "straight": 20.84,
+        "radius": 19.17,
+        "width": 5.41,
+        "color": "#ad7157",
+        "infield": "#758859"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0853429%2C24.4566872&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.084343%2C24.455687%2C118.086343%2C24.457687&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-026"
+  },
+  {
+    "id": "sport-campus-osm-20298216",
+    "name": "厦门市演武小学（大学路校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市演武小学（大学路校区）",
+    "aliases": [
+      "演武小学大学路校区",
+      "思明区大学路211号",
+      "原厦门理工学院思明校区运动场"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4029.29,
+          4437.9
+        ],
+        "angle": 2.12942,
+        "straight": 12.58,
+        "radius": 22.1,
+        "width": 6.23,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "laneColors": [
+          "#55788d",
+          "#776b89",
+          "#a66261",
+          "#bd9c56"
+        ],
+        "lanes": 4
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -4031.27,
+            4408.84
+          ],
+          [
+            -4056.68,
+            4447.77
+          ],
+          [
+            -4027.52,
+            4466.82
+          ],
+          [
+            -4002.1,
+            4427.89
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0851766%2C24.4400641&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.084177%2C24.439064%2C118.086177%2C24.441064&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      },
+      {
+        "source": "https://news.xmu.edu.cn/info/1003/511392.htm",
+        "imageDate": "2025-12-06",
+        "publicationDate": "2025-12-07",
+        "note": "附属演武小学百年活动现场原拍核对连体白楼与彩色环场。色带宽和道数估绘。"
+      },
+      {
+        "source": "https://news.xmnn.cn/xmxw/202512/t20251204_381338.html",
+        "publicationDate": "2025-12-04",
+        "eventDate": "2011",
+        "note": "校方校史采访明确承接原理工校区的操场及部分教学楼。"
+      },
+      {
+        "source": "https://edu.xm.gov.cn/jyzc/xxml/202609/t20260901_3015187.htm",
+        "publicationDate": "2026-09-01",
+        "note": "2026正式校址思明区大学路211号。"
+      }
+    ],
+    "campusId": "xm019-campus-073",
+    "note": "同一物理跑道按2011年移交和2025-12-06原拍改归演武小学。场地ID及旧普通楼清退坐标沿用。"
+  },
+  {
+    "id": "sport-campus-osm-3210842",
+    "name": "厦门海洋职业技术学院思明校区·田径足球场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门海洋职业技术学院（思明校区）",
+    "aliases": [
+      "福建省厦门市思明区体育路61号",
+      "海洋职业技术学院思明校区",
+      "思明区",
+      "体育路61号",
+      "海院田径场",
+      "海院七人制足球场"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -2402.2,
+          -1199.61
+        ],
+        "angle": 1.29882,
+        "straight": 31.76,
+        "radius": 26.28,
+        "width": 7.41,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "lanes": 4
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2366.46,
+            -1170.07
+          ],
+          [
+            -2386.78,
+            -1243.0
+          ],
+          [
+            -2433.81,
+            -1229.9
+          ],
+          [
+            -2413.5,
+            -1156.97
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1012661%2C24.4907995&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.100266%2C24.489800%2C118.102266%2C24.491800&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      },
+      {
+        "source": "https://www.xmoc.edu.cn/info/1707/37361.htm",
+        "openingDate": "2022-02-14"
+      }
+    ],
+    "campusId": "xm019-campus-169"
+  },
+  {
+    "id": "sport-campus-osm-164551390",
+    "name": "厦门市槟榔小学·足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "group": "厦门市槟榔小学",
+    "aliases": [
+      "思明区槟榔西里10号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -1905.95,
+            -418.04
+          ],
+          [
+            -1893.36,
+            -375.73
+          ],
+          [
+            -1866.41,
+            -383.75
+          ],
+          [
+            -1879.0,
+            -426.06
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": false
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1063655%2C24.4836084&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.105366%2C24.482608%2C118.107366%2C24.484608&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-060"
+  },
+  {
+    "id": "sport-campus-osm-167041751",
+    "name": "厦门市槟榔中学（槟榔校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市槟榔中学（槟榔校区）",
+    "aliases": [
+      "思明区槟榔西里199号（槟榔校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -2058.17,
+          -419.38
+        ],
+        "angle": 1.24197,
+        "straight": 36.47,
+        "radius": 17.5,
+        "width": 4.94,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2032.04,
+            -394.21
+          ],
+          [
+            -2049.93,
+            -454.04
+          ],
+          [
+            -2083.03,
+            -444.14
+          ],
+          [
+            -2065.14,
+            -384.31
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1046713%2C24.4837758&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.103671%2C24.482776%2C118.105671%2C24.484776&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-058"
+  },
+  {
+    "id": "sport-campus-osm-10959959",
+    "name": "厦门市湖里中学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市湖里中学",
+    "aliases": [
+      "湖里区南山路10号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -3245.49,
+          -2872.46
+        ],
+        "angle": 1.5582,
+        "straight": 35.51,
+        "radius": 24.34,
+        "width": 6.86,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "edgeLimit": [
+          [
+            -3214.99,
+            -2900.9
+          ],
+          [
+            -3218.13,
+            -2840.98
+          ]
+        ]
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3267.16,
+            -2907.89
+          ],
+          [
+            -3267.12,
+            -2835.16
+          ],
+          [
+            -3221.98,
+            -2835.18
+          ],
+          [
+            -3222.02,
+            -2907.91
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0929402%2C24.5058579&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.091940%2C24.504858%2C118.093940%2C24.506858&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-135"
+  },
+  {
+    "id": "sport-campus-osm-10959958",
+    "name": "厦门市湖里中心小学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市湖里中心小学",
+    "aliases": [
+      "湖里区南山路52号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -2721.79,
+          -2845.2
+        ],
+        "angle": 1.64894,
+        "straight": 17.9,
+        "radius": 19.07,
+        "width": 5.38,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "edgeLimit": [
+          [
+            -2691.16,
+            -2868.92
+          ],
+          [
+            -2704.65,
+            -2810.45
+          ]
+        ]
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2734.49,
+            -2870.08
+          ],
+          [
+            -2740.49,
+            -2828.25
+          ],
+          [
+            -2708.04,
+            -2823.6
+          ],
+          [
+            -2702.05,
+            -2865.43
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0981116%2C24.5056094&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.097112%2C24.504609%2C118.099112%2C24.506609&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-137"
+  },
+  {
+    "id": "sport-campus-osm-1347296140",
+    "name": "厦门市寨上小学·足球场",
+    "district": "湖里区",
+    "type": "pitch",
+    "group": "厦门市寨上小学",
+    "aliases": [
+      "湖里区长歌路180号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3035.17,
+            -5051.17
+          ],
+          [
+            -3035.73,
+            -5091.93
+          ],
+          [
+            -3063.0,
+            -5091.56
+          ],
+          [
+            -3062.44,
+            -5050.8
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": false
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0948767%2C24.5256468&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.093877%2C24.524647%2C118.095877%2C24.526647&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-128"
+  },
+  {
+    "id": "sport-campus-osm-177299348",
+    "name": "福建省厦门第二中学（五缘校区）·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "福建省厦门第二中学（五缘校区）",
+    "aliases": [
+      "厦门二中五缘校区",
+      "厦门市五缘学村五缘西四里1号",
+      "五缘学村一号二中教学区",
+      "中央音乐学院鼓浪屿钢琴学校合址"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          3024.1,
+          -6752.2
+        ],
+        "angle": 1.316,
+        "straight": 41,
+        "radius": 34.9,
+        "width": 8.5,
+        "lanes": 8,
+        "color": "#ac715f",
+        "infield": "#728451"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            3070.17,
+            -6707.48
+          ],
+          [
+            3041.67,
+            -6813.91
+          ],
+          [
+            2978.05,
+            -6796.87
+          ],
+          [
+            3006.55,
+            -6690.44
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1548765%2C24.5407759&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.153877%2C24.539776%2C118.155877%2C24.541776&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-01-19",
+        "note": "教学区西侧主田径环与同址足球内场，独立于东侧二中宿舍足球场。道数和宽度估绘。"
+      },
+      {
+        "source": "https://edu.xm.gov.cn/jyzc/czml/202609/t20260901_3015189.htm",
+        "publicationDate": "2026-09-01",
+        "note": "五缘西四里1号名录，合址学校权限另待核实。"
+      },
+      {
+        "source": "https://www.openstreetmap.org/way/605642347",
+        "note": "以校界和影像区分二中教学、宿舍及6–8号五缘实验学校。"
+      }
+    ],
+    "campusId": "xm019-campus-109",
+    "note": "五缘西四里1号厦门二中教学区，疑似五缘实验学校6–8号是旧地名误配。学校合址权限待核。"
+  },
+  {
+    "id": "sport-campus-osm-20202390",
+    "name": "厦门市湖里区教师进修学校第二附属小学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市湖里区教师进修学校第二附属小学",
+    "aliases": [
+      "湖里区坂上社591号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          1940.35,
+          -5336.81
+        ],
+        "angle": 1.19275,
+        "straight": 18.16,
+        "radius": 18.84,
+        "width": 5.31,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            1963.73,
+            -5322.47
+          ],
+          [
+            1946.71,
+            -5365.28
+          ],
+          [
+            1918.65,
+            -5354.12
+          ],
+          [
+            1935.67,
+            -5311.31
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1441674%2C24.5280376&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.143167%2C24.527038%2C118.145167%2C24.529038&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-02-11"
+      }
+    ],
+    "campusId": "xm019-campus-145"
+  },
+  {
+    "id": "sport-campus-osm-20399354",
+    "name": "福建省厦门第六中学〔厦禾路344号〕·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "福建省厦门第六中学〔厦禾路344号〕",
+    "aliases": [
+      "厦门市思明区厦禾路344号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4865.77,
+          1938.29
+        ],
+        "angle": 1.27649,
+        "straight": 7.71,
+        "radius": 33.17,
+        "width": 8.15,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "edgeLimit": [
+          [
+            -4826.25,
+            1969.88
+          ],
+          [
+            -4884.2,
+            1985.41
+          ]
+        ]
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -4895.79,
+            1910.63
+          ],
+          [
+            -4879.67,
+            1975.21
+          ],
+          [
+            -4835.44,
+            1964.17
+          ],
+          [
+            -4851.56,
+            1899.59
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0769287%2C24.4625537&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.075929%2C24.461554%2C118.077929%2C24.463554&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-108"
+  },
+  {
+    "id": "sport-campus-osm-1486513399",
+    "name": "厦门市民立小学·足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "group": "厦门市民立小学",
+    "aliases": [
+      "思明区升平路1号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            -5422.84,
+            2523.74
+          ],
+          [
+            -5405.16,
+            2564.15
+          ],
+          [
+            -5375.11,
+            2551.03
+          ],
+          [
+            -5392.81,
+            2510.62
+          ]
+        ],
+        "color": "#75895e"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0716610%2C24.4571612&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.070661%2C24.456161%2C118.072661%2C24.458161&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-061"
+  },
+  {
+    "id": "sport-campus-osm-20402037",
+    "name": "厦门市大同小学（厦禾校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市大同小学（厦禾校区）",
+    "aliases": [
+      "思明区小学路29号（厦禾校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -5366.73,
+          1891.84
+        ],
+        "angle": 0.20158,
+        "straight": 26.2,
+        "radius": 15.89,
+        "width": 4.48,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -5393.16,
+            1901.3
+          ],
+          [
+            -5345.12,
+            1910.71
+          ],
+          [
+            -5339.75,
+            1883.26
+          ],
+          [
+            -5387.78,
+            1873.86
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0719743%2C24.4629740&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.070974%2C24.461974%2C118.072974%2C24.463974&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-028"
+  },
+  {
+    "id": "sport-campus-osm-20402038",
+    "name": "厦门市故宫小学·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市故宫小学",
+    "aliases": [
+      "思明区故宫路109号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4846.61,
+          1392.08
+        ],
+        "angle": 1.29397,
+        "straight": 28.1,
+        "radius": 9.5,
+        "width": 2.68,
+        "color": "#ad7157",
+        "infield": "#758859"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0771181%2C24.4674700&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.076118%2C24.466470%2C118.078118%2C24.468470&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-048"
+  },
+  {
+    "id": "sport-campus-osm-20402534",
+    "name": "厦门市第十一中学（滨南校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市第十一中学（滨南校区）",
+    "aliases": [
+      "思明区湖滨南路22号（滨南校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4563.63,
+          1234.86
+        ],
+        "angle": 1.31177,
+        "straight": 33.9,
+        "radius": 20.19,
+        "width": 5.7,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -4541.94,
+            1258.38
+          ],
+          [
+            -4556.72,
+            1203.16
+          ],
+          [
+            -4584.54,
+            1210.6
+          ],
+          [
+            -4569.76,
+            1265.83
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0799125%2C24.4688805&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.078912%2C24.467881%2C118.080912%2C24.469881&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-082"
+  },
+  {
+    "id": "sport-campus-osm-20402717",
+    "name": "福建省厦门实验小学〔同安里5号〕·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "福建省厦门实验小学〔同安里5号〕",
+    "aliases": [
+      "厦门市思明区同安里5号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4230.99,
+          2417.97
+        ],
+        "angle": 1.73806,
+        "straight": 29.9,
+        "radius": 21.43,
+        "width": 6.04,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "edgeLimit": [
+          [
+            -4280.04,
+            2419.41
+          ],
+          [
+            -4244.77,
+            2370.87
+          ]
+        ]
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -4217.8,
+            2450.39
+          ],
+          [
+            -4208.08,
+            2391.62
+          ],
+          [
+            -4244.58,
+            2385.59
+          ],
+          [
+            -4254.3,
+            2444.36
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0832080%2C24.4582346&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.082208%2C24.457235%2C118.084208%2C24.459235&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-104"
+  },
+  {
+    "id": "sport-campus-osm-173578023",
+    "name": "厦门信息学校·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门信息学校",
+    "aliases": [
+      "厦门市湖里区禾山路201号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          312.19,
+          -2793.07
+        ],
+        "angle": 1.62645,
+        "straight": 35.04,
+        "radius": 22.62,
+        "width": 6.38,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            287.79,
+            -2760.15
+          ],
+          [
+            332.5,
+            -2758.32
+          ],
+          [
+            335.6,
+            -2833.61
+          ],
+          [
+            290.88,
+            -2835.45
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1280857%2C24.5051417&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.127086%2C24.504142%2C118.129086%2C24.506142&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-112"
+  },
+  {
+    "id": "sport-campus-osm-19474697",
+    "name": "厦门市第三中学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市第三中学",
+    "aliases": [
+      "湖里区兴隆路627号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -810.58,
+          -3836.16
+        ],
+        "angle": 1.26235,
+        "straight": 42.19,
+        "radius": 39.39,
+        "width": 8.15,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -857.62,
+            -3872.14
+          ],
+          [
+            -821.52,
+            -3775.87
+          ],
+          [
+            -759.08,
+            -3799.28
+          ],
+          [
+            -795.19,
+            -3895.55
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1170058%2C24.5145308&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.116006%2C24.513531%2C118.118006%2C24.515531&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-157"
+  },
+  {
+    "id": "sport-campus-osm-559958637",
+    "name": "厦门市湖里第二实验小学·足球场",
+    "district": "湖里区",
+    "type": "pitch",
+    "group": "厦门市湖里第二实验小学",
+    "aliases": [
+      "湖里区祥店一路1号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            1115.97,
+            -2787.04
+          ],
+          [
+            1116.26,
+            -2828.99
+          ],
+          [
+            1083.47,
+            -2829.22
+          ],
+          [
+            1083.18,
+            -2787.27
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": false
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1358647%2C24.5052757&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.134865%2C24.504276%2C118.136865%2C24.506276&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-155"
+  },
+  {
+    "id": "sport-campus-osm-166918357",
+    "name": "厦门市松柏中学（长青北里校区）·足球场",
+    "district": "思明区",
+    "type": "pitch",
+    "group": "厦门市松柏中学（长青北里校区）",
+    "aliases": [
+      "思明区长青北里1号（长青北里校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -1095.17,
+            -1375.58
+          ],
+          [
+            -1052.3,
+            -1387.59
+          ],
+          [
+            -1070.48,
+            -1452.47
+          ],
+          [
+            -1113.35,
+            -1440.45
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": false
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1143024%2C24.4927253&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.113302%2C24.491725%2C118.115302%2C24.493725&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-053"
+  },
+  {
+    "id": "sport-campus-osm-20349682",
+    "name": "厦门市会展南小学·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市会展南小学",
+    "aliases": [
+      "思明区会展南里1号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          5084.78,
+          1659.74
+        ],
+        "angle": 2.15712,
+        "straight": 22.19,
+        "radius": 18.97,
+        "width": 5.35,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5084.4,
+            1635.39
+          ],
+          [
+            5062.43,
+            1668.48
+          ],
+          [
+            5084.86,
+            1683.37
+          ],
+          [
+            5106.83,
+            1650.29
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1752349%2C24.4650623&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.174235%2C24.464062%2C118.176235%2C24.466062&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-016"
+  },
+  {
+    "id": "sport-campus-osm-20349685",
+    "name": "福建省厦门双十中学思明分校（本部）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "福建省厦门双十中学思明分校（本部）",
+    "aliases": [
+      "思明区会展北里43号（本部）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          5641.1,
+          58.88
+        ],
+        "angle": 1.20572,
+        "straight": 32.21,
+        "radius": 20.1,
+        "width": 5.67,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5614.68,
+            36.94
+          ],
+          [
+            5635.6,
+            92.69
+          ],
+          [
+            5666.65,
+            81.04
+          ],
+          [
+            5645.72,
+            25.29
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1807359%2C24.4794669&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.179736%2C24.478467%2C118.181736%2C24.480467&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-102"
+  },
+  {
+    "id": "sport-campus-osm-20349686",
+    "name": "福建省厦门何厝小学·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "福建省厦门何厝小学",
+    "aliases": [
+      "思明区队歌路11号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          6319.77,
+          -577.66
+        ],
+        "angle": 1.82236,
+        "straight": 20.72,
+        "radius": 19.46,
+        "width": 5.49,
+        "color": "#ad7157",
+        "infield": "#758859",
+        "edgeLimit": [
+          [
+            6343.98,
+            -608.52
+          ],
+          [
+            6346.07,
+            -548.56
+          ]
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1874360%2C24.4851995&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.186436%2C24.484199%2C118.188436%2C24.486199&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-100"
+  },
+  {
+    "id": "sport-campus-osm-20350608",
+    "name": "厦门市思明区观音山音乐学校·运动场（南）",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市思明区观音山音乐学校",
+    "aliases": [
+      "思明区高雄路69号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          6475.31,
+          -1268.41
+        ],
+        "angle": 1.39143,
+        "straight": 39.26,
+        "radius": 37.34,
+        "width": 8.15,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            6517.04,
+            -1224.75
+          ],
+          [
+            6497.56,
+            -1324.52
+          ],
+          [
+            6431.59,
+            -1311.64
+          ],
+          [
+            6451.07,
+            -1211.87
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1889675%2C24.4914217&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.187967%2C24.490422%2C118.189967%2C24.492422&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-043"
+  },
+  {
+    "id": "sport-campus-osm-20350609",
+    "name": "厦门市思明区观音山音乐学校·运动场（北）",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市思明区观音山音乐学校",
+    "aliases": [
+      "思明区高雄路69号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          6387.41,
+          -1554.0
+        ],
+        "angle": 1.80898,
+        "straight": 20.47,
+        "radius": 20.46,
+        "width": 5.77,
+        "color": "#ad7157",
+        "infield": "#758859"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            6377.9,
+            -1581.52
+          ],
+          [
+            6366.01,
+            -1532.36
+          ],
+          [
+            6396.04,
+            -1525.09
+          ],
+          [
+            6407.93,
+            -1574.26
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1881042%2C24.4939874&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.187104%2C24.492987%2C118.189104%2C24.494987&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-043"
+  },
+  {
+    "id": "sport-campus-osm-1226212112",
+    "name": "厦门市尚文实验学校·足球场",
+    "district": "湖里区",
+    "type": "pitch",
+    "group": "厦门市尚文实验学校",
+    "aliases": [
+      "湖里区金盛路138号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "surface",
+        "ring": [
+          [
+            2122.83,
+            -1379.21
+          ],
+          [
+            2105.44,
+            -1322.5
+          ],
+          [
+            2150.64,
+            -1308.67
+          ],
+          [
+            2168.02,
+            -1365.38
+          ]
+        ],
+        "color": "#75895e"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1461098%2C24.4920966&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.145110%2C24.491097%2C118.147110%2C24.493097&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-129"
+  },
+  {
+    "id": "sport-campus-image-565181300-1",
+    "name": "厦门市湖里实验小学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市湖里实验小学",
+    "aliases": [
+      "湖里区梧桐西路85号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          1284.63,
+          -3641.54
+        ],
+        "angle": 1.4353,
+        "straight": 7.28,
+        "radius": 18.02,
+        "width": 5.08,
+        "color": "#ad7157",
+        "infield": "#758859"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1379616%2C24.5130907&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.136962%2C24.512091%2C118.138962%2C24.514091&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-02-11"
+      }
+    ],
+    "campusId": "xm019-campus-154"
+  },
+  {
+    "id": "sport-campus-image-565181301-1",
+    "name": "厦门五缘第二实验学校·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门五缘第二实验学校",
+    "aliases": [
+      "厦门市湖里区钟智西三路99号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          3243.4,
+          -4995.48
+        ],
+        "angle": 1.33714,
+        "straight": 37.06,
+        "radius": 22.92,
+        "width": 6.46,
+        "color": "#ad7157",
+        "infield": "#728167"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1568497%2C24.5243194&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.155850%2C24.523319%2C118.157850%2C24.525319&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-01-19"
+      }
+    ],
+    "campusId": "xm019-campus-111"
+  },
+  {
+    "id": "sport-campus-image-1311267168-1",
+    "name": "厦门市湖明小学（南湖校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市湖明小学（南湖校区）",
+    "aliases": [
+      "湖明小学南湖校区",
+      "思明区湖滨东路216号",
+      "原滨东小学过渡校区"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -2042.97,
+          -77.69
+        ],
+        "angle": 1.27283,
+        "straight": 19,
+        "radius": 18.2,
+        "width": 5.13,
+        "color": "#6188a6",
+        "infield": "#758859",
+        "innerLaneColor": "#a872a0",
+        "lanes": 5
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2063.5,
+            -89
+          ],
+          [
+            -2038,
+            -97
+          ],
+          [
+            -2023.5,
+            -58
+          ],
+          [
+            -2048,
+            -50
+          ]
+        ],
+        "inTrack": true,
+        "color": "#778a5d"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1047187%2C24.4809803&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.103719%2C24.479980%2C118.105719%2C24.481980&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "2025-03-20 正射显示该物理地块为原滨东小学过渡校区西地块，跑道尚在改色前。北侧连体教学楼保留。"
+      },
+      {
+        "source": "https://news.xmnn.cn/xmxw/202509/t20250901_362730.html",
+        "imageDate": "2025-08-31",
+        "publicationDate": "2025-09-01",
+        "openingBy": "2025-09-01",
+        "note": "开学实访及原拍，场地在校界东侧，紫蓝约200米跑道、两条外轮滑道，学校位于湖滨东路216号。"
+      },
+      {
+        "source": "https://xm.fjsen.com/2025-01/06/content_31816764.htm",
+        "publicationDate": "2025-01-06",
+        "note": "原冰冻厂西侧过渡地块移交湖明小学。"
+      }
+    ],
+    "campusId": "xm019-campus-064",
+    "note": "现校名为湖明小学南湖校区，原滨东小学过渡校址。历史机位键继续访问同一物理位置。"
+  },
+  {
+    "id": "sport-campus-bd-sili-current",
+    "name": "厦门市滨东小学（四里校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市滨东小学（四里校区）",
+    "aliases": [
+      "滨东小学四里校区",
+      "湖滨四里80号",
+      "滨文南路滨东小学"
+    ],
+    "status": "built",
+    "campusId": "xm019-campus-069",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -2052.2,
+          182
+        ],
+        "angle": 1.279,
+        "straight": 23.7,
+        "radius": 17.9,
+        "width": 5.1,
+        "color": "#9e8d80",
+        "infield": "#85865f",
+        "edgeNotch": {
+          "capZ": 202.15,
+          "wall": [
+            [
+              -2058.7,
+              229.4
+            ],
+            [
+              -2066.72,
+              202.15
+            ]
+          ],
+          "outline": [
+            [
+              -2060.022,
+              222.438
+            ],
+            [
+              -2058.212,
+              223.787
+            ],
+            [
+              -2056.28,
+              224.953
+            ],
+            [
+              -2054.242,
+              225.923
+            ],
+            [
+              -2052.119,
+              226.69
+            ],
+            [
+              -2049.931,
+              227.244
+            ],
+            [
+              -2047.699,
+              227.581
+            ],
+            [
+              -2045.445,
+              227.698
+            ],
+            [
+              -2043.19,
+              227.593
+            ],
+            [
+              -2040.957,
+              227.268
+            ],
+            [
+              -2038.766,
+              226.726
+            ],
+            [
+              -2036.638,
+              225.971
+            ],
+            [
+              -2034.595,
+              225.012
+            ],
+            [
+              -2032.656,
+              223.857
+            ],
+            [
+              -2030.84,
+              222.517
+            ],
+            [
+              -2029.163,
+              221.006
+            ],
+            [
+              -2027.643,
+              219.338
+            ],
+            [
+              -2026.293,
+              217.528
+            ],
+            [
+              -2025.128,
+              215.596
+            ],
+            [
+              -2024.157,
+              213.558
+            ],
+            [
+              -2023.391,
+              211.435
+            ],
+            [
+              -2022.836,
+              209.247
+            ],
+            [
+              -2022.499,
+              207.015
+            ],
+            [
+              -2022.382,
+              204.761
+            ],
+            [
+              -2022.487,
+              202.506
+            ],
+            [
+              -2022.812,
+              200.273
+            ],
+            [
+              -2023.354,
+              198.082
+            ],
+            [
+              -2036.99,
+              152.685
+            ],
+            [
+              -2037.745,
+              150.558
+            ],
+            [
+              -2038.704,
+              148.515
+            ],
+            [
+              -2039.859,
+              146.576
+            ],
+            [
+              -2041.199,
+              144.759
+            ],
+            [
+              -2042.71,
+              143.083
+            ],
+            [
+              -2044.378,
+              141.562
+            ],
+            [
+              -2046.188,
+              140.213
+            ],
+            [
+              -2048.12,
+              139.047
+            ],
+            [
+              -2050.158,
+              138.077
+            ],
+            [
+              -2052.281,
+              137.31
+            ],
+            [
+              -2054.469,
+              136.756
+            ],
+            [
+              -2056.701,
+              136.419
+            ],
+            [
+              -2058.955,
+              136.302
+            ],
+            [
+              -2061.21,
+              136.407
+            ],
+            [
+              -2063.443,
+              136.732
+            ],
+            [
+              -2065.634,
+              137.274
+            ],
+            [
+              -2067.762,
+              138.029
+            ],
+            [
+              -2069.805,
+              138.988
+            ],
+            [
+              -2071.744,
+              140.143
+            ],
+            [
+              -2073.56,
+              141.483
+            ],
+            [
+              -2075.237,
+              142.994
+            ],
+            [
+              -2076.757,
+              144.662
+            ],
+            [
+              -2078.107,
+              146.472
+            ],
+            [
+              -2079.272,
+              148.404
+            ],
+            [
+              -2080.243,
+              150.442
+            ],
+            [
+              -2081.009,
+              152.565
+            ],
+            [
+              -2081.564,
+              154.753
+            ],
+            [
+              -2081.901,
+              156.985
+            ],
+            [
+              -2082.018,
+              159.239
+            ],
+            [
+              -2081.913,
+              161.494
+            ],
+            [
+              -2081.588,
+              163.727
+            ],
+            [
+              -2081.046,
+              165.918
+            ],
+            [
+              -2070.163,
+              202.15
+            ],
+            [
+              -2066.72,
+              202.15
+            ],
+            [
+              -2061.016,
+              221.532
+            ]
+          ]
+        },
+        "level": 7.01227
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -2074,
+            160
+          ],
+          [
+            -2048,
+            152
+          ],
+          [
+            -2029.5,
+            211
+          ],
+          [
+            -2055.5,
+            218.5
+          ]
+        ],
+        "inTrack": true,
+        "color": "#8d885d"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1047254%2C24.4783618&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.103725%2C24.477362%2C118.105725%2C24.479362&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "工程阶段原片用于定位位于金榜路东侧的椭圆形绿内场和场边建筑。外环宽、当前铺装和逐道线仍估绘。 仅按校舍西南翼外缘重描附近场地，保持余下环场与完整足球四角。"
+      },
+      {
+        "source": "https://news.xmnn.cn/xmxw/202509/t20250903_363257.html",
+        "publicationDate": "2025-09-03",
+        "note": "交警引导实访图定位四里新校，校下设地下接送系统。体育露天面以连续地坪建模，场下车库精确范围待查。"
+      },
+      {
+        "source": "https://www.xmnn.cn/xxpd/kids/202602/t20260203_392063.html",
+        "imageDate": "2026-02-02",
+        "publicationDate": "2026-02-03",
+        "note": "足球活动原拍确认已投用的露天草地、标线及相邻校舍。"
+      },
+      {
+        "source": "https://xm.fjsen.com/wap/2025-08/29/content_32027553.htm",
+        "openingDate": "2025-08-28",
+        "publicationDate": "2025-08-29",
+        "note": "重建四里校区正式启用，门牌湖滨四里80号。"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-image-653338135-1",
+    "name": "厦门市江头中心小学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市江头中心小学",
+    "aliases": [
+      "湖里区江头东路69号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          437.85,
+          -2067.08
+        ],
+        "angle": 1.54852,
+        "straight": 20.36,
+        "radius": 17.73,
+        "width": 5.0,
+        "color": "#ad7157",
+        "infield": "#758859"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1292882%2C24.4980548&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.128288%2C24.497055%2C118.130288%2C24.499055&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ],
+    "campusId": "xm019-campus-133"
+  },
+  {
+    "id": "sport-campus-image-907717496-1",
+    "name": "厦门市音乐学校〔美仑路396号〕·运动场（西）",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市音乐学校〔美仑路396号〕",
+    "aliases": [
+      "湖里区美仑路396号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          5607.2,
+          -4704.16
+        ],
+        "angle": 1.5708,
+        "straight": 37.96,
+        "radius": 19.64,
+        "width": 5.54,
+        "color": "#ac6956",
+        "infield": "#758859"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1813507%2C24.5227193&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.180351%2C24.521719%2C118.182351%2C24.523719&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-01-19"
+      }
+    ],
+    "campusId": "xm019-campus-165"
+  },
+  {
+    "id": "sport-campus-image-907717496-2",
+    "name": "厦门市音乐学校〔美仑路396号〕·运动场（东）",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市音乐学校〔美仑路396号〕",
+    "aliases": [
+      "湖里区美仑路396号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          5843.69,
+          -4810.02
+        ],
+        "angle": 1.51018,
+        "straight": 21.76,
+        "radius": 17.52,
+        "width": 4.94,
+        "color": "#ac6956",
+        "infield": "#758859"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1813507%2C24.5227193&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.180351%2C24.521719%2C118.182351%2C24.523719&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-01-19"
+      }
+    ],
+    "campusId": "xm019-campus-165"
+  },
+  {
+    "id": "sport-campus-xmu-shangxian",
+    "name": "厦门大学·上弦场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门大学（思明校区）",
+    "aliases": [
+      "上弦场",
+      "厦大上弦场"
+    ],
+    "status": "reuse",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -3263.36,
+          4873.78
+        ],
+        "angle": 0.1862,
+        "straight": 42.28,
+        "radius": 33.47,
+        "width": 8.15,
+        "color": "#ad7157",
+        "infield": "#758859"
+      }
+    ],
+    "existingTour": "campus-jiannan",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0927624%2C24.4361367&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.091762%2C24.435137%2C118.093762%2C24.437137&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ],
+    "campusId": "xm019-campus-011"
+  },
+  {
+    "id": "sport-campus-xmu-yanwu",
+    "name": "厦门大学·演武运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门大学（思明校区）",
+    "aliases": [
+      "演武运动场",
+      "厦大演武运动场"
+    ],
+    "status": "reuse",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -3503.27,
+          4685.59
+        ],
+        "angle": 2.0218,
+        "straight": 42.74,
+        "radius": 37.78,
+        "width": 8.15,
+        "color": "#ad7157",
+        "infield": "#758859"
+      }
+    ],
+    "existingTour": "campus-qunxian",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0903964%2C24.4378207&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.089396%2C24.436821%2C118.091396%2C24.438821&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      },
+      {
+        "source": "https://tyjxb.xmu.edu.cn/info/1050/1512.htm",
+        "openingDate": "2017-08-08"
+      },
+      {
+        "source": "https://news.xmu.edu.cn/info/1003/518752.htm",
+        "publicationDate": "2026-04-01",
+        "openingBy": "2026-04-01",
+        "note": "体育教学部确认原三片篮球场改为六片标准匹克球场并投用。报道所附场照独立拍摄日待核。"
+      },
+      {
+        "source": "https://tyjxb.xmu.edu.cn/info/1040/15828.htm",
+        "imageDate": "2026-06-11",
+        "note": "独立原拍可见游泳馆东立面与球场之间关系，蓝灰色、发球区、网和围界。按游泳馆东侧旧三个成组篮球场落位，逐片施工图待核。"
+      }
+    ],
+    "campusId": "xm019-campus-011"
+  },
+  {
+    "id": "sport-campus-xmu-mingpei",
+    "name": "厦门大学·明培体育馆",
+    "district": "思明区",
+    "type": "hall",
+    "group": "厦门大学（思明校区）",
+    "aliases": [
+      "明培体育馆",
+      "佘明培体育馆",
+      "厦大明培体育馆",
+      "思明校区明培体育馆"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -3702.4,
+            4554.4
+          ],
+          [
+            -3656.1,
+            4577.4
+          ],
+          [
+            -3634.3,
+            4530.8
+          ],
+          [
+            -3679.5,
+            4507.5
+          ]
+        ],
+        "height": 11.5,
+        "roofRise": 5.4,
+        "wall": "#e3dbca",
+        "roof": "#aa664f",
+        "facadeRows": 2
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0887638%2C24.4390986&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.087764,24.438099,118.089764,24.440099&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "以已辨红色四坡屋顶外缘定位。"
+      },
+      {
+        "source": "https://tyjxb.xmu.edu.cn/info/1050/1515.htm",
+        "completionDate": "1990",
+        "note": "校方场馆条目原图显示入口大阶梯和浅墙色，馆体相对尺寸、楼高估绘。原图拍摄日待核。"
+      },
+      {
+        "source": "https://xdgh.xmu.edu.cn/info/1042/19961.htm",
+        "note": "校工会2026年4月赛事计划继续列该馆。"
+      }
+    ],
+    "campusId": "xm019-campus-011"
+  },
+  {
+    "id": "sport-campus-xmu-wang-qingming",
+    "name": "厦门大学·王清明游泳馆",
+    "district": "思明区",
+    "type": "hall",
+    "group": "厦门大学（思明校区）",
+    "aliases": [
+      "王清明游泳馆",
+      "厦大游泳馆",
+      "思明校区王清明游泳馆"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -3706.14,
+            4674.9
+          ],
+          [
+            -3672.65,
+            4618.29
+          ],
+          [
+            -3712.41,
+            4594.81
+          ],
+          [
+            -3745.9,
+            4651.41
+          ]
+        ],
+        "level": 8.3,
+        "height": 13.2,
+        "wall": "#a85e50",
+        "roof": "#b8ab92",
+        "facadeRows": 3
+      },
+      {
+        "kind": "pool",
+        "corners": [
+          [
+            -3689.51,
+            4615.44
+          ],
+          [
+            -3713.84,
+            4659.12
+          ],
+          [
+            -3735.69,
+            4646.96
+          ],
+          [
+            -3711.36,
+            4603.28
+          ]
+        ],
+        "level": 21.54,
+        "lanes": 8,
+        "color": "#5fa6c3",
+        "supported": true
+      },
+      {
+        "kind": "poolCanopy",
+        "corners": [
+          [
+            -3702.3,
+            4606.41
+          ],
+          [
+            -3730.82,
+            4654.61
+          ],
+          [
+            -3742.7,
+            4647.59
+          ],
+          [
+            -3714.18,
+            4599.39
+          ]
+        ],
+        "level": 21.5,
+        "eaveHeight": 1.9,
+        "rise": 3.7,
+        "bays": 9
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0883544%2C24.4382822&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.087354,24.437282,118.089354,24.439282&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "可见外轮廓、露天池及单侧白色棚。"
+      },
+      {
+        "source": "https://tyjxb.xmu.edu.cn/info/1050/1514.htm",
+        "completionDate": "2004-04",
+        "note": "校方泳馆原图含东门、室外标准泳池与屋面鸟瞰，鸟瞰原拍待核。"
+      },
+      {
+        "source": "https://tyjxb.xmu.edu.cn/info/1040/15828.htm",
+        "imageDate": "2026-06-11",
+        "note": "邻场匹克球活动可辨红砖分格、馆名和同一白棚。高程和棚柱估绘。"
+      },
+      {
+        "source": "https://coe.xmu.edu.cn/zxzx/zhxw/211.htm",
+        "eventDate": "2026-06-28",
+        "note": "校内学院记录第33届教职工游泳运动会同址举行。"
+      }
+    ],
+    "campusId": "xm019-campus-011",
+    "view": {
+      "focusHeight": 11
+    }
+  },
+  {
+    "id": "sport-campus-xmu-yanwu-pickleball",
+    "name": "厦门大学·演武运动场匹克球场",
+    "district": "思明区",
+    "type": "court",
+    "group": "厦门大学（思明校区）",
+    "aliases": [
+      "演武运动场匹克球场",
+      "厦大匹克球场",
+      "演武匹克球场"
+    ],
+    "status": "reuse",
+    "parts": [],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0889182%2C24.4378191&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.087918,24.436819,118.089918,24.438819&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "改造前正射用来定位南组三片旧篮球场，不表示改造后标线。"
+      },
+      {
+        "source": "https://news.xmu.edu.cn/info/1003/518752.htm",
+        "publicationDate": "2026-04-01",
+        "openingBy": "2026-04-01",
+        "note": "体育教学部确认原三片篮球场改为六片标准匹克球场并投用。报道所附场照独立拍摄日待核。"
+      },
+      {
+        "source": "https://tyjxb.xmu.edu.cn/info/1040/15828.htm",
+        "imageDate": "2026-06-11",
+        "note": "独立原拍可见游泳馆东立面与球场之间关系，蓝灰色、发球区、网和围界。按游泳馆东侧旧三个成组篮球场落位，逐片施工图待核。"
+      }
+    ],
+    "campusId": "xm019-campus-011",
+    "existingTour": "campus-yanwu-pickleball"
+  },
+  {
+    "id": "sport-campus-keji-wuyuan",
+    "name": "厦门大学附属科技中学（五缘校区）·二层运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门大学附属科技中学（五缘校区）",
+    "aliases": [
+      "厦门市湖里区坂美路1号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          5288,
+          -4819
+        ],
+        "angle": 1.5708,
+        "straight": 39.53,
+        "radius": 38.33,
+        "width": 9.76,
+        "lanes": 8,
+        "color": "#416c91",
+        "infield": "#758364"
+      },
+      {
+        "kind": "deck",
+        "corners": [
+          [
+            5251,
+            -4876
+          ],
+          [
+            5325,
+            -4876
+          ],
+          [
+            5325,
+            -4758
+          ],
+          [
+            5251,
+            -4758
+          ]
+        ],
+        "level": 24.95,
+        "thickness": 1.15,
+        "piers": [
+          [
+            5253,
+            -4872
+          ],
+          [
+            5253,
+            -4856
+          ],
+          [
+            5253,
+            -4838
+          ],
+          [
+            5253,
+            -4820
+          ],
+          [
+            5253,
+            -4802
+          ],
+          [
+            5253,
+            -4784
+          ],
+          [
+            5253,
+            -4762
+          ],
+          [
+            5270,
+            -4872
+          ],
+          [
+            5270,
+            -4856
+          ],
+          [
+            5270,
+            -4838
+          ],
+          [
+            5270,
+            -4820
+          ],
+          [
+            5270,
+            -4802
+          ],
+          [
+            5270,
+            -4784
+          ],
+          [
+            5270,
+            -4762
+          ],
+          [
+            5290,
+            -4872
+          ],
+          [
+            5290,
+            -4856
+          ],
+          [
+            5290,
+            -4838
+          ],
+          [
+            5290,
+            -4820
+          ],
+          [
+            5290,
+            -4802
+          ],
+          [
+            5290,
+            -4784
+          ],
+          [
+            5290,
+            -4762
+          ],
+          [
+            5308,
+            -4872
+          ],
+          [
+            5308,
+            -4856
+          ],
+          [
+            5308,
+            -4838
+          ],
+          [
+            5308,
+            -4820
+          ],
+          [
+            5308,
+            -4802
+          ],
+          [
+            5308,
+            -4784
+          ],
+          [
+            5308,
+            -4762
+          ],
+          [
+            5323,
+            -4872
+          ],
+          [
+            5323,
+            -4856
+          ],
+          [
+            5323,
+            -4838
+          ],
+          [
+            5323,
+            -4820
+          ],
+          [
+            5323,
+            -4802
+          ],
+          [
+            5323,
+            -4784
+          ],
+          [
+            5323,
+            -4762
+          ]
+        ]
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5254,
+            -4872
+          ],
+          [
+            5322,
+            -4872
+          ],
+          [
+            5322,
+            -4762
+          ],
+          [
+            5254,
+            -4762
+          ]
+        ],
+        "surface": "turf",
+        "level": 24.985
+      },
+      {
+        "kind": "fence",
+        "line": [
+          [
+            5251,
+            -4876
+          ],
+          [
+            5325,
+            -4876
+          ],
+          [
+            5325,
+            -4758
+          ],
+          [
+            5251,
+            -4758
+          ],
+          [
+            5251,
+            -4876
+          ]
+        ],
+        "height": 3.1,
+        "level": 24.95
+      }
+    ],
+    "view": {
+      "focusHeight": 7.8
+    },
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1779253%2C24.5234097&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.176925%2C24.522410%2C118.178925%2C24.524410&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-01-19"
+      },
+      {
+        "source": "https://xm.fjsen.com/wap/2025-10/28/content_32066106.htm",
+        "openingDate": "2025年秋季学期"
+      }
+    ],
+    "campusId": "xm019-campus-115"
+  },
+  {
+    "id": "sport-campus-xmoc-aux-courts",
+    "name": "厦门海洋职业技术学院思明校区·配套篮球场",
+    "district": "思明区",
+    "type": "court",
+    "group": "厦门海洋职业技术学院（思明校区）",
+    "aliases": [
+      "福建省厦门市思明区体育路61号",
+      "体育路61号",
+      "海院配套篮球场"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            -2362.47,
+            -1240.43
+          ],
+          [
+            -2355.25,
+            -1214.42
+          ],
+          [
+            -2369.13,
+            -1210.57
+          ],
+          [
+            -2376.35,
+            -1236.58
+          ]
+        ],
+        "color": "#677d72"
+      },
+      {
+        "kind": "basketball",
+        "corners": [
+          [
+            -2354.17,
+            -1209.83
+          ],
+          [
+            -2346.95,
+            -1183.82
+          ],
+          [
+            -2360.83,
+            -1179.97
+          ],
+          [
+            -2368.05,
+            -1205.98
+          ]
+        ],
+        "color": "#677d72"
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1006471%2C24.4907545&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.099647%2C24.489754%2C118.101647%2C24.491754&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      },
+      {
+        "source": "https://www.xmoc.edu.cn/info/1707/37361.htm",
+        "openingDate": "2022-02-14"
+      },
+      {
+        "source": "https://www.xmoc.edu.cn/info/1707/37361.htm",
+        "openingDate": "2022-02-14"
+      }
+    ],
+    "campusId": "xm019-campus-169"
+  },
+  {
+    "id": "sport-campus-osm-168406723",
+    "name": "福建省厦门双十中学（枋湖校区）·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "福建省厦门双十中学（枋湖校区）",
+    "aliases": [
+      "厦门市枋湖路789号（枋湖校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          2690,
+          -4490
+        ],
+        "angle": 1.358,
+        "straight": 42.15,
+        "radius": 36.5,
+        "width": 9.76,
+        "infield": "#758859",
+        "color": "#af6e54",
+        "lanes": 8
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            2649.5,
+            -4530.71
+          ],
+          [
+            2670.87,
+            -4429.87
+          ],
+          [
+            2732.43,
+            -4442.92
+          ],
+          [
+            2711.05,
+            -4543.76
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "campusId": "xm019-campus-172",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1515853%2C24.5203854&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.150585%2C24.519385%2C118.152585%2C24.521385&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-01-19"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-osm-1226408137",
+    "name": "厦门高新学校〔高林中路58号〕·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门高新学校〔高林中路58号〕",
+    "aliases": [
+      "厦门市湖里区高林中路58号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          5533,
+          -3062
+        ],
+        "angle": 1.105,
+        "straight": 47.0,
+        "radius": 35.2,
+        "width": 7.1,
+        "infield": "#758859",
+        "color": "#af6e54"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            5480.22,
+            -3090.4
+          ],
+          [
+            5527.12,
+            -3001.63
+          ],
+          [
+            5582.04,
+            -3030.64
+          ],
+          [
+            5535.14,
+            -3119.41
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "campusId": "xm019-campus-171",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1796446%2C24.5075474&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.178645%2C24.506547%2C118.180645%2C24.508547&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      },
+      {
+        "source": "https://news.xmnn.cn/xmxw/202209/t20220919_15710.html",
+        "openingDate": "2022-09-19"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-osm-465563041",
+    "name": "福建省厦门第六中学〔和宁路50号〕·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "福建省厦门第六中学〔和宁路50号〕",
+    "aliases": [
+      "厦门市湖里区和宁路50号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -4220,
+          -2020
+        ],
+        "angle": 1.5708,
+        "straight": 41.5,
+        "radius": 36.3,
+        "width": 9.0,
+        "infield": "#758859",
+        "color": "#af6e54",
+        "lanes": 8,
+        "edgeNotch": {
+          "outline": [
+            [
+              -4265.082,
+              -1974.06
+            ],
+            [
+              -4264.43,
+              -1969.663
+            ],
+            [
+              -4263.35,
+              -1965.35
+            ],
+            [
+              -4261.852,
+              -1961.165
+            ],
+            [
+              -4259.951,
+              -1957.146
+            ],
+            [
+              -4257.666,
+              -1953.333
+            ],
+            [
+              -4255.018,
+              -1949.762
+            ],
+            [
+              -4252.032,
+              -1946.468
+            ],
+            [
+              -4248.738,
+              -1943.483
+            ],
+            [
+              -4245.168,
+              -1940.835
+            ],
+            [
+              -4241.355,
+              -1938.549
+            ],
+            [
+              -4237.336,
+              -1936.648
+            ],
+            [
+              -4233.15,
+              -1935.151
+            ],
+            [
+              -4228.838,
+              -1934.07
+            ],
+            [
+              -4224.44,
+              -1933.418
+            ],
+            [
+              -4220.0,
+              -1933.2
+            ],
+            [
+              -4215.56,
+              -1933.418
+            ],
+            [
+              -4211.163,
+              -1934.07
+            ],
+            [
+              -4206.85,
+              -1935.151
+            ],
+            [
+              -4202.665,
+              -1936.648
+            ],
+            [
+              -4198.646,
+              -1938.549
+            ],
+            [
+              -4194.833,
+              -1940.834
+            ],
+            [
+              -4191.262,
+              -1943.483
+            ],
+            [
+              -4187.968,
+              -1946.468
+            ],
+            [
+              -4184.983,
+              -1949.762
+            ],
+            [
+              -4182.335,
+              -1953.333
+            ],
+            [
+              -4180.049,
+              -1957.146
+            ],
+            [
+              -4178.148,
+              -1961.164
+            ],
+            [
+              -4176.651,
+              -1965.35
+            ],
+            [
+              -4175.571,
+              -1969.662
+            ],
+            [
+              -4174.918,
+              -1974.06
+            ],
+            [
+              -4174.7,
+              -1978.5
+            ],
+            [
+              -4174.7,
+              -2061.5
+            ],
+            [
+              -4174.918,
+              -2065.94
+            ],
+            [
+              -4175.57,
+              -2070.337
+            ],
+            [
+              -4176.65,
+              -2074.65
+            ],
+            [
+              -4178.148,
+              -2078.835
+            ],
+            [
+              -4180.049,
+              -2082.854
+            ],
+            [
+              -4182.334,
+              -2086.667
+            ],
+            [
+              -4184.982,
+              -2090.238
+            ],
+            [
+              -4187.968,
+              -2093.532
+            ],
+            [
+              -4191.262,
+              -2096.517
+            ],
+            [
+              -4194.832,
+              -2099.165
+            ],
+            [
+              -4198.645,
+              -2101.451
+            ],
+            [
+              -4202.664,
+              -2103.352
+            ],
+            [
+              -4206.85,
+              -2104.849
+            ],
+            [
+              -4211.162,
+              -2105.93
+            ],
+            [
+              -4215.56,
+              -2106.582
+            ],
+            [
+              -4220.0,
+              -2106.8
+            ],
+            [
+              -4224.44,
+              -2106.582
+            ],
+            [
+              -4228.837,
+              -2105.93
+            ],
+            [
+              -4233.15,
+              -2104.849
+            ],
+            [
+              -4237.335,
+              -2103.352
+            ],
+            [
+              -4241.354,
+              -2101.451
+            ],
+            [
+              -4245.167,
+              -2099.166
+            ],
+            [
+              -4248.738,
+              -2096.517
+            ],
+            [
+              -4252.032,
+              -2093.532
+            ],
+            [
+              -4255.017,
+              -2090.238
+            ],
+            [
+              -4257.665,
+              -2086.667
+            ],
+            [
+              -4259.951,
+              -2082.854
+            ],
+            [
+              -4261.852,
+              -2078.836
+            ],
+            [
+              -4263.349,
+              -2074.65
+            ],
+            [
+              -4264.429,
+              -2070.338
+            ],
+            [
+              -4265.082,
+              -2065.94
+            ],
+            [
+              -4265.3,
+              -2061.5
+            ],
+            [
+              -4265.3,
+              -2052.76
+            ],
+            [
+              -4257.25,
+              -2052.76
+            ],
+            [
+              -4256.95,
+              -2025.64
+            ],
+            [
+              -4265.3,
+              -2025.64
+            ],
+            [
+              -4265.3,
+              -1978.5
+            ]
+          ],
+          "capZ": -2052.76,
+          "untilZ": -2025.64,
+          "wall": [
+            [
+              -4256.95,
+              -2025.64
+            ],
+            [
+              -4257.25,
+              -2052.76
+            ]
+          ]
+        },
+        "level": 10.913
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -4255,
+            -2071
+          ],
+          [
+            -4186,
+            -2071
+          ],
+          [
+            -4186,
+            -1965
+          ],
+          [
+            -4255,
+            -1965
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "campusId": "xm019-campus-174",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0832995%2C24.4981767&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.082300%2C24.497177%2C118.084300%2C24.499177&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "2025-03-20 正射确认西侧白色场棚，实际可见跑道边缘在白棚处局部收回，跑道其余外沿及足球场保持原定位。"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-image-948403911-1",
+    "name": "厦门市第十一中学（滨北校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市第十一中学（滨北校区）",
+    "aliases": [
+      "第十一中学滨北校区",
+      "厦门十一中滨北校区",
+      "体育路168号",
+      "思明区体育路168号（滨北校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -1500,
+          -1260
+        ],
+        "angle": 1.248,
+        "straight": 23.5,
+        "radius": 26.0,
+        "width": 5.7,
+        "infield": "#758859",
+        "color": "#af6e54"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -1530,
+            -1285
+          ],
+          [
+            -1484,
+            -1300
+          ],
+          [
+            -1464,
+            -1234
+          ],
+          [
+            -1510,
+            -1220
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "campusId": "xm019-campus-081",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1097585%2C24.4914047&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.108759%2C24.490405%2C118.110759%2C24.492405&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-osm-160424434",
+    "name": "厦门外国语学校（思明校区）·运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门外国语学校（思明校区）",
+    "aliases": [
+      "厦门市思明区湖滨北路88号（思明校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -3776,
+          22
+        ],
+        "angle": 1.205,
+        "straight": 26.8,
+        "radius": 16.9,
+        "width": 5.6,
+        "infield": "#758859",
+        "color": "#af6e54"
+      },
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -3774.41,
+            -10.2
+          ],
+          [
+            -3753.31,
+            44.9
+          ],
+          [
+            -3777.59,
+            54.2
+          ],
+          [
+            -3798.69,
+            -0.9
+          ]
+        ],
+        "surface": "turf",
+        "inTrack": true
+      }
+    ],
+    "campusId": "xm019-campus-009",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0877036%2C24.4798193&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.086704%2C24.478819%2C118.088704%2C24.480819&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-osm-693346272",
+    "name": "厦门大学附属科技中学（思明校区）·运动场",
+    "district": "思明区",
+    "type": "pitch",
+    "group": "厦门大学附属科技中学（思明校区）",
+    "aliases": [
+      "厦门市思明区龙虎山路11号（思明校区）"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "football",
+        "corners": [
+          [
+            -1074.67,
+            5281.9
+          ],
+          [
+            -1114.15,
+            5352.62
+          ],
+          [
+            -1147.33,
+            5334.1
+          ],
+          [
+            -1107.85,
+            5263.38
+          ]
+        ],
+        "surface": "turf"
+      }
+    ],
+    "campusId": "xm019-campus-010",
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1140348%2C24.4322506&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.113035%2C24.431251%2C118.115035%2C24.433251&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-08-06"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-dongdu-second-primary",
+    "campusId": "xm019-campus-117",
+    "name": "厦门市东渡第二小学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市东渡第二小学",
+    "aliases": [
+      "厦门市东渡第二小学",
+      "湖里区和通里40号"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -3777.6,
+          -1818
+        ],
+        "angle": 1.85,
+        "straight": 23.5,
+        "radius": 16.3,
+        "width": 3.3,
+        "color": "#a96954",
+        "infield": "#758457",
+        "edgeLimit": [
+          [
+            -3803.18,
+            -1794.13
+          ],
+          [
+            -3786.64,
+            -1851.8
+          ]
+        ]
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0876329%2C24.4963546&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.086633%2C24.495355%2C118.088633%2C24.497355&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "和通里40号东侧林边红色环及绿内场，树冠覆盖下的道数和标线未测。"
+      },
+      {
+        "source": "https://edu.xm.gov.cn/jyzc/xxml/202609/t20260901_3015185.htm",
+        "publicationDate": "2026-09-01",
+        "note": "湖里区和通里40号"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-tianan-primary",
+    "campusId": "xm019-campus-126",
+    "name": "厦门市天安小学·运动场",
+    "district": "湖里区",
+    "type": "stadium",
+    "group": "厦门市天安小学",
+    "aliases": [
+      "厦门市天安小学",
+      "湖里区华荣路口"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "track",
+        "center": [
+          -2127.6,
+          -4227.5
+        ],
+        "angle": 1.56,
+        "straight": 20.2,
+        "radius": 18.3,
+        "width": 6.8,
+        "color": "#a96954",
+        "infield": "#758457"
+      },
+      {
+        "kind": "football",
+        "inTrack": true,
+        "corners": [
+          [
+            -2142,
+            -4228.5
+          ],
+          [
+            -2114,
+            -4228.5
+          ],
+          [
+            -2114,
+            -4198.5
+          ],
+          [
+            -2142,
+            -4198.5
+          ]
+        ],
+        "color": "#68864c",
+        "markings": false
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1039804%2C24.5180513&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.102980%2C24.517051%2C118.104980%2C24.519051&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "华荣路口西侧独立地面环，南半草、北半小场。宽度和道数估绘。"
+      },
+      {
+        "source": "https://edu.xm.gov.cn/jyzc/xxml/202609/t20260901_3015185.htm",
+        "publicationDate": "2026-09-01",
+        "note": "湖里区华荣路口"
+      }
+    ]
+  },
+  {
+    "id": "sport-campus-education-research-primary-roof",
+    "campusId": "xm019-campus-049",
+    "name": "厦门市教育科学研究院附属小学·空中运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市教育科学研究院附属小学",
+    "aliases": [
+      "厦门市教育科学研究院附属小学",
+      "厦门市思明区湖滨南路61号",
+      "空中操场"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -4340,
+            931
+          ],
+          [
+            -4284,
+            917
+          ],
+          [
+            -4258,
+            1011
+          ],
+          [
+            -4318,
+            1032
+          ]
+        ],
+        "level": 4.7,
+        "height": 9.2,
+        "wall": "#d0c8b7",
+        "roof": "#bdbcae"
+      },
+      {
+        "kind": "track",
+        "center": [
+          -4302,
+          977
+        ],
+        "angle": 1.328,
+        "straight": 22.5,
+        "radius": 18.4,
+        "width": 4.8,
+        "color": "#aa6a57",
+        "infield": "#758457",
+        "level": 13.935,
+        "supported": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.0824985%2C24.4712061&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.081499%2C24.470206%2C118.083499%2C24.472206&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "正射定位环场和承托建筑边缘、主方向及内部铺装。"
+      },
+      {
+        "source": "https://edu.xm.gov.cn/jyzc/xxml/202609/t20260901_3015189.htm",
+        "publicationDate": "2026-09-01",
+        "note": "厦门市思明区湖滨南路61号"
+      },
+      {
+        "source": "https://www.fjdaily.com/app/content/2021-08/19/content_1110240.html",
+        "publicationDate": "2021-08-19",
+        "openingBy": "2021-09",
+        "note": "开办时公布空中操场200米，室内体育馆四片标准篮球场。"
+      },
+      {
+        "source": "https://news.xmnn.cn/xmxw/202506/t20250628_350943.html",
+        "publicationDate": "2025-06-28",
+        "note": "校长介绍运动空间和地下一层多用途篮球区。承托体量屋缘、场高为估绘。"
+      }
+    ],
+    "view": {
+      "focusHeight": 7.5
+    }
+  },
+  {
+    "id": "sport-campus-jinbang-primary-roof",
+    "campusId": "xm019-campus-090",
+    "name": "厦门市金榜小学·空中运动场",
+    "district": "思明区",
+    "type": "stadium",
+    "group": "厦门市金榜小学",
+    "aliases": [
+      "厦门市金榜小学",
+      "思明区站南路9号",
+      "空中操场"
+    ],
+    "status": "built",
+    "parts": [
+      {
+        "kind": "hall",
+        "ring": [
+          [
+            -1113.2,
+            1061.4
+          ],
+          [
+            -1062.4,
+            1064.7
+          ],
+          [
+            -1062.8,
+            1164.8
+          ],
+          [
+            -1112.7,
+            1164.3
+          ]
+        ],
+        "level": 22.1,
+        "height": 11.5,
+        "wall": "#d0c8b7",
+        "roof": "#bdbcae"
+      },
+      {
+        "kind": "track",
+        "center": [
+          -1087.4,
+          1112.8
+        ],
+        "angle": 1.57,
+        "straight": 28,
+        "radius": 17,
+        "width": 4.3,
+        "color": "#9a6957",
+        "infield": "#9b8a66",
+        "level": 33.635,
+        "supported": true
+      }
+    ],
+    "evidence": [
+      {
+        "source": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/identify?geometry=118.1142571%2C24.4699838&geometryType=esriGeometryPoint&sr=4326&mapExtent=118.113257%2C24.468984%2C118.115257%2C24.470984&imageDisplay=1000%2C1000%2C96&tolerance=0&returnGeometry=false&f=pjson",
+        "imageDate": "2025-03-20",
+        "note": "正射定位环场和承托建筑边缘、主方向及内部铺装。"
+      },
+      {
+        "source": "https://edu.xm.gov.cn/jyzc/xxml/202609/t20260901_3015187.htm",
+        "publicationDate": "2026-09-01",
+        "note": "思明区站南路9号"
+      },
+      {
+        "source": "https://www.archiposition.com/items/20231214043254",
+        "publicationDate": "2023-12-19",
+        "note": "设计方剖面及实景确认最大运动平台叠在体育馆上方，浅色屋面边和山体台地可辨，来源图片原拍日待核。"
+      },
+      {
+        "source": "https://siming.xmnn.cn/jdgz/202309/t20230907_5576745.htm",
+        "publicationDate": "2023-09-07",
+        "note": "区开学报道确认新校和空中跑道已使用，游戏馆高和屋面标高估绘。",
+        "eventDate": "2023-08-29"
+      }
+    ],
+    "view": {
+      "focusHeight": 7.5
+    }
+  }
+]

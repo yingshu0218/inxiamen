@@ -6,9 +6,9 @@
     <meta name="theme-color" content="#19302f" />
     <meta
       name="description"
-      content="乘厦航波音 787 从云上飞抵高崎，也可以驾驶轻型观光机环游厦门。"
+      content="选择航司，乘波音 787 从海湾进近降落厦门高崎，也可以从云上开始完整航程。"
     />
-    <title>鹭岛飞行 · 日落环岛线</title>
+    <title>鹭岛飞行 · 厦门岛全景环绕</title>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='13' fill='%231b3437'/%3E%3Cpath fill='%23f7e4b8' d='M4 14Q22 19 33 34Q45 23 59 28L48 32Q43 35 40 39Q34 43 22 41L15 46L20 38Q14 36 4 14Z'/%3E%3C/svg%3E"
@@ -43,14 +43,26 @@
           </nav>
         </header>
         <div class="flight-title">
-          <h1>日落环岛线</h1>
-          <p>高崎机场 <i>·</i> 黄厝沙滩 <i>·</i> 演武大桥 <i>·</i> 鼓浪屿 <i>·</i> 海沧大桥</p>
+          <h1>厦门岛全景环绕</h1>
+          <p>自动环绕厦门岛 <i>·</i> 可环顾和缩放</p>
+          <div class="arrival-options">
+            <label>航司 <select id="arrival-airline" aria-label="选择 787 航空公司"></select></label>
+            <label>航程 <select id="arrival-route" aria-label="选择 787 进场航程">
+              <option value="787">海湾进近 · 约 72 秒接地</option>
+              <option value="787-full">完整云上进场 · 约 13 分钟</option>
+            </select></label>
+          </div>
           <div class="depart-actions">
-            <button id="jet-arrival" class="cover-button jet-entry" type="button"><span data-icon="landing"></span>厦航 787 云上进场</button>
+            <button id="tour" class="cover-button" type="button">开始全景环绕</button>
+            <button id="jet-arrival" class="cover-button jet-entry" type="button"><span data-icon="landing"></span>乘 787 飞抵高崎</button>
             <button id="depart" class="cover-button" type="button">从高崎起飞</button>
-            <button id="tour" class="cover-button" type="button">空中观光</button>
+            <button id="free-flight" class="cover-button" type="button">自由飞行</button>
             <button id="night-tour" class="night-tour" type="button"><span data-icon="moon"></span>夜航观光</button>
           </div>
+          <nav class="lobby-maps" aria-label="地图">
+            <button type="button" data-open="city">城市地图</button>
+            <button type="button" data-open="map">航线图</button>
+          </nav>
           <div id="load-status" class="load-status" role="status" aria-live="polite"></div>
         </div>
         <button
@@ -114,11 +126,13 @@
           <button id="explore" aria-pressed="false" title="自由移动（F）">
             <span data-icon="explore"></span><span id="explore-label">自由移动</span><kbd>F</kbd>
           </button>
+          <button id="detach-camera" hidden title="从当前跟拍位置进入自由摄影"><span data-icon="camera"></span><span>自由摄影</span></button>
           <button id="explore-rate" hidden title="切换自由移动速度">
             <span data-icon="rate"></span><span id="explore-rate-label">移速 1×</span>
           </button>
+          <button type="button" data-open="city" aria-label="城市地图" title="城市地图"><span data-icon="map"></span><span>城市地图</span></button>
           <button data-open="map" title="航线图（M）" aria-label="航线图">
-            <span data-icon="map"></span><span>航线图</span>
+            <span data-icon="landing"></span><span>航线图</span>
           </button>
           <button id="hide-hud" class="compact" title="隐藏界面（H）" aria-label="隐藏界面">
             <span data-icon="frame"></span>
@@ -155,17 +169,56 @@
           </button>
         </div>
         <section data-panel="map" hidden>
+          <nav class="choices map-tabs" aria-label="地图类型">
+            <button type="button" data-open="city" id="city-tab">城市地图</button>
+            <button type="button" data-open="map" id="route-tab">航线图</button>
+            <button type="button" id="copy-view" hidden>复制机位链接</button>
+          </nav>
+          <div id="view-result" role="status" hidden></div>
+          <div class="traffic-controls">
+            <label for="watch-aircraft" id="watch-choice" hidden>观看飞机
+              <select id="watch-aircraft"><option value="">暂无活动飞机</option></select>
+            </label>
+            <button type="button" id="start-aircraft-watch" class="secondary" hidden>查看活动飞机</button>
+            <button type="button" id="open-transport" class="secondary">城市交通</button>
+            <button type="button" data-open="timetable" id="open-timetable" class="secondary" hidden>进出港时刻表</button>
+          </div>
           <div id="map-routes" class="choices map-routes" role="group" aria-label="选择航线">
             <button type="button" data-route="island" aria-pressed="true">日落环岛线</button>
-            <button type="button" data-route="787" aria-pressed="false">厦航 787 进场</button>
+            <button type="button" data-route="787" aria-pressed="false">787 进场</button>
           </div>
           <canvas
             id="chart"
             class="large-chart"
+            tabindex="0"
+            aria-describedby="map-note"
             role="img"
             aria-label="厦门岛环岛飞行航线图，向上为北"
           ></canvas>
-          <p class="sheet-note" id="map-note">选择沿途地点，即可从该段开始飞行。</p>
+          <div class="choices chart-controls" role="group" aria-label="地图缩放">
+            <button type="button" id="chart-zoom-in" aria-label="放大地图">放大</button>
+            <button type="button" id="chart-zoom-out" aria-label="缩小地图" disabled>缩小</button>
+            <button type="button" id="chart-reset">还原地图</button>
+          </div>
+          <p class="sheet-note" id="map-note">选择沿途地点，即可查看航点。</p>
+          <div class="map-key" id="map-key"></div>
+          <div id="map-pick" hidden>
+            <div class="field-title"><strong id="map-place"></strong><span id="map-coords"></span></div>
+            <p class="sheet-note" id="map-scope" hidden></p>
+            <p class="sheet-note" id="map-weather" role="status" hidden></p>
+            <div class="choices">
+              <button type="button" id="map-check-weather">查看当地天气</button>
+              <button type="button" id="map-fly">飞往此处</button>
+            </div>
+          </div>
+          <div id="map-place-list" hidden>
+            <label class="map-place-search">搜索地标<input id="map-place-search" type="search" placeholder="名称、旧称或地址" /></label>
+            <label>地点类别<select id="map-site-type">
+              <option value="">全部地点</option><option value="police">警务</option>
+              <option value="fire">消防</option><option value="hospital">医院</option>
+            </select></label>
+            <label>查找地标<select id="map-place-select"></select></label>
+          </div>
           <div id="airport-views" class="choices" role="group" aria-label="高崎机场观景机位"></div>
           <div id="crossing-views" aria-labelledby="crossing-title">
             <h3 id="crossing-title" class="map-section-title">北岸桥堤</h3>
@@ -182,6 +235,43 @@
           <div id="station-list" class="station-list"></div>
           <div id="arrival-list" class="station-list" hidden></div>
         </section>
+        <section data-panel="transport" hidden>
+          <div class="traffic-controls timetable-tools">
+            <p class="sheet-note">模拟班次 · 厦门时间 <time id="transport-clock"></time></p>
+            <button type="button" data-open="map" class="secondary">返回地图</button>
+          </div>
+          <div class="transport-fields">
+            <label>交通方式<select id="transport-mode">
+              <option value="bus">公交</option><option value="metro">地铁</option><option value="brt">BRT</option>
+              <option value="taxi">出租车</option><option value="air">飞机</option><option value="ferry">轮渡</option>
+              <option value="train">动车</option><option value="walk">行人</option><option value="vessel">港区船舶</option>
+            </select></label>
+            <label>线路<select id="transport-route"></select></label>
+            <label>当前跟随目标<select id="transport-vehicle"></select></label>
+            <p class="sheet-note" id="transport-status"></p>
+            <button type="button" class="secondary" id="transport-follow">跟随观看</button>
+            <label>站点与沿线机位<select id="transport-place"></select></label>
+            <button type="button" class="secondary" id="transport-visit">前往自由摄影</button>
+          </div>
+          <details id="transport-board">
+            <summary>线路运行与班次</summary>
+            <p class="sheet-note" id="transport-board-note"></p>
+            <table class="traffic-table" id="transport-board-table">
+              <thead><tr><th scope="col">计划</th><th scope="col">班次／下一站</th><th scope="col">状态</th></tr></thead>
+              <tbody id="transport-board-rows"></tbody>
+            </table>
+          </details>
+        </section>
+        <section data-panel="timetable" hidden>
+          <div class="traffic-controls timetable-tools">
+            <p class="sheet-note">模拟班次 · 厦门时间 <time id="traffic-clock"></time></p>
+            <button type="button" data-open="map" class="secondary">返回地图</button>
+          </div>
+          <table class="traffic-table">
+            <thead><tr><th scope="col">计划</th><th scope="col">方向</th><th scope="col">航线／航司</th><th scope="col">状态</th></tr></thead>
+            <tbody id="traffic-times"></tbody>
+          </table>
+        </section>
         <section data-panel="environment" hidden>
           <div class="field-title">
             <label for="time-range">岛上时间</label><output id="time-value"></output>
@@ -192,18 +282,31 @@
           </div>
           <div id="light-presets" class="choices light-presets" role="group" aria-label="快速选择时段"></div>
           <fieldset>
-            <legend>时间流速</legend>
-            <div id="rates" class="choices"></div>
+            <legend id="scene-weather-title">场景天气</legend>
+            <div id="weathers" class="choices" role="group" aria-labelledby="scene-weather-title"></div>
+            <p id="live-weather-info" class="sheet-note" role="status" hidden></p>
+          </fieldset>
+          <fieldset id="commute-comparison" hidden>
+            <legend>同机位通勤对照</legend>
+            <div id="commute-times" class="choices"></div>
+            <p id="commute-stats" class="sheet-note"></p>
+            <p class="sheet-note">游戏模拟量 · 小汽车长约 4.3–4.9 米</p>
           </fieldset>
           <fieldset>
-            <legend>海上天气</legend>
-            <div id="weathers" class="choices"></div>
+            <legend>日月升落</legend>
+            <p class="sheet-note" id="celestial-date"></p>
+            <div id="celestial-events" class="choices" role="group" aria-label="观看日月升落"></div>
+          </fieldset>
+          <fieldset>
+            <legend>时间流速</legend>
+            <div id="rates" class="choices"></div>
           </fieldset>
           <button data-return class="primary" id="return-from-environment">返回飞行</button>
         </section>
         <section data-panel="pause" hidden>
           <p id="paused-info" class="sheet-note"></p>
           <button data-return class="primary" id="resume-session">继续飞行</button>
+          <label class="cabin-selection">总音量 <input id="flight-volume" type="range" min="0" max="100" step="1" value="100"></label>
           <fieldset id="cabin-settings" class="cabin-settings" hidden>
             <legend>客舱声音</legend>
             <label class="cabin-selection" for="cabin-music-choice">观景音乐
@@ -231,7 +334,7 @@
             <p class="pilot-help"><span>自动驾驶 / 接手</span><b>P</b></p>
             <p><span id="help-cameras">机外 / 座舱 / 航拍</span><b>C</b></p>
             <p><span>环顾 / 调整取景</span><b>拖动 / 滚轮</b></p>
-            <p><span>自由移动 / 返回飞行</span><b>F</b></p>
+            <p><span id="help-action">自由摄影 / 返回飞行</span><b>F</b></p>
             <p><span>自由移动时平移 / 升降 / 加速</span><b>WASD / E、Q / Shift</b></p>
             <p class="pilot-help"><span>复位镜头 / 跑道刹车</span><b>R / 空格</b></p>
             <p id="jet-reset-help" hidden><span>复位镜头</span><b>R</b></p>
@@ -244,12 +347,12 @@
           <p class="sheet-note">自由移动时，触屏方向杆用于平移，＋/− 用于升降。航线图可直接前往景点，点「移速」切换速度。</p>
           <details class="credits">
             <summary>航图、飞机、音乐与场景来源</summary>
-            <p>厦航 787 航段采用高崎 05 跑道的
+            <p>787 进场航段采用高崎 05 跑道的
               <a href="https://chart.wuhanqing.cn/Terminal/ZSAM-%E5%8E%A6%E9%97%A8%E9%AB%98%E5%B4%8E/ZSAM-9C-STAR%20RNAV%20RWY05.pdf" target="_blank" rel="noreferrer">进场图</a>
               和 <a href="https://chart.wuhanqing.cn/Terminal/ZSAM-%E5%8E%A6%E9%97%A8%E9%AB%98%E5%B4%8E/ZSAM-20A-IAC%20RNAV%20ILS-DME%20z%20RWY05.pdf" target="_blank" rel="noreferrer">进近图</a>。
             </p>
             <p>客机外形及发动机、反推、轮胎采样来自
-              <a href="https://github.com/IskenderWang/787-family/tree/02626b5b659d89b9399943ee167bbb0b46f0c871" target="_blank" rel="noreferrer">FlightGear 787-family</a>。本游戏重绘了 B-7838 的涂装，并按飞行状态混音。
+              <a href="https://github.com/IskenderWang/787-family/tree/02626b5b659d89b9399943ee167bbb0b46f0c871" target="_blank" rel="noreferrer">FlightGear 787-family</a>。厦航 B-7838、海航 B-7839、南航 B-1128 使用对应涂装，声音按飞行阶段混音。
               <a href="/aircraft/787/Authors.md" target="_blank">作者</a> · <a href="/aircraft/787/LICENSE" target="_blank">GPL 2 许可</a> · <a href="/aircraft/787/model-source.tar.xz" download>可编辑模型与转换脚本</a>
             </p>
             <p>787 的四首客舱曲目在游戏中重新编配演奏。双语广播由本游戏编写，使用 MeloTTS 合成。

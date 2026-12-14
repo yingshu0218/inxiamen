@@ -1,18 +1,20 @@
 // Run from the repository root with Node and Python 3 + Pillow.
 import assert from 'node:assert/strict';
 import {DoubleSide,Group,MeshStandardMaterial} from 'three';
-import {loadMainlandRoadGeography} from './mainland-road-geography.mjs';
-import {Flight} from '../src/flight.js';
-import {nearestRoute,routePoint,tourStops} from '../src/route.js';
+import {loadHuandaoGeography} from './load-huandao-geography.mjs';
+import {createServer} from 'vite';
 import {ObstacleIndex,LampBatch} from '../src/scenery-mesh.js';
 import {buildHuandao} from '../src/coast/scenery.js';
 import {coastalFlight,coastalViews} from '../src/coast/views.js';
 import northData from '../src/coast/north.json' with {type:'json'};
 import {lowerPavingChecks} from './check-wuyuan-paving.mjs';
-import {northernChecks} from './check-huandao-north.mjs';
 import {survey} from '../src/coast/layout.js';
 
-const geo=loadMainlandRoadGeography();
+const vite=await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},
+  server:{ws:false,middlewareMode:true,hmr:false,watch:null}});
+const [{Flight},{nearestRoute,routePoint,tourStops},{northernChecks}]=await Promise.all(
+  ['/src/flight.js','/src/route.js','/tools/check-huandao-north.mjs'].map(module=>vite.ssrLoadModule(module))).finally(()=>vite.close());
+const geo=await loadHuandaoGeography();
 const group=new Group(), obstacles=new ObstacleIndex();
 globalThis.document={createElement:()=>({getContext:()=>({fillText(){}})})}; // Sign rasterization belongs to browser QA.
 buildHuandao(group,geo,new MeshStandardMaterial({side:DoubleSide}),new LampBatch(),obstacles);

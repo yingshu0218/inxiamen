@@ -1,4 +1,5 @@
-import { ellipse, rect, up } from './landmark-forms.js';
+import survey from './wucun-station-survey.json' with { type: 'json' };
+import { rect, up } from './landmark-forms.js';
 import { cylinder, groundY, litSurface, mix, prism, signedArea } from './scenery-mesh.js';
 import { stationPoint } from './railway-layout.js';
 import { districtRing, plan, transitYard, transitYardLevels } from './wucun-layout.js';
@@ -71,8 +72,8 @@ function yuyue(batch, geo, lights, obstacles, signs) {
   const ring = districtRing(plan.yuyue);
   const { ground, top } = podium(batch, geo, obstacles, ring, 5, '#b9b5ae', '#7a929d');
   const towers = [
-    [clippedTower(-216.7, -179, 37.9, 39.1, 3.7), 128, '#8d9ba7', '#b9c0bb'],
-    [clippedTower(-136.2, -151.6, 36.5, 40.4, 4.9), 138, '#748a99', '#c3c6ba'],
+    [districtRing(survey.yuyueTowers[0]), 128, '#8d9ba7', '#b9c0bb'],
+    [districtRing(survey.yuyueTowers[1]), 138, '#748a99', '#c3c6ba'],
   ];
   for (const [shape, height, glass, columns] of towers) tower(batch, obstacles, shape, top-.15, ground+height, glass, columns, litSurface.office, .58);
   const gallery = slab(-178, -113, 52.4, 21.3);
@@ -135,37 +136,23 @@ function eastBlocks(batch, geo, lights, obstacles, signs) {
   block(batch, 106, -149, 24, 4.4, ground+4.01, ground+4.41, '#b9beb1', '#d4d0c1');
   sign(signs, '东南亚大酒店', [135,-168.8], [89.4,-167.6], ground+6, 3.6);
   lights.add(...pos(103,-156,ground+5.1),'#f6d5aa',1.26);
-  const court = districtRing(plan.eastHousing);
-  const residence = podium(batch,geo,obstacles,court,3,'#a7afa8','#73878b');
-  for (const [i, [u,v,w,d,h]] of [[169,-121,27,42,59],[212,-120,29,46,66],[228,-82,27,28,54]].entries()) {
-    tower(batch,obstacles,clippedTower(u,v,w,d,2.7),residence.top,residence.ground+h,
-      i%2?'#a6b0b1':'#abb4ad','#d0c8b9',20,.44+i*.12);
+  // The wings flank an open court. Their roof returns are displaced from
+  // the lower walls in the oblique image; anchor both to the street-side bases.
+  const wings = [
+    [[160,-149],[190,-149],[190,-139],[180,-139],[180,-93],[191,-93],[191,-78],[160,-78]],
+    [[207,-148],[247,-148],[247,-79],[230,-79],[230,-130],[207,-130]],
+  ];
+  for (const [i,wing] of wings.entries()) {
+    const shape = districtRing(wing);
+    const residence = podium(batch,geo,obstacles,shape,3,'#b3ada3','#79898b');
+    tower(batch,obstacles,shape,residence.top,residence.ground+[59,66][i],
+      i ? '#a6b0b1' : '#abb4ad','#d0c8b9',20,.48);
   }
-  block(batch,192,-95,19.5,18,residence.top-.12,residence.top+.44,'#a1aa97','#83906b');
 }
 
 function school(batch, geo, lights, obstacles, signs) {
   const outline = districtRing(plan.school);
   const [, ground] = deck(geo, outline);
-  const p = (u,v,y) => pos(u,v,ground+y);
-  const turf = ellipse(stationPoint,-356,-156,17.25,34.2,42);
-  const track = ellipse(stationPoint,-356,-156,21.1,39.3,42);
-  prism(batch, track, ground - .77, ground + .36, '#a37e6a', '#a47766', 0, .12, 0, 17);
-  batch.top(turf.map(q=>up(q,ground+.41)), '#708a5c');
-  for (let j=0;j<4;j++) {
-    const a=ellipse(stationPoint,-356,-156,17.7+j*1.05,35.03+j*1.16,42);
-    const b=ellipse(stationPoint,-356,-156,17.81+j*1.05,35.14+j*1.16,42);
-    for (let i=0;i<a.length;i++) {
-      const k=(i+1)%a.length;
-      batch.top([up(a[i],ground+.425),up(a[k],ground+.425),up(b[k],ground+.425),up(b[i],ground+.425)],'#ddd1be');
-    }
-  }
-  block(batch,-356,-157,21,50,ground+.39,ground+.44,'#748d5e','#7b925e');
-  batch.top([p(-366,-156,.455),p(-346,-156,.455),p(-346,-155.82,.455),p(-366,-155.82,.455)], '#d3d3ae');
-  for (const v of [-180.4,-133.6]) {
-    for(const u of [-358,-354]) cylinder(batch,...stationPoint(u,v),ground+.43,ground+2.05,.061,.049,'#ded9bd',6);
-    block(batch,-356,v,4.15,.11,ground+1.94,ground+2.08,'#dadac5');
-  }
   for (const [u,v,w,d] of [[-316,-173,24.5,39.7],[-297,-180,12,26]]) {
     block(batch,u,v,w,d,ground-.65,ground+.34,'#8e9281','#5e8399');
     for (const e of [-1,1]) {

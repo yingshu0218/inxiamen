@@ -314,5 +314,5 @@ if __name__ == "__main__":
     with tarfile.open(OUTPUT/"model-source.tar.xz","w:xz",preset=4) as archive:
         for name in ["LICENSE","Authors.md",*MODEL_FILES]:
             archive.add(args.cache/name,arcname=name)
-        for name in ("prepare-dreamliner.py","dreamliner_paint.py"):
+        for name in ("prepare-dreamliner.py","dreamliner_paint.py","prepare-airline-liveries.py"):
             archive.add(Path(__file__).with_name(name),arcname="tools/"+name)
