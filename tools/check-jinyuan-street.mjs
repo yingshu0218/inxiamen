@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createServer } from 'vite';
 
-const vite = await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},server:{middlewareMode:true,hmr:false,watch:null}});
+const vite = await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},server:{middlewareMode:true, ws:false, hmr:false,watch:null}});
+try {
 const load = name => vite.ssrLoadModule('/src/'+name);
 const { buildCity, decodeCityLayout } = await load('city-layout.js');
 const { applyResidentialBlocks } = await load('residential-blocks.js');
@@ -16,7 +17,7 @@ const { airportFrame } = await load('airport-layout.js');
 const { brtLinks, brtRoadHeight } = await load('brt-layout.js');
 const { runway, tourStops, venueViews } = await load('route.js');
 
-await vite.close();
+
 
 const read=name=>fs.readFileSync('public/geo/'+name);
 const meta=JSON.parse(read('xiamen-relief.json'));
@@ -129,3 +130,4 @@ assert.equal(before.filter(b=>fitJinyuanFrontage(b)!==b).length,1);
 assert(underside>2.1 && pierDistance>3.7);
 assert(cameras.every(c=>c.clearance>1));
 assert(cameras[0].roofs>=5 && cameras[1].plaqueVisible);
+} finally { await vite.close(); }

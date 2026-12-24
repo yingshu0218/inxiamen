@@ -58,6 +58,7 @@ export function createSpatialStream(parent, providers, { mobile = false } = {}) 
   const costs={plan:0,release:0,install:0,flush:0}, transitions={retargets:0,retained:0,retainedBytes:0};
   let checkRetained=false,lastProgress=0;
   counts.overdueSteps=0;
+  counts.checkpoints=0;
   const cacheKey = (r, level) => r.provider.id + '/' + r.tile.id + '/' + level;
   function discard(item) {
     cache.delete(item.key);
@@ -262,7 +263,7 @@ export function createSpatialStream(parent, providers, { mobile = false } = {}) 
     }
     while(tasks.length && within()){
       const task=tasks.shift();
-      if(task.signal.aborted)task.reject(abortError()); else {progress();task.resolve();break;}
+      if(task.signal.aborted)task.reject(abortError()); else {progress();counts.checkpoints++;task.resolve();break;}
     }
     while(queue.length && within() && pending.size+ready.length < 2){
       const row=queue.shift();

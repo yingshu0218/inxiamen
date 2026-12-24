@@ -57,7 +57,7 @@ export function prepareScenery(bakeStreets) {
   ]);
 }
 
-export async function createScenery({ scene, geo, runway, mobile = false, assets = prepareScenery(), stage = () => {}, prepareMaterials, bakeCourts }) {
+export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(), stage = () => {}, prepareMaterials, bakeCourts }) {
   const group = new THREE.Group();
   group.name = '厦门城市与滨海地标';
   const darkness = { value: 0 }, minute = { value: 0 };
@@ -96,7 +96,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, assets
   const lightSigns = addOldTownSigns(group, signs, signAtlas);
   const railwaySigns = addRailwaySigns(group);
   const districtSigns = addDistrictSigns(group, signs);
-  const venueSigns = addVenueSigns(group, signs);
+  const venueSigns = addVenueSigns(group, signs, maxTextureSize);
   const brtSigns = buildBrtScenery(group, geo, material, lamps, obstacles);
   buildHuandao(group, geo, material, lamps, obstacles);
 

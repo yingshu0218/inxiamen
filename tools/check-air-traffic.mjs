@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Scene, PerspectiveCamera } from 'three';
 import { createServer } from 'vite';
 
-const vite = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode: true, hmr: false, watch: null } });
+const vite = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true }, server: { middlewareMode:true, ws:false, hmr: false, watch: null } });
 try {
   const { createAirTraffic, formatTrafficTime } = await vite.ssrLoadModule('/src/air-traffic.js');
   const { runway, runwayFrame, airportViews } = await vite.ssrLoadModule('/src/route.js');
@@ -20,11 +20,10 @@ try {
     })) });
   }
 
-  // Each cycle has identical runway movement. Traverse all six route pairs,
-  // including the night boundary. Conservatively reserve the wing span too.
+  // Exercise both a busy arrival bank and the overnight service gap.
   let minActive=Infinity, maxActive=0, maxOccupancy=0;
   const used = new Map();
-  for(let t=86400-540; t<=86400+540; t+=.25) {
+  for(const centre of [afternoon,86400]) for(let t=centre-540; t<=centre+540; t+=.25) {
     traffic.update(t);
     const planes=active();
     minActive=Math.min(minActive,planes.length);
@@ -47,18 +46,29 @@ try {
     maxOccupancy=Math.max(maxOccupancy,occupied);
   }
   assert.equal(maxOccupancy,1);
-  assert.ok(minActive>=2);
+  assert.equal(minActive,0);
+  assert(maxActive>=4);
+  assert.deepEqual([...used.keys()].sort(),['arrival','departure']);
   traffic.update(86399);
-  const nightId=active().find(p=>p.day===0).id, previous=traffic.getTarget(nightId);
+  assert.equal(active().length,0);
+  const nextDay=traffic.getTimetable().find(p=>p.day===1);
+  assert(nextDay && nextDay.phase==='scheduled');
   traffic.update(86401);
-  assert.equal(traffic.getTarget(nightId),previous);
+  assert(traffic.getTimetable().some(p=>p.id===nextDay.id));
+  const time=nextDay.scheduledSeconds;
+  traffic.update(time-1);
+  const previous=traffic.getTarget(nextDay.id);
+  assert(previous);
+  traffic.update(time+1);
+  assert.equal(traffic.getTarget(nextDay.id),previous);
   const sample = () => active().map(p=>[p.id,p.x,p.altitude,p.z,p.phase]);
   const frozen = sample();
-  traffic.update(86401);
+  traffic.update(time+1);
   assert.deepEqual(sample(),frozen);
-  traffic.update(1);
-  assert.equal(traffic.getTarget(nightId),null);
-  traffic.update(86401);
+  traffic.update(time+1-86400);
+  assert.equal(traffic.getTarget(nextDay.id),null);
+  assert(active().some(p=>p.flightNumber===nextDay.flightNumber && p.day===0));
+  traffic.update(time+1);
   assert.deepEqual(sample(),frozen);
 
   const cameraSite=airportViews.find(s=>s.id==='gaoqi-runway');
@@ -69,24 +79,40 @@ try {
   const projected=[];
   for(const offset of [15,20]){
     traffic.update(afternoon+offset);
-    const mesh=scene.getObjectByName('traffic/0/MF6589');
+    const arrival=active().find(p=>p.kind==='arrival' && p.phase==='rollout');
+    assert(arrival);
+    const mesh=scene.getObjectByName(arrival.id);
     const p=mesh.position.clone().project(camera);
     assert.ok(Math.abs(p.x)<1 && Math.abs(p.y)<1 && Math.abs(p.z)<1);
     projected.push([p.x,p.y].map(x=>+x.toFixed(4)));
   }
   assert.notDeepEqual(...projected);
 
-  const body=traffic.group.children[0], gear=body.children[0];
-  const bodyTriangles=body.geometry.index.count/3, gearTriangles=gear.geometry.index.count/3;
-  assert.ok(bodyTriangles+gearTriangles<1200);
-  const airline = traffic.getTarget(body.name).airlineId, previousGeometry=body.geometry;
-  traffic.update(afternoon + 1080 + 20);
-  const next=active().find(p=>p.airlineId===airline);
-  assert.equal(scene.getObjectByName(next.id).geometry,previousGeometry);
+  // Cover both type-specific fuselages and verify reuse after they leave.
+  const pool=traffic.group.children.map(body=>{
+    const {airlineId,type}=traffic.getTarget(body.name);
+    const gear=body.children[0];
+    const bodyTriangles=body.geometry.index.count/3,gearTriangles=gear.geometry.index.count/3;
+    assert(bodyTriangles>0 && bodyTriangles<={B738:668,A21N:688}[type]);
+    assert(gearTriangles>0 && gearTriangles<=564);
+    return {body,gear,airlineId,type,bodyTriangles,gearTriangles};
+  });
+  assert.deepEqual(new Set(pool.map(p=>p.type)),new Set(['B738','A21N']));
+  traffic.update(afternoon+3600);
+  for(const {body} of pool)assert.equal(traffic.getTarget(body.name),null);
+  traffic.update(afternoon+20);
+  for(const {body,gear,airlineId,type} of pool){
+    const next=active().find(p=>p.airlineId===airlineId && p.type===type);
+    const reused=scene.getObjectByName(next.id);
+    assert.notEqual(reused,body);
+    assert.equal(reused.geometry,body.geometry);
+    assert.equal(reused.children[0].geometry,gear.geometry);
+  }
+  const budgets=pool.map(({type,bodyTriangles,gearTriangles})=>({type,bodyTriangles,gearTriangles}));
   traffic.dispose();
   assert.equal(scene.children.length,0);
   console.log(JSON.stringify({ samples, minActive,maxActive,maxOccupancy,
-    runwayIntervals:Object.fromEntries(used), projected, bodyTriangles,gearTriangles },null,2));
+    runwayIntervals:Object.fromEntries(used), projected, budgets },null,2));
 } finally {
   await vite.close();
 }

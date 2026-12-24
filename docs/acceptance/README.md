@@ -1,0 +1,67 @@
+# 鹭岛飞行回归与验收
+
+从[项目根目录](../../README.md)运行。历史机位、截图、测绘和任务台账见[旧版资料索引](history.md)。请用当前构建复测计划交付的功能，并把旧版记录和本轮结果分开。
+
+## 首次安装
+
+建议 Node.js 24（最低 22.12）和 Python 3.12。仅开发或打包时用 npm 即可。核心检查会调用 Python 和 Pillow 读取离线海岸线，回归和测绘还需要地理依赖。完整组需要系统路径中可用的 `ffprobe`，可随 FFmpeg 安装。
+
+```bash
+npm ci
+python3 -m venv ../inxiamen-geo
+source ../inxiamen-geo/bin/activate
+python3 -m pip install -r tools/geo-requirements.txt
+npm test
+```
+
+以后打开新终端先激活环境。检查默认串行，每个子进程上限 420 秒。机器内存充足时可用 `CHECK_WORKERS=2 npm run test:all`。排查时先串行复现，尤其要区分渲染时间、异步加载等待与主机资源竞争。
+
+| 场景 | 命令 | 覆盖 |
+| --- | --- | --- |
+| 开发自查 | `npm test` | 8 项，含 787 全程、航班观察、页面资源释放、渲染预算、天文时钟、建筑分块、本岛路网和环岛路 |
+| 提交前 | `npm run test:regression` | 28 个检查和道路审计。含核心组、飞行与交通、天气和云层、场景切换、纹理、住宅轮廓、HTTP 及取消请求 |
+| 测绘或地块变更 | `npm run test:surveys` | 高崎进近楼体、普通楼增量、会展下穿网格和道路审计 |
+| 发布前离线回归 | `npm run test:all` | 自动发现 98 个可独立执行的检查，另加道路审计。其余 2 个辅助文件由环岛路主脚本调用，6 个专项脚本需要另备输入 |
+
+以上组有重叠。后三组均先构建到新的临时目录，启动仅监听本机的随机端口预览，结束后关闭。`Logs` 行给出目录，内有逐项 `.log`、退出结果 `summary.json` 和构建清单 `build.json`。单项失败会让整组返回非零。临时导出的楼体、报告和构建不写回 `public/`。确认不再需要后可清理对应的临时目录。
+
+[GitHub Actions](../../.github/workflows/verify.yml) 在拉取请求与推送到 main 时执行 Linux 回归和 macOS 启动器隔离测试，可手动勾选 `full` 改跑全部离线检查。Linux 作业上传检查日志与清单，保留 14 天。启动器测试使用临时工程和真实本机 HTTP，替代了 npm 构建和浏览器打开动作。单独复查时确保 5187 空闲，执行 `zsh -n 开始飞行.command && python3 tools/test-launcher.py`。
+
+## 如何判断结果
+
+- **首屏和图形**　[检查入口](../../tools/run-checks.mjs) 从 Vite 入口递归计算静态导入，限制大厅 JS 合计 1,250,000 字节，单个 JS 文件 500,000 字节，均按精简后未压缩大小。`build.json` 同时记录 gzip 估算。动态场景、地图、模型和图片需另看浏览器网络记录。`check-venue-signs` 检查纹理上限、重复标签和 UV 位置。
+- **飞行与交通**　按当前班表检查高峰、跨夜间隔、备降、跑道与停机净空。分别核对两型客机的起落架、灯位、模型预算和几何复用。交通跟拍覆盖九类目标。天气检查包括环境贴图、昼夜切换和三种设备配置下的云层历史。
+- **分块与切换**　取消测试在响应到达、读取正文与网格创建处核对行为。南湖、云海线、翔安和街道断面用实际耗时限制异步工作，队列停滞超过 4 秒或出现错误即失败。仍检查各自的地表、模型和几何约束。脚本循环次数不能换算成实机帧率。
+- **建筑**　用相同代码和数据，单独关闭某组测绘规则并生成对照，再与正常导出比较。住宅检查核对替换后的轮廓、用途、高度、基底和专模占地。高崎和普通楼检查先比对正常导出和分块清单中的 `sourceSHA256`，再核对近、中、远景和碰撞。普通楼还核对 `city-stream` 的初始远景与碰撞源数据。浏览器实际加载 `src/streaming/skyline.json` 指定的预制包，其版本关联和读取另由 HTTP 检查覆盖。旧轮廓已由地标占用时要能对上原始记录，裁余部分被二次退役时要能对上后续测绘。对照导出仅用于本轮差分。
+- **道路**　`audit-mainland-roads.mjs` 向标准输出写逐格 CSV，标准错误写诊断 JSON。近距离相向端点保留为候选，并记录端点是否也落在另一条道路的中间节点。判断断路还要核对层级、匝道和路口。审计有残留埋地或占水探针时会失败。
+
+## 定位单项与回放
+
+```bash
+work=$(mktemp -d)
+node tools/check-spatial-stream.mjs . --mobile
+node tools/check-streamed-approach.mjs . "$work/approach.json"
+node tools/check-exhibition-underpass-mesh.mjs
+node tools/audit-mainland-roads.mjs > "$work/roads.csv" 2> "$work/roads.json"
+```
+
+进近默认以 60 Hz 固定步长驱动真实飞行、相机和场景，覆盖末段 32 秒，不包含 GPU 绘制。已有 `cameras.right` 录制时可执行 `node tools/check-streamed-approach.mjs . capture.json "$work/replay.json" recorded`。报告必须使用新文件名，避免误覆盖录制。
+
+下穿通道默认在当前中心线和双车道投射视线，核对路面、净空、地形和步道。运行 `node tools/check-exhibition-underpass-mesh.mjs . --full` 还会实测完整场景的周边街巷。保存了原始 `portals` 数据时，执行 `node tools/check-exhibition-underpass-mesh.mjs . portals.json` 追加历史视线和地面采样点比对。结果中的 `referenceCapture` 表示是否读取了旧记录。
+
+## 另备输入的 6 项
+
+| tools/ 下脚本 | 运行前缺少的输入 |
+| --- | --- |
+| `check-5484.mjs` | 固定历史版本的恢复清单和对应的 `build-5484`，见[历史索引](history.md) |
+| `check-lane-compatibility.py`、`check-residential-revision.py` | 与车道及住户清单的 `sourceSHA256` 一致的上一代导出，以及本版城市导出。旧摘要以 `493bb443` 开头 |
+| `check-residential-access.py` | 配套的楼体、专模、地面、路面、坡度、测绘缓存及输出目录。验收住户连接还需对应的 links |
+| `check-residential-road-surfaces.py` | 同一版浏览器导出的分区道路三角面和带可见高度、历史标记的住宅体量 |
+| `check-787-cabin-mix.mjs` | 独立的 Web Audio 运行环境、匹配的输入及输出目录 |
+
+## 发布前人工抽查
+
+1. `npm run build` 后运行 `npm run preview`，从打印的根地址打开 `/?streamStats`。核对大厅、地图和机型入口，检查控制台、静态资源响应与缓存。实际托管要验证 `.gz` 数据经过或未经过 HTTP 解压时都能正确读取。
+2. 从高崎起飞，按 **P** 切自动驾驶，**M** 打开地图，选筼筜湖。观察自由移动时原航班继续，按 **F** 回原机，**Esc** 暂停后返回大厅。再乘 787，用 **C** 切右侧舷窗。
+3. 在目标 Mac 和移动设备上各测一次冷启动、横竖屏、夜景、跨区、返航和长时间飞行。控制台用 `document.querySelector('#world canvas').streamingStats()` 记录上下文、错误、队列、驻留量和帧耗。固定机位、天气、时钟，再做前后对比。
+4. 交付记录写明任务编号、代码版本、设备、实测结果、日志或截图位置、独立复验结论及未验证项。城市内容另按 [AGENTS.md](../../AGENTS.md) 记录证据日期和覆盖范围。

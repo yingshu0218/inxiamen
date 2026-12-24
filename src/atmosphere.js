@@ -1,4 +1,3 @@
-import {clockMinute} from './view-clock.js';
 import {updateSeaWeather} from './sea-weather.js';
 import * as THREE from 'three';
 import { snapShadowTarget } from './shadow-placement.js';
@@ -20,18 +19,7 @@ const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 };
-export function clockText(minute) {
-  const v = ((Math.floor(minute) % 1440) + 1440) % 1440;
-  return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
-}
-export function lightPresetMinute(day, preset) {
-  const minute=clockMinute(preset);
-  if(minute!==undefined)return minute;
-  if (preset === 'morning') return Math.round(day.sunrise + 165);
-  if (preset === 'night') return 20 * 60 + 30;
-  if (preset === 'afternoon') return Math.round(day.sunset - 155);
-  return Math.round(day.sunset + (preset === 'blue' ? 20 : -45));
-}
+export {clockText, lightPresetMinute} from './view-clock.js';
 // Keep the existing solar-only query available to scene tools.
 export function solarDay(date = new Date()) {
   const day = astronomyDay(date);

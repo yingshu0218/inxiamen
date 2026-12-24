@@ -1,3 +1,4 @@
+import {settleStream} from './settle-stream.mjs';
 import {openWorld} from './streaming-headless-world.mjs';
 import {writeFileSync as write,readFileSync as read} from 'node:fs';
 import {join} from 'node:path';
@@ -46,13 +47,8 @@ try{
     camera.position.set(mid.x,geo.roadTerrainAt(mid.x,mid.z)+2,mid.z);
     camera.lookAt(mid.x+mid.ux,camera.position.y,mid.z+mid.uz);camera.updateMatrixWorld();
     const stream=scenery.streaming;
-    let frames=0;
-    do{
-      stream.update(1/60,camera,camera.position,540,camera.position.y-2);
-      await new Promise(done=>setImmediate(done));
-      frames++;
-    }while(stream.busy && frames<6000);
-    const st=stream.stats();
+    const {frames,elapsedMs,stats:st}=await settleStream(stream,name,
+      ()=>stream.update(1/60,camera,camera.position,540,camera.position.y-2),{timeoutMs:10000});
     const points=[];
     for(let i=start;i<=end;i++){
       const {x,z,ux,uz}=path.sample(i);
@@ -125,7 +121,7 @@ try{
     const linksFor=[5000,500,100].map(h=>choice([mid.x-h*.35,h,mid.z+h*.56,.5586,-.97,0,56]));
     const overview=[points[0],points[points.length>>1],points.at(-1)];
     links.push('| '+name+' | '+[...linksFor,...overview.map(ground)].join(' | ')+' |');
-    const data={name,start,end,samples:points.length,roadHits:points.length-gaps.length,blocked:blocks.length,worstStep:round(worstStep),jumps,
+    const data={name,start,end,frames,elapsedMs,samples:points.length,roadHits:points.length-gaps.length,blocked:blocks.length,worstStep:round(worstStep),jumps,
       meshes:[...names],styles,gaps,blocks,overhead,levels:st.levels,errors:st.errors,streamBusy:stream.busy,
       eyes:overview.map(p=>[round(p.x),round(p.y+1.6),round(p.z)])};
     stats.push(data);

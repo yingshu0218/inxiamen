@@ -1,3 +1,4 @@
+import {settleStream} from './settle-stream.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { openWorld } from './streaming-headless-world.mjs';
@@ -141,13 +142,12 @@ try {
   const camera = new three.PerspectiveCamera(57,16/9,.2,44000);
   const launch = async (position,target,label,verify)=>{
     camera.position.set(...position);camera.lookAt(...target);
-    for(let i=0;i<350;i++){
-      scenery.updateView(1/45,camera,900);
-      const stats=scenery.streaming.stats(), provider=stats.byProvider['xiangan-approach'];
-      if(verify(provider) && !scenery.streaming.busy)return {label,provider,frame:stats.frame,started:stats.started,errors:stats.errors};
-      await new Promise(resolve=>setImmediate(resolve));
-    }
-    throw Error(JSON.stringify({label,stats:scenery.streaming.stats()}));
+    const {stats,frames,elapsedMs}=await settleStream(scenery.streaming,label,
+      ()=>scenery.updateView(1/45,camera,900),{
+        timeoutMs:350*1000/45, ready:s=>verify(s.byProvider['xiangan-approach']),
+      });
+    return {label,provider:stats.byProvider['xiangan-approach'],frame:stats.frame,
+      frames,elapsedMs,started:stats.started,errors:stats.errors};
   };
   const [x,z]=expoPoint(435,-36);
   const [cx,cz]=expoPoint(-125,-95);

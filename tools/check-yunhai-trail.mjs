@@ -1,3 +1,4 @@
+import {settleStream} from './settle-stream.mjs';
 import assert from 'node:assert/strict';
 import {resolve} from 'node:path';
 import {openWorld} from './streaming-headless-world.mjs';
@@ -182,17 +183,12 @@ try {
     const pose=poses.find(v=>v.id===id);
     camera.position.fromArray(pose.eye);
     camera.lookAt(...pose.target);
-    let frames=0;
-    do{
-      scenery.updateView(1/60,camera,720);
-      await new Promise(resolve=>setTimeout(resolve,2));
-      frames++;
-    }while((frames<40||scenery.streaming.busy)&&frames<500);
-    assert(!scenery.streaming.busy,id);
+    const {frames,elapsedMs}=await settleStream(scenery.streaming,id,
+      ()=>scenery.updateView(1/60,camera,720),{minFrames:40,timeoutMs:500*1000/60});
     scene.updateMatrixWorld(true);
     const {errors,resident}=scenery.streaming.stats();
     assert.equal(errors,0,id);
-    return {id,frames,resident};
+    return {id,frames,elapsedMs,resident};
   }
   const shorePoint=[3166.41004,-2484.26402];
   const trailNames=/云海线|林海线/;

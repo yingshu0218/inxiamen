@@ -4,7 +4,9 @@ import {resolve} from 'node:path';
 import {openWorld} from './streaming-headless-world.mjs';
 
 const root=resolve(process.argv[2]??'.');
-const reference=JSON.parse(readFileSync(resolve(process.argv[3]),'utf8'));
+const reference=process.argv[3] && process.argv[3]!=='--full'
+  ? JSON.parse(readFileSync(resolve(process.argv[3]),'utf8')) : null;
+if(reference)assert(Array.isArray(reference.portals));
 const world=await openWorld(root,process.argv.includes('--full'));
 try {
   const {geo,load,three,scenery}=world;
@@ -49,16 +51,23 @@ try {
   for(const cut of exhibitionPortalCuts) {
     const {tube,station,inward}=cut;
     const end=station===0?'a':'b';
-    const old=reference.portals.find(p=>p.tube===String(tube.id)&&p.end===end);
-    assert(old);
+    const old=reference?.portals.find(p=>p.tube===String(tube.id)&&p.end===end);
+    if(reference)assert(old && Array.isArray(old.rows));
     const {frames,sample}=routes.find(r=>r.tube.id===tube.id);
     const anchor=frames.find(f=>Math.hypot(f.x-tube[end][0],f.z-tube[end][1])<.001);
     const xyz=(depth,side=0)=>tunnelPosition(tube,station+inward*depth,side);
     const sampleFloor=depth=>sample(anchor.distance+inward*depth).y;
     const pavement=(depth,side)=>sample(anchor.distance+inward*depth,side);
     const atEye=(depth,side,height)=>{const [x,z]=xyz(depth,side);return vector(x,sampleFloor(depth)+height,z);};
-    const normalEye=line(new Vector3(...old.eye),new Vector3(...old.aim));
-    const deeperOriginal=line(new Vector3(...old.eye),atEye(28,0,2.1));
+    // Always probe the current centreline. Historical observations add a second,
+    // independent set of rays and ground samples when a capture is supplied.
+    const eye=atEye(-32,0,2.65),aim=atEye(16,0,2.1);
+    const centre={from:eye.toArray(),to:aim.toArray(),blocker:line(eye,aim),inside:line(eye,atEye(28,0,2.1))};
+    assert(!centre.blocker && !centre.inside,JSON.stringify({tube:tube.id,end,centre}));
+    const original=old?{
+      originalSightline:{from:old.eye,to:old.aim,blocker:line(new Vector3(...old.eye),new Vector3(...old.aim))},
+      originalEyeToInside:line(new Vector3(...old.eye),atEye(28,0,2.1)),
+    }:null;
     const lanes=[-2.175,2.175].map(lane=>{
       const from=atEye(-32,lane,2.65),inside=atEye(33,lane,2.35);
       return {lane,inbound:line(from,inside),outbound:line(inside,from)};
@@ -95,7 +104,7 @@ try {
         minSideGround=Math.min(minSideGround,ground.point.y-sampleFloor(depth));
       }
     }
-    const repeatedPoints=old.rows.map(({station,offset,x,z,roadY,terrainMeshY,terrainMinusRoad})=>{
+    const repeatedPoints=old?.rows.map(({station,offset,x,z,roadY,terrainMeshY,terrainMinusRoad})=>{
       const ground=cast(vector(x,40,z),down,terrain);
       if(station<0)assert(!ground,JSON.stringify({tube:tube.id,end,station,offset,uncutTerrain:ground?.point.y}));
       const obstruction=cast(vector(x,roadY+2.7,z),down,[...terrain,structure],2.65);
@@ -108,7 +117,7 @@ try {
     const middle=xyz(62,0);
     const cover=cast(vector(middle[0],40,middle[1]),down,[...terrain,structure]);
     assert(cover&&cover.point.y-sampleFloor(62)>5.4);
-    portals.push({tube:tube.id,end,originalSightline:{from:old.eye,to:old.aim,blocker:normalEye},originalEyeToInside:deeperOriginal,
+    portals.push({tube:tube.id,end,centre,...original,
       lanes,verticalSamples:110,repeatedPoints,worstPavement,minVertical,gradeOutsideCut,minSideGround,coverHeight:cover.point.y,rows});
   }
   const externalGeometry=[];
@@ -127,11 +136,12 @@ try {
     if(scenery)assert(streetHit&&streetHit.point.y-terrainHit.point.y>.20&&streetHit.point.y-terrainHit.point.y<.75);
     externalGeometry.push({mode:'frontage',x,z,ground:terrainHit.point.y,street:streetHit?.point.y??null});
   }
-  const result={productionScenery:!!scenery,terrainMeshes:terrain.length,nearbyStreetMeshes:nearbyStreets.map(o=>o.name),externalGeometry,triangleCounts:{
+  assert(portals.length>0);
+  const result={referenceCapture:!!reference,productionScenery:!!scenery,terrainMeshes:terrain.length,nearbyStreetMeshes:nearbyStreets.map(o=>o.name),externalGeometry,triangleCounts:{
     terrain:terrain.reduce((s,m)=>s+m.geometry.index.count/3,0),
     pavement:roadMesh.geometry.index.count/3,structure:structure.geometry.index.count/3,
   },portals};
   console.log(JSON.stringify(result,null,2));
-  for(const p of portals)assert(!p.originalSightline.blocker&&!p.originalEyeToInside&&p.lanes.every(lane=>!lane.inbound&&!lane.outbound)
+  for(const p of portals)assert((!reference || (!p.originalSightline.blocker&&!p.originalEyeToInside))&&p.lanes.every(lane=>!lane.inbound&&!lane.outbound)
     && p.rows.length===0&&p.minVertical>=5.1&&p.gradeOutsideCut<.03,JSON.stringify(p));
 } finally { world.scenery?.dispose(); await world.close(); }

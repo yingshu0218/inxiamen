@@ -15,10 +15,10 @@ THREE.TextureLoader.prototype.loadAsync = async file => {
   return new THREE.Texture();
 };
 globalThis.fetch = async file => new Response(readFileSync(local('public'+file)));
-globalThis.matchMedia = () => ({matches:false});
+const hardware=Object.getOwnPropertyDescriptor(navigator,'hardwareConcurrency');
 
 const vite = await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},
-  server:{middlewareMode:true,hmr:false,watch:null}});
+  server:{middlewareMode:true, ws:false, hmr:false,watch:null}});
 try {
   const load = path => vite.ssrLoadModule('/src/'+path);
   const { createClouds } = await load('clouds.js');
@@ -30,6 +30,11 @@ try {
   const day = astronomyDay(new Date('2026-11-27T14:44:00+08:00'));
   const astronomy = sampleCelestialTime(day,884);
   const round = (number, places=3) => +number.toFixed(places);
+  const reports=[];
+  // Explicit device cases, independent of CI worker CPU count.
+  for(const [cores,coarse,columns] of [[8,false,[0,208,416,624]],[4,false,[0,192,384]],[8,true,[0,192,384]]]){
+  Object.defineProperty(navigator,'hardwareConcurrency',{value:cores,configurable:true});
+  globalThis.matchMedia = query => ({matches:coarse && query==='(pointer:coarse)'});
   const trace = [];
   async function measure(mode, preset='cumulus') {
     const calls=[];
@@ -107,10 +112,10 @@ try {
   for(const row of trace)assert.equal(row.historyMix,row.compositeMix);
   const at=(mode,frame,preset='cumulus')=>trace.find(r=>r.preset===preset&&r.mode===mode&&r.frame===frame);
   for(const preset of ['clear','cumulus']) {
-    const cycle = [1,2,3,4].map(f=>at('still',f,preset).march);
+    const cycle = columns.map((_,i)=>at('still',i+1,preset).march);
     assert.equal(new Set(cycle.map(f=>f.time)).size,1);
     assert.equal(new Set(cycle.map(f=>f.id)).size,1);
-    assert.deepEqual(cycle.map(f=>f.scissor[0]),[0,208,416,624]);
+    assert.deepEqual(cycle.map(f=>f.scissor[0]),columns);
   }
   const gap=at('gap',19), orbit=at('orbit',19), cut=at('cut',19);
   assert.equal(at('yawOnly',18).previousTravelM,at('still',18).previousTravelM);
@@ -126,14 +131,18 @@ try {
   assert.equal(cut.sameTexture,true);
   assert.equal(cut.historyMix,1);
   const selected=[at('still',18),at('yawOnly',18),at('orbit',18),at('gap',19),at('cut',19)];
-  console.log(JSON.stringify({
+  reports.push({cores,coarse,
     sourceSha256:Object.fromEntries(['clouds.js','island-panorama.js','game.js'].map(name=>[
       name,createHash('sha256').update(readFileSync(local('src/'+name))).digest('hex')])),
     viewport:[1120,680],mode:'clear or cumulus settled, fixed daylight direction',
     estimatedReprojectionDisagreement:'synthetic single-feature depths of 600 m or 1200 m vs a 3000 m stored mean, pixels near centre',
     selected,trace,
-  },null,2));
+  });
+  }
+  console.log(JSON.stringify(reports,null,2));
 } finally {
+  if(hardware)Object.defineProperty(navigator,'hardwareConcurrency',hardware);
+  else delete navigator.hardwareConcurrency;
   await vite.close();
   THREE.TextureLoader.prototype.loadAsync=originalLoad;
   globalThis.fetch=originalFetch;

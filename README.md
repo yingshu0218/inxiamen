@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-构建静态包使用 `npm run build`，预览使用 `npm run preview`。macOS 可双击 `开始飞行.command`，它会复用已运行的 5187，或启动 `dist/`。若旧版本仍在 5187 运行，使用 `npm run dev` 查看当前源码。
+构建静态包使用 `npm run build`，预览使用 `npm run preview`。macOS 安装 Python 3 后可双击 `开始飞行.command`。启动器会在源码更新后重新构建。仅复用同一目录下由启动器开启的 5187 服务。端口已被其他服务占用时会另选空闲端口。
 
 飞行时按 **M** 打开地图，**P** 切换自动驾驶，**C** 切换视角，**F** 进入或离开自由移动，**Esc** 暂停。自由移动使用 **WASD** 或方向键平移、**E / Q** 升降，拖动画面环顾。直达参数包括 `?tour=787`、`?tour=787-full`、`?tour=campus-overview` 和 `?tour=gulangyu`。
 
@@ -23,6 +23,10 @@ npm run dev
 
 地图和近景是游戏重建。馆舍开放、交通安排和通行权限以现场为准。
 
+## 回归与验收
+
+按[回归说明](docs/acceptance/README.md) 安装 npm 和 Python 依赖后，运行 `npm test` 检查飞行、渲染、分块和道路。修改场景或资源加载时运行 `npm run test:regression`。完整离线检查使用 `npm run test:all`。
+
 ## 数据制作
 
-正常开发和构建直接使用仓库里的离线素材。数据制作脚本与依赖见 `tools/`，矢量输入、地形采样和回归夹具在 `tools/data/`。原始测绘元数据沿用各来源字段。过去版本的验收路径可从 Git 历史 `f2cc9b1` 读取。
+正常开发和构建直接使用仓库里的离线素材。数据制作脚本与依赖见 `tools/`，矢量输入、地形采样和回归夹具在 `tools/data/`。原始测绘元数据沿用各来源字段。查阅旧版机位、截图和测绘记录，请使用[历史验收与测绘索引](docs/acceptance/history.md)。

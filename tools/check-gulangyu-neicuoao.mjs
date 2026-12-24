@@ -1,19 +1,25 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Group, MeshBasicMaterial, PerspectiveCamera, Raycaster, Vector3 } from 'three';
-import { airportFrame } from '../src/airport-layout.js';
-import { buildCity, decodeCityLayout } from '../src/city-layout.js';
-import { neicuoaoGrade } from '../src/gulangyu-neighborhoods.js';
-import { elevationField } from '../src/geography.js';
-import { gradeNeicuoaoEntrance, inIslandBounds, plan } from '../src/gulangyu-layout.js';
-import { buildGulangyu } from '../src/landmark-gulangyu.js';
-import { buildIslandHeritage } from '../src/gulangyu-heritage.js';
-import { buildIslandWharves } from '../src/gulangyu-wharves.js';
-import { buildSunlightTemple } from '../src/landmark-sunlight-temple.js';
-import { neicuoaoFootprintKey, neicuoaoImageHouses, neicuoaoPieces, neicuoaoSurvey } from '../src/gulangyu-neicuoao.js';
-import { runway, tourStops } from '../src/route.js';
-import { landmarkReserved } from '../src/scenery-landmarks.js';
-import { inRing, LampBatch, MeshBatch, ObstacleIndex, signedArea } from '../src/scenery-mesh.js';
+import {createServer} from 'vite';
+
+const vite=await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},
+  server:{middlewareMode:true,ws:false,hmr:false,watch:null}});
+const load=name=>vite.ssrLoadModule('/src/'+name);
+try {
+const { airportFrame } = await load('airport-layout.js');
+const { buildCity, decodeCityLayout } = await load('city-layout.js');
+const { neicuoaoGrade } = await load('gulangyu-neighborhoods.js');
+const { elevationField } = await load('geography.js');
+const { gradeNeicuoaoEntrance, inIslandBounds, plan } = await load('gulangyu-layout.js');
+const { buildGulangyu } = await load('landmark-gulangyu.js');
+const { buildIslandHeritage } = await load('gulangyu-heritage.js');
+const { buildIslandWharves } = await load('gulangyu-wharves.js');
+const { buildSunlightTemple } = await load('landmark-sunlight-temple.js');
+const { neicuoaoFootprintKey, neicuoaoImageHouses, neicuoaoPieces, neicuoaoSurvey } = await load('gulangyu-neicuoao.js');
+const { runway, tourStops } = await load('route.js');
+const { landmarkReserved } = await load('scenery-landmarks.js');
+const { inRing, LampBatch, MeshBatch, ObstacleIndex, signedArea } = await load('scenery-mesh.js');
 
 const read = path => fs.readFileSync(new URL('../'+path, import.meta.url));
 const arrayBuffer = buffer => buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset+buffer.length);
@@ -57,7 +63,7 @@ const material = new MeshBasicMaterial();
 const batch = new MeshBatch(), lamps=new LampBatch();
 buildGulangyu(batch,geo,lamps,index,[],[]);
 buildSunlightTemple(batch,geo,lamps,index);
-buildIslandHeritage(batch,geo,lamps,index);
+buildIslandHeritage(batch,geo,lamps,index,[],[]);
 buildIslandWharves(batch,geo,lamps,index,[]);
 const landmarks = batch.finish(scene,material,'鼓浪屿手工地标');
 assert(landmarks.geometry.index.count>0);
@@ -158,3 +164,4 @@ if (process.argv[2]) {
   }
   fs.writeFileSync(process.argv[2],`<svg xmlns="http://www.w3.org/2000/svg" width="1090" height="532" viewBox="0 0 1090 532"><rect width="1090" height="532" fill="#f6f3eb"/><g font-family="sans-serif" fill="#293b39"><text x="30" y="27" font-size="19">内厝澳路南段 / 笔山洞西侧坡巷</text>${panel(before,`原有 ${before.length} 条建筑轮廓`,30)}${panel(after,`复核后 ${after.length} 个屋面体量`,563)}<text x="30" y="509" font-size="13">${label}</text><text x="563" y="509" font-size="13">坡屋顶脊线示意 · 灰色为平顶 · 绿色为步行街巷</text></g></svg>\n`);
 }
+} finally { await vite.close(); }

@@ -6,12 +6,18 @@ import {createServer} from 'vite';
 import {Color,Group,MeshBasicMaterial} from 'three';
 
 const before=process.argv.includes('--before');
+const beforeOrdinary=process.argv.includes('--before-ordinary-surveys');
 const review='tools/data/island-footprints/';
 const json=path=>JSON.parse(fs.readFileSync(path));
 const bytes=path=>{const b=fs.readFileSync(path);return b.buffer.slice(b.byteOffset,b.byteOffset+b.length);};
 const vite=await createServer({configFile:false,logLevel:'error',server:{ws:false,middlewareMode:true,hmr:false,watch:null},
   optimizeDeps:{noDiscovery:true},plugins:[{name:'previous-building-input',enforce:'pre',
     transform(source,id){
+      if(beforeOrdinary && id.endsWith('/src/ordinary-building-surveys.js')){
+        const select='const surveys = Object.values(documents);';
+        assert(source.includes(select));
+        return source.replace(select,'const surveys = [];');
+      }
       if(!id.endsWith('/src/city-layout.js'))return;
       source=source.replace('function drawBuilding(batch,b,geo,index) {',
         'function drawBuilding(batch,b,geo,index) { globalThis.__xm009Rendered.push(b); globalThis.__xm009Active=b;');
@@ -24,6 +30,14 @@ const vite=await createServer({configFile:false,logLevel:'error',server:{ws:fals
       if(process.argv.includes('--before-home-profiles')){
         assert(source.includes('islandResidencePieces(body) ?? [body]'));
         source=source.replace('islandResidencePieces(body) ?? [body]','[body]');
+      }
+      // Paired exports compare one survey at a time with all other current
+      // policies held constant. Never write the alternate layout to public/.
+      if(process.argv.includes('--before-gaoqi-survey')){
+        const retire='if(replacesGaoqiApproachVolume(building))continue;';
+        const add='for(const volume of gaoqiApproachVolumes) enqueue({...volume,reviewedDistrict:true,approachSurvey:true});';
+        assert(source.includes(retire) && source.includes(add));
+        source=source.replace(retire,'').replace(add,'');
       }
       if(!before)return source;
       const start=source.indexOf('  const outlines = decodeCityLayout'),end=source.indexOf('  const base = deduplicate',start);
@@ -154,8 +168,27 @@ try {
     }
   }
   if(cityBlockOutput){
+    // Log exact raw bodies already superseded by landmark reservations.
+    // Only the counterfactual carries metadata. Keep the production export byte-identical.
+    let landmarkExclusions;
+    if(beforeOrdinary){
+      const {shapeKey}=await load('survey-footprints');
+      const retirements=new Map(fs.readdirSync('src/ordinary-surveys').filter(n=>n.endsWith('.json'))
+        .flatMap(name=>json('src/ordinary-surveys/'+name).retire)
+        .map(row=>[(row.base??0)+':'+shapeKey(row.rings),row]));
+      const reserved=rings=>{
+        const ring=rings[0];
+        const [x,z]=[0,1].map(k=>ring.reduce((sum,p)=>sum+p[k],0)/ring.length);
+        return landmarkReserved(x,z,ring);
+      };
+      landmarkExclusions=decodeCityLayout(input).flatMap(({rings,base},record)=>{
+        const row=retirements.get(base+':'+shapeKey(rings));
+        if(!row || !reserved(rings))return [];
+        return [{record,rings,base,clipped:(row.keep??[]).filter(reserved)}];
+      });
+    }
     fs.writeFileSync(cityBlockOutput,JSON.stringify({
-      version:1, bodies:globalThis.__xm009Rendered.map(volume=>{
+      version:1, landmarkExclusions, bodies:globalThis.__xm009Rendered.map(volume=>{
         const heights=volume.rings[0].map(([x,z])=>heightAt(x,z)).sort((a,b)=>a-b);
         return {
           volume:{...volume,ground:[heights[0],volume.datum??heights[heights.length>>1]]},
@@ -166,9 +199,9 @@ try {
   }
   const serviceOutput=process.argv.find(arg=>arg.startsWith('--service-bodies='))?.slice('--service-bodies='.length);
   if(serviceOutput){
-    const rows=globalThis.__xm009Rendered.map(({rings,base,height,use,heightSource,mappedHeight,reviewedDistrict,
+    const rows=globalThis.__xm009Rendered.map(({id,ordinarySurvey,rings,base,height,use,heightSource,mappedHeight,reviewedDistrict,
       surveyedVolume,lot,neicuoaoRoof,residentialProfile})=>
-      ({rings,base,height,use,heightSource,mappedHeight,reviewedDistrict,residentialProfile,
+      ({id,ordinarySurvey,rings,base,height,use,heightSource,mappedHeight,reviewedDistrict,residentialProfile,
         authored:!!(surveyedVolume || lot || neicuoaoRoof)}));
     const output=process.argv.includes('--before-service-sites')?{stage:'before-public-service-sites',bodies:rows}:rows;
     fs.writeFileSync(serviceOutput,JSON.stringify(output));

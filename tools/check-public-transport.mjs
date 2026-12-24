@@ -10,9 +10,9 @@ assert.deepEqual(registry.getVehicles(), []);
 assert.deepEqual(registry.getTimetable(), []);
 assert.equal(registry.getTarget('bus', 'same'), null);
 const fixtures = new Map();
-for (const [index, mode] of ['bus', 'taxi', 'metro', 'brt', 'ferry'].entries()) {
+for (const [mode, altitude] of Object.entries({bus:4,taxi:3,metro:-16,brt:12,ferry:0,train:7,walk:2,vessel:0})) {
   const row = { id: 'same', label: mode, status: '运行', route: 'A → B', origin: 'A', nextStop: 'B',
-    destination: 'B', x: 100, z: -100, altitude: [4, 3, -16, 12, 0][index], heading: 0, followable: true };
+    destination: 'B', x: 100, z: -100, altitude, heading: 0, followable: true };
   fixtures.set(mode, row);
   registry.register(mode, {
     getVehicles: () => [row],
@@ -29,7 +29,7 @@ registry.getTarget('bus','same').x = -50;
 assert.equal(fixtures.get('bus').x, 100);
 
 const vite = await createServer({configFile:false, logLevel:'error', optimizeDeps:{noDiscovery:true},
-  server:{middlewareMode:true,hmr:false,watch:null}});
+  server:{middlewareMode:true, ws:false, hmr:false,watch:null}});
 try {
   const {createAirTraffic} = await vite.ssrLoadModule('/src/air-traffic.js');
   const {runway,runwayPoint} = await vite.ssrLoadModule('/src/route.js');
@@ -72,8 +72,12 @@ try {
   assert.ok(registry.getTarget('air',event.id).followable);
   assert.equal(registry.getTarget('air',planes[1].id),null);
   air.update(86399);
-  const night=registry.getVehicles('air').find(row=>row.day===0);
+  assert.deepEqual(registry.getVehicles('air'),[]);
+  const night=registry.getTimetable('air').find(row=>row.day===1);
+  assert(night && !night.followable);
   air.update(86401);
+  assert.equal(registry.getTarget('air',night.id),null);
+  air.update(night.scheduledSeconds);
   assert.ok(registry.getTarget('air',night.id));
   air.dispose();
   assert.deepEqual(registry.getVehicles('air'),[]);

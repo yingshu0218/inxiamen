@@ -17,14 +17,15 @@ const sleep=ms=>new Promise(done=>setTimeout(done,ms));
 globalThis.fetch=async(url,options)=>{
   const size=statSync(root+'/public'+url).size;
   requests.push({url,size});
-  if(held && !held.signal && url.includes('/city-blocks/cells/')){
+  if(held && !held.signal && /\/city-blocks\/(mesh|cells)\//.test(url)){
     const gate=held;
     gate.url=url;gate.signal=options.signal;
     const response=await originalFetch(url,{});
     // Simulate a cache/proxy delivering a response even after its signal is cancelled.
     await gate.wait;
+    gate.delivered=true;
     return new Proxy(response,{get(target,key){
-      if(['arrayBuffer','json','text','blob'].includes(key) && gate.signal.aborted)gate.reads++;
+      if(['body','arrayBuffer','json','text','blob'].includes(key) && gate.signal.aborted)gate.reads++;
       const value=Reflect.get(target,key,target);
       return typeof value==='function'?value.bind(target):value;
     }});
@@ -180,14 +181,18 @@ try{
       const gate={reads:0};gate.wait=new Promise(resolve=>{gate.release=resolve;});
       held=gate;
       pose('qianpu-cailing');
-      for(let i=0;i<120 && !gate.signal;i++){tick();await sleep(1);}
+      const deadline=performance.now()+5000;
+      while(!gate.signal && performance.now()<deadline){tick();await sleep(2);}
       assert(gate.signal,'an ordinary near/mid request is pending');
       if(exit)scenery.releaseView();else {pose('orbit90');tick();}
       assert(gate.signal.aborted,'the original signal must reach the loader');
       gate.release();held=null;
+      // Give the late response time to leave the provider even after reset().
+      await sleep(0);
       for(let i=0;i<30 && stream.busy;i++){if(!exit)tick();await sleep(2);}
       const s=stream.stats();
       assert.equal(s.byProvider.ordinary.active,0);
+      assert(gate.delivered,'late response was delivered');
       assert.equal(gate.reads,0,'cancelled response body must remain unread');
       return {url:gate.url,signalAborted:gate.signal.aborted,bodyReads:gate.reads,active:s.byProvider.ordinary.active};
     }

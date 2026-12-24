@@ -1,3 +1,4 @@
+import {settleStream} from './settle-stream.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -92,17 +93,12 @@ try {
     cockpit.fov=view.fov;cockpit.updateProjectionMatrix();
     cockpit.position.set(view.view.x,view.view.y,view.view.z);
     cockpit.lookAt(view.x,view.focusHeight,view.z);
-    let frames=0;
-    do{
-      scenery.updateView(1/60,cockpit,720);
-      await new Promise(resolve=>setTimeout(resolve,2));
-      frames++;
-    }while((frames<38||scenery.streaming.busy)&&frames<600);
-    assert(!scenery.streaming.busy,view.id);
+    const {frames,elapsedMs}=await settleStream(scenery.streaming,view.id,
+      ()=>scenery.updateView(1/60,cockpit,720),{minFrames:38,timeoutMs:600*1000/60});
     scene.updateMatrixWorld(true);
     const {errors,resident}=scenery.streaming.stats();
     assert.equal(errors,0);
-    return {id:view.id,frames,resident,eye:cockpit.position.toArray()};
+    return {id:view.id,frames,elapsedMs,resident,eye:cockpit.position.toArray()};
   }
   function localMeshes(pattern,x,z){
     const result=[];

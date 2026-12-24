@@ -27,7 +27,10 @@ export async function readVolume(tile,level,material,signal){
   const source=tile[level].url, file=catalog.files?.[source];
   if(!file)return null;
   try{
+    signal.throwIfAborted();
     const response=await fetch('/geo/city-blocks/mesh/'+file,{signal});
+    // A cache can deliver its response after the viewer has moved on.
+    signal.throwIfAborted();
     if(!response.ok)throw Error('HTTP '+response.status);
     let stream=response.body;
     if(!response.headers.get('Content-Encoding'))stream=stream.pipeThrough(new DecompressionStream('gzip'),{signal});

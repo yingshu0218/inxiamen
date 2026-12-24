@@ -2,13 +2,19 @@
 // Run from the repository root with Node and Python 3 + Pillow.
 // Reports source road candidates, not missing connections in the real network.
 import { readFileSync } from 'node:fs';
-import { loadMainlandRoadGeography } from './mainland-road-geography.mjs';
-import { buildYundangPaths, yundangPaths } from '../src/yundang-paths.js';
-import { MeshBatch } from '../src/scenery-mesh.js';
-import { lulingConnector, lulingConnectorWidth, withLulingJunctions } from '../src/luling-ramps.js';
-import {
+import {createServer} from 'vite';
+
+const vite=await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},
+  server:{middlewareMode:true,ws:false,hmr:false,watch:null}});
+const load=name=>vite.ssrLoadModule('/src/'+name);
+try {
+const {loadMainlandRoadGeography}=await vite.ssrLoadModule('/tools/mainland-road-geography.mjs');
+const { buildYundangPaths, yundangPaths } = await load('yundang-paths.js');
+const { MeshBatch, LampBatch, ObstacleIndex } = await load('scenery-mesh.js');
+const { lulingConnector, lulingConnectorWidth, withLulingJunctions } = await load('luling-ramps.js');
+const {
   bridgeWaterFloor, layMainlandStrip, mainlandRoadWater, mainlandStreet, roadVegetationMask,
-} from '../src/mainland-street-surface.js';
+} = await load('mainland-street-surface.js');
 
 const geo = loadMainlandRoadGeography();
 const { onMainland, heightAt, roadTerrainAt, waterAt, coastDistance, isletAt } = geo;
@@ -85,6 +91,18 @@ function surfaceAt(x, z, quads) {
   return top;
 }
 
+// A side road can end at an interior node of a divided carriageway.
+// Retain raw candidates and report both joins against the live junction rules.
+const candidates=hot.filter(row=>row.type==='near endpoints');
+const junctions=new Map(candidates.flatMap(({p,to})=>[key(...p),key(...to)]).map(k=>[k,[]]));
+for (const [kind, flags, layer, ...flat] of records) {
+  const line=points(withLulingJunctions(kind, flags, layer, flat));
+  for (const p of line.slice(1,-1)) junctions.get(key(...p))?.push({kind,flags,layer});
+}
+for (const row of candidates) {
+  row.intersectingRoads=[junctions.get(key(...row.p)),junctions.get(key(...row.to))];
+}
+
 let index = 0;
 for (const record of records) {
   const [kind, , , ...flat] = record;
@@ -151,7 +169,7 @@ const wet = { waterAt: () => coreWater, coastDistance: () => 12 };
 if (bridgeWaterFloor(dry, 0, 0) !== -Infinity || bridgeWaterFloor(wet, 0, 0) !== 4.2)
   throw new Error('bridge water floor regression');
 const survey = new MeshBatch();
-buildYundangPaths(survey, geo);
+buildYundangPaths(survey, geo, new LampBatch(), new ObstacleIndex());
 const plane = [];
 for (let i = 0; i < survey.indices.length; i += 3) {
   plane.push(survey.indices.slice(i, i + 3).map(k => survey.positions.slice(k * 3, k * 3 + 3)));
@@ -192,3 +210,5 @@ for (const [id, row] of [...table.entries()].sort(([a], [b]) => a.localeCompare(
     row.mixedNodes, row.gapCandidates, row.probed, row.buriedBefore, row.buriedAfter, row.wetBefore, row.wetAfter].join(','));
 }
 console.error(JSON.stringify({ records: records.length, surveyedPoints, ramps, issues: hot, residual }, null, 2));
+if (!table.size || residual.length) throw new Error('Road audit incomplete or residual surface conflicts found');
+} finally { await vite.close(); }

@@ -24,6 +24,36 @@ def audit(args):
     samples = read(ROOT / "src/residential/island-profile-sources.json")
     old_ground = {key(b["rings"]):b for b in before if not b.get("base")}
     new_ground = {key(b["rings"]):b for b in after if not b.get("base")}
+    # city-layout applies ordinary field surveys after the residential pass.
+    # A missing piece is valid only if its explicit, complete successor is present.
+    def survey_index(rows):
+        index = defaultdict(list)
+        for row in rows:
+            if row.get("ordinarySurvey") and row.get("id"):
+                index[row["id"]].append(row)
+        return index
+
+    surveyed_before, surveyed = map(survey_index, (before, after))
+    retirements = {}
+    expected = {}
+    for path in sorted((ROOT / "src/ordinary-surveys").glob("*.json")):
+        survey = read(path)
+        for building in survey["buildings"]:
+            expected[building["id"]] = building
+        for removal in survey["retire"]:
+            if not removal.get("base") and not removal.get("keep") and removal.get("requires"):
+                retirements[key(removal["rings"])] = removal["requires"]
+    def successor(ident, index):
+        assert len(index[ident]) == 1, ("missing or duplicate successor", ident)
+        row, source = index[ident][0], expected[ident]
+        assert row.get("base", 0) == source.get("base", 0) == 0, ident
+        assert row["use"] == source["use"], ident
+        assert key(row["rings"]) == key(source["rings"]), ident
+        assert abs(row["height"] - source["height"]) < .001, ident
+        return row
+
+    successors, already_replaced = {}, {}
+    drawn = Counter(key(b["rings"]) for b in after if not b.get("base"))
     old_shapes = [(r,shape(b["rings"])) for r,b in old_ground.items()]
     new_shapes = [(r,shape(b["rings"])) for r,b in new_ground.items()]
     old_index = STRtree([p for _,p in old_shapes])
@@ -37,6 +67,15 @@ def audit(args):
         raw = key(item["rings"])
         baseline = old_ground.get(raw)
         if not baseline:
+            # These originals disappear even with profiles off. Both exports
+            # must contain the exact survey replacement, never a silent miss.
+            required = retirements.get(raw)
+            assert required and raw not in new_ground, ("unexplained missing baseline", raw[0][0])
+            for ident in required:
+                successor(ident, surveyed_before)
+                row = successor(ident, surveyed)
+                assert drawn[key(row["rings"])] == 1, ident
+            already_replaced[str(raw[0][0])] = required
             misses.append(item["rings"][0][0])
             continue
         group = stats[item.get("sample","wider-island")]
@@ -45,14 +84,36 @@ def audit(args):
             assert raw not in new_ground
             group["retired"] += 1
             continue
-        output = [new_ground.get(key(r)) for r in item.get("replacement",[item["rings"]])]
-        assert all(output),(item["rings"][0][0],len(output))
-        if item.get("replacement"):
+        output, replacements = [], {}
+        for rings in item.get("replacement", [item["rings"]]):
+            outline = key(rings)
+            row = new_ground.get(outline)
+            required = retirements.get(outline, [])
+            if required and all(surveyed.get(ident) for ident in required):
+                # Some surveys keep the outline while replacing the old attributes.
+                if row is not None:
+                    assert drawn[outline] == 1 and row.get("id") in required, (
+                        "retired profile is still drawn", outline[0][0])
+                    group["surveyReusedOutlines"] += 1
+                for ident in required:
+                    replacement = successor(ident, surveyed)
+                    assert drawn[key(replacement["rings"])] == 1, ident
+                    replacements[ident] = replacement
+                successors[str(outline[0][0])] = required
+                group["surveyReplacements"] += 1
+                continue
+            assert row, ("missing profile without a verified successor", outline[0][0], required)
+            output.append(row)
+        # Verify all final footprints, including survey successors. Only the
+        # remaining residential pieces retain the original profile metadata.
+        final = output + list(replacements.values())
+        assert final, raw[0][0]
+        if item.get("replacement") or any(key(b["rings"]) != raw for b in final):
             group["outlineChanges"] += 1
-            group["piecesDrawn"] += len(output)
+            group["piecesDrawn"] += len(final)
             original = shape(baseline["rings"])
-            corrected = union_all([shape(b["rings"]) for b in output])
-            final_keys = {key(b["rings"]) for b in output}
+            corrected = union_all([shape(b["rings"]) for b in final])
+            final_keys = {key(b["rings"]) for b in final}
             contact["beforeM2"] += sum(original.intersection(old_shapes[i][1]).area
                 for i in old_index.query(original) if old_shapes[i][0]!=raw)
             contact["afterM2"] += sum(corrected.intersection(new_shapes[i][1]).area
@@ -62,6 +123,8 @@ def audit(args):
             overlap = intersection(current,expansion,grid_size=.02).area
             assert overlap < .05,(raw[0][0],overlap)
             contact["addedAuthoredM2"] += overlap
+        if not output:
+            continue
         if item.get("height") is not None:
             assert all(abs(b["height"]-item["height"]) < .001 for b in output), raw[0][0]
             if abs(item["height"]-baseline["height"])>=.05:
@@ -92,7 +155,8 @@ def audit(args):
         }
     assert detection["after"]["corridorOccupiedM2"] < 1, detection
     assert detection["after"]["centrelineOccupiedM"] < .1, detection
-    report = {"byScope":stats,"unappliedSourceRecords":misses,
+    report = {"byScope":stats, "surveySuccessors":successors,"unappliedSourceRecords":misses,
+              "replacedInBothExports":already_replaced,
               "totalInputs":sum(g["inputs"] for g in stats.values()),
               "totalOutlineChanges":sum(g["outlineChanges"] for g in stats.values()),
               "totalHeightChanges":sum(g["heightChanges"] for g in stats.values()),

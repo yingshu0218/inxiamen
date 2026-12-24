@@ -73,7 +73,10 @@ export async function readCourt(tile,group,context,signal,checkpoint){
   const source=sources[tile.id],file=catalog.files?.[source];
   if(!file || catalog.terrain!==terrain.url || catalog.roads!==streets.file)return false;
   try{
+    signal.throwIfAborted();
     const response=await fetch('/geo/court-mesh/'+file,{signal});
+    // A cache can deliver its response after the viewer has moved on.
+    signal.throwIfAborted();
     if(!response.ok)throw Error('HTTP '+response.status);
     let stream=response.body;
     if(!response.headers.get('Content-Encoding'))stream=stream.pipeThrough(new DecompressionStream('gzip'),{signal});

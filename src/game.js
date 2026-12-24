@@ -88,7 +88,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       renderer.getContext().flush();
       stage('linkQueued');
     }
-    scenery=await createScenery({scene,geo,runway,mobile,assets,stage,prepareMaterials});
+    scenery=await createScenery({scene,geo,runway,mobile,assets,stage,prepareMaterials,
+      maxTextureSize:renderer.capabilities.maxTextureSize});
     stage('world');
     scenery.bindFacadeSky(atmosphere.facadeSky);
     atmosphere.shadeSurfaces(scene);

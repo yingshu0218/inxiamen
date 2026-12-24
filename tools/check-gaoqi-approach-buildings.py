@@ -7,6 +7,7 @@
 import argparse
 from collections import Counter
 import gzip
+import hashlib
 import json
 from pathlib import Path
 
@@ -115,6 +116,9 @@ def audit_blocks(manifest_path, before, after, expected, survey):
 
 
 def audit(args):
+    if args.block_manifest:
+        digest = hashlib.sha256(args.after.read_bytes()).hexdigest()
+        assert digest == read(args.block_manifest)["sourceSHA256"], "City export differs from baked blocks"
     survey=read(ROOT/"src/gaoqi-approach-survey.json")
     before=[row["volume"] for row in read(args.before)["bodies"]]
     built=read(args.after)["bodies"]
@@ -150,6 +154,7 @@ def audit(args):
         "sections":sections,
     }
     if args.block_manifest:
+        report["sourceSHA256"] = digest
         report["blocks"] = audit_blocks(args.block_manifest, before, after, expected, survey)
     print(json.dumps(report,ensure_ascii=False,indent=2))
 

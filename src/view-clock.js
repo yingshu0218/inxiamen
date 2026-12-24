@@ -21,3 +21,16 @@ export function setViewTime(url,{minute,day},preset){
   if(day?.localDate===commuteDemoDate)url.searchParams.set('demoDay',commuteDemoDate);
   return url;
 }
+
+export function clockText(minute) {
+  const v = ((Math.floor(minute) % 1440) + 1440) % 1440;
+  return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+}
+export function lightPresetMinute(day, preset) {
+  const minute=clockMinute(preset);
+  if(minute!==undefined)return minute;
+  if (preset === 'morning') return Math.round(day.sunrise + 165);
+  if (preset === 'night') return 20 * 60 + 30;
+  if (preset === 'afternoon') return Math.round(day.sunset - 155);
+  return Math.round(day.sunset + (preset === 'blue' ? 20 : -45));
+}

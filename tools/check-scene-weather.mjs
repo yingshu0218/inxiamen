@@ -6,21 +6,28 @@ import { weatherModes } from '../src/weather-presets.js';
 import { manualWeather } from '../src/weather-patterns.js';
 
 const server = await createServer({ configFile:false, logLevel:'error', optimizeDeps:{noDiscovery:true},
-  server:{middlewareMode:true, hmr:false, watch:null} });
+  server:{middlewareMode:true, ws:false, hmr:false, watch:null} });
 const originals = {fetch:globalThis.fetch, matchMedia:globalThis.matchMedia, load:THREE.TextureLoader.prototype.loadAsync};
 try {
-  THREE.TextureLoader.prototype.loadAsync = async () => new THREE.Texture();
+  THREE.TextureLoader.prototype.loadAsync = async url => {
+    const bytes=readFileSync(new URL('../public'+url,import.meta.url));
+    assert.equal(bytes.toString('ascii',8,12),'WEBP');
+    return new THREE.Texture({width:256,height:128});
+  };
   globalThis.fetch = async path => new Response(readFileSync(new URL('../public' + path, import.meta.url)));
   globalThis.matchMedia = () => ({matches:false});
   const {createAtmosphere} = await server.ssrLoadModule('/src/atmosphere.js');
   const geo = {bounds:{xmin:-19000,xmax:19000,zmin:-16000,zmax:16000}, urbanBounds:new THREE.Vector4(),
-    coastTexture:new THREE.Texture(), urbanSurface:new THREE.Texture(), heightAt:()=>0, lakes:[], uniforms:{night:{value:0}}};
+    setNight(value){this.uniforms.night.value=value;}, coastTexture:new THREE.Texture(), urbanSurface:new THREE.Texture(), heightAt:()=>0, lakes:[], uniforms:{night:{value:0}}};
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(55, 16/9, 1, 82000);
   camera.position.set(-3550, 245, 4550);
   let draws = 0, target = null;
   const renderer = {extensions:{has:()=>true}, shadowMap:{enabled:false}, domElement:{height:540},
+    coordinateSystem:THREE.WebGLCoordinateSystem, xr:{enabled:false},
+    getActiveCubeFace:()=>0, getActiveMipmapLevel:()=>0,
     getRenderTarget:()=>target, setRenderTarget:value=>{target=value;}, render:()=>{draws++;}};
   const atmosphere = await createAtmosphere(scene, geo, renderer);
+  assert(scene.environment?.isPMREMTexture);
   const { state, clouds } = atmosphere;
   const rain = scene.getObjectByName('近场降雨'), bolt = scene.getObjectByName('雷雨放电');
   const rows = [];

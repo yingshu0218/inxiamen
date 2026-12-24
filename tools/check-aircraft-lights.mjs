@@ -95,10 +95,11 @@ assert(new Vector3(...rotated.position).distanceTo(new Vector3(...straight.posit
 
 // Exercise the real dynamic-aircraft renderer against the schedule at normal and accelerated world rates.
 const vite = await createServer({ configFile: false, logLevel: 'error', optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, watch: null } });
+  server: { middlewareMode:true, ws:false, hmr: false, watch: null } });
 let trafficClock;
 try {
   const { createAirTraffic } = await vite.ssrLoadModule('/src/air-traffic.js');
+  const { trafficTypes } = await vite.ssrLoadModule('/src/air-traffic-model.js');
   const { runway } = await vite.ssrLoadModule('/src/route.js');
   const traffic = createAirTraffic(scene);
   const base = 22 * 3600 + 135 - 50;
@@ -110,7 +111,8 @@ try {
       const current = [];
       traffic.addLights({ add(body, profile, state, offset) {
         assert(Number.isFinite(body.position.x));
-        assert.equal(profile.span, profiles.trafficJet.span);
+        assert.equal(profile.span, trafficTypes[state.type].span);
+        assert.equal(profile.span, 35.8);
         current.push({ id: state.id, phase: state.phase, offset,
           simulatedSeconds: +state.elapsed.toFixed(4),
           beacon: +aircraftLightPulse('beacon', profile, wall, offset).toFixed(3),

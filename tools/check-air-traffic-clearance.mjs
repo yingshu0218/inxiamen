@@ -3,7 +3,7 @@ import { Scene } from 'three';
 import { createServer } from 'vite';
 
 const vite = await createServer({configFile:false,logLevel:'error',optimizeDeps:{noDiscovery:true},
-  server:{middlewareMode:true,hmr:false,watch:null}});
+  server:{middlewareMode:true, ws:false, hmr:false,watch:null}});
 try {
   const {createAirTraffic,formatTrafficTime} = await vite.ssrLoadModule('/src/air-traffic.js');
   const {Flight} = await vite.ssrLoadModule('/src/flight.js');
@@ -60,8 +60,13 @@ try {
     if(onStrip(jet)) runwayConflicts+=active.filter(onStrip).length;
     if(jet.arrived) for(const p of active)
       minParkedSeparation=Math.min(minParkedSeparation,Math.hypot(p.x-jet.x,p.z-jet.z,p.altitude-jet.altitude));
-    if(tick===294*20) evidence.primary787={time:formatTrafficTime(local+offset),
-      primaryPhase:jet.phase,primaryOnStrip:onStrip(jet),flight:'CZ6592',status:board('CZ6592').status};
+    if(tick===294*20) {
+      const diverted=traffic.getTimetable().find(row=>row.kind==='arrival' && row.phase==='diverted');
+      assert(diverted,'conflicting arrival diverts for the primary 787');
+      assert.equal(traffic.getTarget(diverted.id),null);
+      evidence.primary787={time:formatTrafficTime(local+offset),primaryPhase:jet.phase,
+        primaryOnStrip:onStrip(jet),flight:diverted.flightNumber,status:diverted.status};
+    }
     const p=active.find(p=>p.flightNumber==='CZ6597');
     if(p) {seen.add(p.phase);previous={time:formatTrafficTime(local+offset),
       cross:+runwayFrame(p.x,p.z).cross.toFixed(1),primaryPhase:jet.phase};}
@@ -72,7 +77,7 @@ try {
   }
   assert.equal(runwayConflicts,0);
   assert.equal(evidence.primary787.primaryOnStrip,true);
-  assert.ok(minParkedSeparation>120);
+  assert.ok(Number.isFinite(minParkedSeparation) && minParkedSeparation>120);
   assert.ok(seen.has('taxi')&&!seen.has('parked'));
   evidence.CZ6597LastSeen=previous;
   evidence.minParkedSeparationMetres=+minParkedSeparation.toFixed(1);

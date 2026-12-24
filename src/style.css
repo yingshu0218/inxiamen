@@ -1011,7 +1011,8 @@ legend {
     max-width: none;
   }
   h1 {
-    font-size: clamp(47px, 12vw, 67px);
+    font-size: min(11.5vw, 67px);
+    text-wrap: balance;
   }
   .flight-title p {
     font-size: clamp(12px, 3.45vw, 17px);

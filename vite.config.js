@@ -1,0 +1,31 @@
+import {fileURLToPath} from 'node:url';
+import {defineConfig} from 'vite';
+
+// Use Three's module sources so the lobby can load math and geometry before WebGLRenderer and GLTF.
+// Keep survey data with its consumers so lazy scenes stay lazy.
+const shared = {entriesAware: true, entriesAwareMergeThreshold: 50_000};
+const scene = {...shared, includeDependenciesRecursively: true};
+
+export default defineConfig({
+  resolve: {
+    alias: [{find: /^three$/, replacement: fileURLToPath(import.meta.resolve('three/src/Three.js'))}],
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            {...shared, name: 'three', priority: 10, test: /\/three\/src\//},
+            {name: 'astronomy', priority: 10, test: /\/astronomy-engine\//},
+            {...shared, name: 'survey', priority: 10, test: /\/src\/.*\.json$/,
+              entriesAwareMergeThreshold: 150_000, maxSize: 540_000},
+            {...scene, name: 'flight', priority: 4, test: /\/src\/(atmosphere|aircraft|geography)\.js$/},
+            {...scene, name: 'island', priority: 3, test: /\/src\/(island-road-surface|landmark-gulangyu|gulangyu-heritage)\.js$/},
+            {...scene, name: 'landmarks', priority: 2, test: /\/src\/scenery-landmarks\.js$/},
+          ],
+        },
+      },
+    },
+  },
+});

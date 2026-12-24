@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node tools/run-checks.mjs core",
+    "test:regression": "node tools/run-checks.mjs regression",
+    "test:surveys": "node tools/run-checks.mjs surveys",
+    "test:all": "node tools/run-checks.mjs all"
   },
   "dependencies": {
     "astronomy-engine": "2.1.19",

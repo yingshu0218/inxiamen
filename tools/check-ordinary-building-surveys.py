@@ -126,7 +126,12 @@ def occupied_overlaps(rows):
 
 
 def audit(args):
-    before = [r["volume"] for r in load(args.before)["bodies"]]
+    if args.baked:
+        manifest = load(PUBLIC / "geo/city-blocks/manifest.json")
+        digest = hashlib.sha256(args.after.read_bytes()).hexdigest()
+        assert digest == manifest["sourceSHA256"], "City export differs from baked blocks"
+    export = load(args.before)
+    before = [r["volume"] for r in export["bodies"]]
     built = load(args.after)["bodies"]
     after = [r["volume"] for r in built]
     before_keys = {body_key(row) for row in before}
@@ -134,10 +139,32 @@ def audit(args):
     assert max(after_keys.values()) == 1, "Doubled building footprint at the same base"
     by_id = {row["volume"]["id"]: row for row in built
              if row["volume"].get("ordinarySurvey") and row["volume"].get("id")}
+    # A newer landmark can already reserve both the original building and
+    # its clipped remnant. Require raw-record evidence for each exact shape.
+    excluded = {body_key(r): r for r in export.get("landmarkExclusions", [])}
+    reserved_clips = {(r.get("base", 0), outline(rings)) for r in excluded.values() for rings in r["clipped"]}
+    assert not (excluded.keys() & before_keys)
+    assert not ((excluded.keys() | reserved_clips) & after_keys.keys())
+    documents = {f: load(f) for f in sorted(args.sources.glob("*.json"))}
+    prior_by_key = {body_key(row): row for doc in documents.values() for row in doc["retire"]}
+    assert len(prior_by_key) == sum(len(doc["retire"]) for doc in documents.values())
+    assert excluded.keys() <= prior_by_key.keys()
+    # Like survey.replace(), only suppress a clip when a subsequent
+    # retirement removes it completely and its replacement bodies exist.
+    superseded = set()
+    for parent, row in prior_by_key.items():
+        if parent not in before_keys:
+            continue
+        for rings in row.get("keep", []):
+            clip = row.get("base", 0), outline(rings)
+            successor = prior_by_key.get(clip)
+            if successor and not successor.get("keep"):
+                assert set(successor.get("requires", [])) <= by_id.keys()
+                assert clip not in after_keys
+                superseded.add(clip)
     retirement_keys, survey_shapes, retained_shapes = set(), set(), set()
     sources = {}
-    for f in sorted(args.sources.glob("*.json")):
-        source = load(f)
+    for f, source in documents.items():
         expected, prior = source["buildings"], source["retire"]
         for row in expected:
             v = by_id[row["id"]]
@@ -160,27 +187,35 @@ def audit(args):
         survey_shapes.update(key[1] for key in new_keys)
         retired = {body_key(row) for row in prior}
         keep = {(row.get("base", 0), outline(rings)) for row in prior for rings in row.get("keep", [])}
-        assert retired <= before_keys, f"Unmatched retirements in {f.name}"
+        assert retired <= before_keys | superseded | excluded.keys(), f"Unmatched retirements in {f.name}"
+        assert all(set(row.get("requires", [])) <= by_id.keys() for row in prior)
+        keep -= superseded | reserved_clips
         assert not ((retired - new_keys) & after_keys.keys()), f"Retirement still drawn in {f.name}"
         assert keep <= after_keys.keys(), f"Clipped pieces missing from {f.name}"
         retirement_keys.update((retired - new_keys) - keep)
         retained_shapes.update(key[1] for key in keep)
-        sources[f.stem] = {"district": source["district"], "label": source["label"],
+        # Some clearance-only documents carry no district or display label.
+        if expected:
+            assert source["district"] and source["label"], f.name
+        sources[f.stem] = {"district": source.get("district"), "label": source.get("label", f.stem),
                            "surveyed": len(expected), "priorRecords": len(prior),
                            "actuallyRetiredOutlines": len(retired - new_keys),
                            "retainedClippedPieces": len(keep),
                            "siteHeightSources": dict(Counter(r.get("heightSource", 0) for r in expected)),
                            "courtyardHoles": sum(len(r["rings"])-1 for r in expected)}
 
+    retirement_keys.update(reserved_clips)
     cut = load(ROOT / "tools/data/regression/corridors-baseline.json")["lines"]
     lines = {"fanghu-east": LineString(cut["106281052"]["points"])}
     stats = {"sources": sources, "ordinaryBefore": len(before), "ordinaryAfter": len(after),
              "ordinaryMeasuredBodies": sum(s["surveyed"] for s in sources.values()), "sameBaseExactDuplicates": 0,
+             "reservedRawRecords": sorted(r["record"] for r in excluded.values()),
+             "reservedClippedPieces": len(reserved_clips), "subsequentRetirements": len(superseded),
              "roadsBefore": road_metrics(before, lines), "roadsAfter": road_metrics(after, lines),
              "surveyOverlapAbovePoint08M2": occupied_overlaps(after)}
     assert stats["roadsAfter"]["fanghu-east"]["centreBlockedM"] == 0
     if args.baked:
-        manifest = load(PUBLIC / "geo/city-blocks/manifest.json")
+        stats["sourceSHA256"] = digest
         streamed, sha, levels = bootstrap(PUBLIC / "geo/city-stream/manifest.json")
         assert manifest["revision"] == streamed
         for tier in ("near", "mid", "far", "collision"):

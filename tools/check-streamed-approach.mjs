@@ -1,13 +1,16 @@
 // Replay the real 787 flight and its camera without competing with the browser GPU acceptance.
 import assert from 'node:assert/strict';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { openWorld } from './streaming-headless-world.mjs';
 
 const root = resolve(process.argv[2] || '.');
-const source = JSON.parse(readFileSync(resolve(process.argv[3]), 'utf8')).cameras.right;
-const reportPath = resolve(process.argv[4]);
+// The fixed-step run needs no historical capture. Preserve the recorded CLI.
 const recorded = process.argv[5] === 'recorded';
+if (!process.argv[3] || (process.argv[5] && !recorded) || process.argv.length>6)
+  throw Error('Expected root report.json or root capture.json report.json [recorded]');
+const reportPath = resolve(process.argv[4] ?? process.argv[3]);
+if (existsSync(reportPath)) throw Error('Choose a new report path, refusing to overwrite '+reportPath);
 const {load, geo, scenery, three, close} = await openWorld(root);
 const round = n => Number(n.toFixed(3));
 const distribution = values => {
@@ -29,10 +32,11 @@ try {
     requests.push({flightSeconds:round(flight.elapsed), url:String(url)});
     return read(url, opts);
   };
-  const trace = [source.origin, source.before, ...source.stats.frames, source.end];
   const deltas = [];
   // Captures can omit frames. Subdivide observed flight-clock differences at the normal 130 ms clamp.
   if (recorded) {
+    const source = JSON.parse(readFileSync(resolve(process.argv[3]), 'utf8')).cameras.right;
+    const trace = [source.origin, source.before, ...source.stats.frames, source.end];
     let previous = 0;
     for (const event of trace) {
       let remainder = event.flightSeconds - previous;
@@ -78,8 +82,10 @@ try {
     cpuWallMs:metrics(frames),seconds23to25:{frames:window.length,cpuWallMs:metrics(window),mostExpensive:worst,
       requests:requests.filter(r=>r.flightSeconds>=23&&r.flightSeconds<=25)},samples,requests:requests.length,
     renderer:'no WebGL, textures, atmosphere, aircraft mesh animations, or GPU uploads; actual flight, view rig, city scenery, local traffic and streaming'};
+  assert.equal(scenery.streaming.stats().errors,0);
+  assert.equal(rig.mode,'rightWindow');
   assert(result.flightAdvanced && result.flightSeconds>=32 && frames.every(f=>Number.isFinite(f.total)));
-  writeFileSync(reportPath,JSON.stringify(result,null,2)+'\n');
+  writeFileSync(reportPath,JSON.stringify(result,null,2)+'\n',{flag:'wx'});
   console.log(JSON.stringify({mode:result.mode,frames:result.frames,time:result.flightSeconds,window:result.seconds23to25.cpuWallMs,requests:result.seconds23to25.requests.length}));
 } finally {
   scenery.dispose();
