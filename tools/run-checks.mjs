@@ -14,7 +14,7 @@ const regression = [...core,'air-traffic','air-traffic-clearance','airport-fligh
   'aircraft-lights','public-transport','scene-weather','orbit-cloud-history','gulangyu-neicuoao',
   'jinyuan-street','nanhu-neighborhood','yunhai-trail','xiangan-approach','street-transects',
   'spatial-stream','residential-roofs','venue-signs','streamed-approach',...http].map(name=>'check-'+name+'.mjs');
-regression.push('check-island-residential-profiles.py');
+regression.push('check-island-residential-profiles.py','check-xiaodongshan.py');
 const surveys = ['check-gaoqi-approach-buildings.py','check-ordinary-building-surveys.py',
   'check-exhibition-underpass-mesh.mjs'];
 const helpers = ['check-huandao-north.mjs','check-wuyuan-paving.mjs'];

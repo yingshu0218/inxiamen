@@ -1,13 +1,20 @@
 import profiles from './island-profiles.json' with { type: 'json' };
+import village from './xiaodongshan.json' with { type: 'json' };
 import { firstCorner, shapeKey } from '../survey-footprints.js';
 
 const footprintsByCorner = new Map();
-for (const entry of profiles) {
+// Match the uncut input even when the older pass already cleared a main
+// lane. Keep any surveyed height and facade attached to the original.
+function register(entry, reviewed = false) {
   const outer = entry.rings[0];
   const corner = outer[firstCorner(outer)].join(',');
   if (!footprintsByCorner.has(corner)) footprintsByCorner.set(corner, new Map());
-  footprintsByCorner.get(corner).set(shapeKey(entry.rings), entry);
+  const local = footprintsByCorner.get(corner);
+  const key = shapeKey(entry.rings);
+  local.set(key, reviewed ? { ...local.get(key), ...entry, verifiedLaneTrim: true } : entry);
 }
+for (const entry of profiles) register(entry);
+for (const correction of village.corrections) register(correction, true);
 
 // undefined keeps the incoming ordinary body, an empty array removes a verified
 // duplicate, and replacement arrays keep a separate piece on each side of an alley.
@@ -22,8 +29,9 @@ export function islandResidencePieces(building) {
   if (entry.retire) return [];
   const profile = entry.profile;
   const hasMappedHeight = profile?.heightEvidence === 'mapped-height' || profile?.heightEvidence === 'mapped-levels';
-  return (entry.replacement ?? [building.rings]).map(rings => ({
+  return (entry.replacement ?? [building.rings]).map((rings, i) => ({
     ...building, rings,
+    ...(entry.verifiedLaneTrim && { roofTone: entry.roofTones[i], verifiedLaneTrim: true }),
     use: profile ? 1 : building.use,
     height: entry.height ?? building.height,
     heightSource: hasMappedHeight ? 2 : building.heightSource,

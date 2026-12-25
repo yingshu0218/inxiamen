@@ -32,6 +32,9 @@ def read(path):
     return json.loads(Path(path).read_bytes())
 
 
+VILLAGE = read(SRC/'residential/xiaodongshan.json')
+
+
 def polygon(rings):
     p = s.Polygon(rings[0], rings[1:])
     return p if p.is_valid else p.buffer(0)
@@ -295,6 +298,10 @@ def triangulate(geom, grid, origin, seam=None):
     pieces = filter_parts(s.intersection(polys[a],grid.geometries[b],grid_size=STEP), .003)
     triangles = s.get_parts(s.constrained_delaunay_triangles(pieces))
     xy = s.get_coordinates(triangles).reshape(-1,4,2)[:,:3]
+    return encode_triangles(xy, origin)
+
+
+def encode_triangles(xy, origin):
     xy = np.rint((xy-origin)/STEP).astype(np.int32)
     ab, ac = xy[:,1]-xy[:,0],xy[:,2]-xy[:,0]
     cross = ab[:,0].astype(np.int64)*ac[:,1]-ab[:,1].astype(np.int64)*ac[:,0]
@@ -421,9 +428,33 @@ def doorstep(front):
     return strip, strip, landing
 
 
+def village_access(routes, blocks):
+    """Replace only the inferred drives of the reviewed parcel, keeping its street entry."""
+    record = VILLAGE
+    gate = record['replacesInferredDrives']
+    block = next(b for b in blocks if b['id'] == gate['block'])
+    indices = range(block['first'], block['first'] + block['count'])
+    if (block['centre'] != gate['centre'] or block.get('frontage')
+            or any(routes[i][0] != 'drive' for i in indices)
+            or routes[block['first']][2][:2] != gate['gate'][:2]):
+        raise ValueError('Recheck the inferred routes and street entry in Xiaodongshan')
+    sample = next(row for row in read(SRC/'residential/island-profile-sources.json')
+                  if row['id'] == record['sample'])
+    paths = [s.LineString(row['line']).buffer(row['halfWidth'], quad_segs=3,
+             join_style='mitre', mitre_limit=1.6) for row in sample['lanes'] + record['additionalLanes']]
+    entry = s.LineString(gate['gate']).buffer(routes[block['first']][1]/2, quad_segs=3)
+    return indices, entry, paths
+
+
 def lane_index(routes, no_pad, links, entries=(), blocks=(), fronts=(), sites=()):
     asphalt, paths, aprons, heads = [], [], [], []
+    replaced = ()
+    if blocks:
+        replaced, entry, paths = village_access(routes, blocks)
+        asphalt.append(entry)
     for i,(kind,width,points) in enumerate(routes):
+        if i in replaced:
+            continue
         line = s.LineString(points)
         walking = kind in ('walk','osm-path')
         (paths if walking else asphalt).append(line.buffer(width/2,quad_segs=3))
@@ -496,6 +527,11 @@ def build(tile, size, data, access):
     lanes = union([drives,original])
     protection = s.union_all(clipped(fixed,window),grid_size=.005).buffer(0)
     footprints = union(clipped(building,window))
+    # Keep 2 cm ground quantisation inside the newly surveyed wall edges.
+    if box.intersects(s.box(*VILLAGE['reviewBounds'])):
+        walls = [around(polygon(rings), .03) for row in VILLAGE['corrections']
+                 for rings in row['replacement']]
+        footprints = footprints.union(union(walls))
     network = union([roads,lanes,footways]).buffer(0)
     # Carry the sidewalk across the gap between a set-back lot and the kerb.
     frontage = s.set_precision(around(courts,9),STEP)
@@ -580,6 +616,51 @@ def build(tile, size, data, access):
     return tile['id'],layers,trees,edges,round(available.intersection(box).area),round(garden.intersection(box).area)
 
 
+def village_patch(base, current, origin):
+    """Preserve the other neighbourhoods in this cell, including their tree placement."""
+    key, old_layers, old_trees, old_edges = json.loads(gzip.decompress(base.read_bytes()))
+    if key != current[0] or len(old_layers) != len(current[1]):
+        raise ValueError('The supplied ground packet is for a different cell or layer layout')
+    box = s.box(*VILLAGE['reviewBounds'])
+
+    def world(points):
+        return np.reshape(points, (-1, 2)) * STEP + origin
+
+    def layer(old, new):
+        # Split only boundary triangles. Retain the original terrain subdivision
+        # on each side so a long sloping wall has no floating pavement.
+        triangles = []
+        for inner, (xy, indices) in enumerate((old, new)):
+            if not indices:
+                continue
+            points = world(xy)[np.reshape(indices, (-1, 3))]
+            shapes = s.polygons(points)
+            hit, inside = s.intersects(shapes, box), s.covered_by(shapes, box)
+            triangles.extend(points[inside if inner else ~hit])
+            clip = s.intersection if inner else s.difference
+            cut = clip(shapes[hit & ~inside], box, grid_size=STEP)
+            extra = s.get_parts(s.constrained_delaunay_triangles(parts(cut)))
+            triangles.extend(s.get_coordinates(extra).reshape(-1, 4, 2)[:, :3])
+        return encode_triangles(np.asarray(triangles), origin) if triangles else ([], [])
+
+    def rims(flat, inner):
+        lines = s.linestrings(world(flat).reshape(-1, 2, 2))
+        clip = s.intersection if inner else s.difference
+        sections = s.get_parts(clip(lines, box, grid_size=STEP))
+        points = s.get_coordinates(sections[s.length(sections) > .15])
+        return np.rint((points-origin)/STEP).astype(int).ravel()
+
+    layers = [layer(a, b) for a, b in zip(old_layers, current[1])]
+    outside = np.reshape(old_trees, (-1, 2))[~s.intersects(s.points(world(old_trees)), box)]
+    candidates = np.reshape(current[2], (-1, 2))
+    inside = candidates[s.within(s.points(world(candidates)), box)]
+    neighbours = s.STRtree(s.points(world(outside)))
+    close, _ = neighbours.query(s.points(world(inside)), predicate='dwithin', distance=4.2)
+    trees = np.concatenate((outside, np.delete(inside, np.unique(close), axis=0)))
+    edges = np.concatenate((rims(old_edges, False), rims(current[3], True)))
+    return key, layers, trees.tolist(), edges.tolist(), 0, 0
+
+
 def save(row, size, boundary_trees, dest):
     key,layers,candidates,edges,area,green = row
     gx,gz = map(int,key.split('_'))
@@ -636,6 +717,8 @@ def main():
     parser.add_argument('--links',type=Path,default=ROOT/'tools/data/residential-links.json')
     parser.add_argument('--first-pass',action='store_true',help='Skip the measured paving gap corrections')
     parser.add_argument('--workers',type=int,default=3)
+    parser.add_argument('--village-base', type=Path,
+                        help='Write only the reviewed Xiaodongshan patch over this prior ground packet, without changing indexes')
     args = parser.parse_args()
     args.dest.mkdir(exist_ok=True,parents=True)
     manifest = read(GEO/'city-blocks/manifest.json')
@@ -649,6 +732,14 @@ def main():
     access = lane_index(routes['routes'],set(routes['noPad']),links.get('links',[]),
                         routes.get('entries',[]),routes['blocks'],links.get('fronts',[]),
                         links.get('sites',[]))
+    if args.village_base:
+        tile = next(t for t in manifest['tiles'] if t['id'] == VILLAGE['cell'])
+        size = manifest['cellMeters']
+        current = build(tile, size, data, access)
+        patch = village_patch(args.village_base, current, np.multiply(tile['grid'], size))
+        key, name, _ = save(patch, size, defaultdict(list), args.dest)
+        print(key, name)
+        return
     index,metrics,extents = {},[],{}
     boundary_trees = defaultdict(list)
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
