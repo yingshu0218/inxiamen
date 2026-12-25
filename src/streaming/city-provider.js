@@ -1,3 +1,4 @@
+import {shadeLoadingHomes} from '../residential/roof-shader.js';
 import {setSkylineRanges} from './skyline-ranges.js';
 import {BufferAttribute,BufferGeometry,Group,Mesh,MeshStandardMaterial,Sphere,Vector3} from 'three';
 import {readCityBlock} from '../city-blocks.js';
@@ -36,11 +37,16 @@ function makeSkyline(context,base) {
   const regions=new Map(),ranges=new Map();
   const material=new MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.76,metalness:.08});
   material.name='街区远景屋顶与墙面';
+  if(context.roofRelief)shadeLoadingHomes(material,context.roofRelief.texture);
   const materials=[material];
   for(const {id,positions,colors,indices,short,sphere} of info.regions) {
     const geometry=new BufferGeometry();
     geometry.setAttribute('position',new BufferAttribute(view(Float32Array,positions),3));
-    geometry.setAttribute('color',new BufferAttribute(view(Uint8Array,colors),3,true));
+    const rgb=view(Uint8Array,colors);
+    geometry.setAttribute('color',new BufferAttribute(context.roofRelief ? rgb.slice() : rgb,3,true));
+    if(context.roofRelief){
+      geometry.setAttribute('homeUV',new BufferAttribute(new Uint16Array(positions[1]/3*2),2,true));
+    }
     const original=view(short?Uint16Array:Uint32Array,indices);
     geometry.setIndex(new BufferAttribute(original,1));
     geometry.boundingSphere=new Sphere(new Vector3(...sphere),sphere[3]);
@@ -52,6 +58,7 @@ function makeSkyline(context,base) {
   for(const [i,tile] of manifest.tiles.entries()){
     const [region,from,end,bodies,levels]=info.tiles[i];
     const batch=regions.get(region);
+    if(bodies)context.roofRelief?.shadeSkyline(tile.id,batch.mesh.geometry,from,end);
     const item={batch,from,end,bodies,visible:true};
     tile.floorAndRoof=view(Float32Array,levels);
     batch.tiles.push(item);
@@ -122,6 +129,14 @@ export async function createCityProvider(context,base){
           finish();signal.throwIfAborted();
         }
         if(context.bakeVolumes)return {group,dispose};
+        if(context.roofRelief){
+          const shade=context.roofRelief.forTile(tile.id,level);
+          let start=performance.now();
+          for(const mesh of group.children){
+            shade(mesh.geometry);
+            if(performance.now()-start>1.7){await checkpoint();start=performance.now();}
+          }
+        }
         checkpoint.suspend?.();
         await addResidentialFrontage(tile,level,group,context,{signal,checkpoint});
         signal.throwIfAborted();

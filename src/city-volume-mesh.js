@@ -14,7 +14,7 @@ const steel = ['#8f9fa3','#788e99','#98a3a1','#8299a1'];
 const villaWalls = ['#b99677','#d1bfa1','#bf9a80','#c89f7e','#cfbba3','#ac7c66','#cab198'];
 const islandTiles = ['#a15e46','#b47151','#a9654c','#925b4c','#b06648','#b98262','#a36854','#897266'];
 
-function appearanceSeed(x,z){
+export function appearanceSeed(x,z){
   let v=Math.imul(Math.round(x*2),0x45d9f3b)^Math.imul(Math.round(z*2),0x119de1f3);
   v=Math.imul(v^(v>>>16),0x45d9f3b);
   return ((v^(v>>>16))>>>0)/4294967296;

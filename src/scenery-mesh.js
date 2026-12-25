@@ -1,3 +1,4 @@
+import { roofGLSL } from './residential/roof-shader.js';
 import {packedNormal,surfaceAttribute} from './render-memory.js';
 import { facadeSkyGLSL, curtainWallGLSL } from './broadcast-glass.js';
 import { residentialFacades, residentialFloorPitch } from './residential-facades.js';
@@ -13,6 +14,7 @@ const toColor = (value) => {
 
 export const TAU = 2 * Math.PI;
 export const litSurface = {
+  residentialRoof: 93,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
   sunlightStone: 82, sunlightSteel: 83, sunlightTread: 84, sunlightLamp: 85,
   islandHouse: 70, statueStone: 71, sunlightCliff: 72, summitMasonry: 73, monumentStone: 74, monumentFace: 75,
@@ -164,6 +166,14 @@ function convex(ring) {
   return true;
 }
 
+// top() tests the first triangle for winding, then face() takes its normal
+// from the reversed ring. Neither end may be collinear or slightly reflex.
+function validRoofFan(ring) {
+  const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+  const n=ring.length;
+  return turn(ring[0],ring[1],ring[2])>1e-5 && turn(ring[n-3],ring[n-2],ring[n-1])>1e-5;
+}
+
 export function supportsHipRoof(ring) {
   return ring.length<=8 && convex(signedArea(ring)<0?ring.toReversed():ring);
 }
@@ -236,7 +246,7 @@ export function prism(
         batch.top(verts, roof, roofStyle, seed, uv);
       } else batch.top(verts, roof, 5, seed);
     }
-  } else if (isConvex) {
+  } else if (isConvex && validRoofFan(ring)) {
     batch.top(
       ring.map(([x, z]) => [x, top, z]),
       roof,
@@ -290,7 +300,7 @@ export function cylinder(
   if (rt > 0.001) batch.top(ring, topColor);
 }
 
-export function archMaterial(darkness, minute, facade, climate={value:new THREE.Vector4(1,1,1,0)}) {
+export function archMaterial(darkness, minute, facade, climate={value:new THREE.Vector4(1,1,1,0)}, roofField) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.76,
@@ -298,12 +308,13 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
     side: THREE.DoubleSide,
   });
   material.name = '海岸建筑表面';
-  material.customProgramCacheKey = () => facade ? 'broadcast-curtain-wall' : 'coastal-architecture';
+  material.customProgramCacheKey = () => facade ? 'broadcast-curtain-wall' : roofField ? 'coastal-roof-relief' : 'coastal-architecture';
   material.onBeforeCompile = (shader) => {
     if (facade) Object.assign(shader.uniforms, facade);
     shader.uniforms.sceneryDarkness = darkness;
     shader.uniforms.sceneryMinute = minute;
     shader.uniforms.streetClimate=climate;
+    if(roofField)shader.uniforms.roofField={value:roofField};
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -325,6 +336,7 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         `#include <common>
       uniform float sceneryDarkness; uniform float sceneryMinute; uniform vec4 streetClimate;
       ${facade ? facadeSkyGLSL : ''}
+      ${roofField ? roofGLSL : ''}
       varying vec2 surfaceUV; varying vec2 surfaceKind;
       varying vec3 scenePos; varying vec3 sceneNormal;
       float shash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -388,7 +400,15 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         if(ordinaryHome){
           float floorBand=lightLine(q.y-.13,walkup?.046:.066);
           float jamb=normBand(.07,.17,f.x,aa.x)+normBand(.83,.93,f.x,aa.x);
+          // Group the existing window bays into stacks. Recesses stop at
+          // floor edges and fade to the original facade at small projections.
+          float stack=mod(floor(q.x),seed>.5?4.:3.);
+          float reveal=1.-smoothstep(.03,.15+aa.x,min(f.x,1.-f.x));
+          float pier=step(stack,.1)*normBand(.02,.98,f.x,aa.x);
           float materialVariation=.94+.12*seed;
+          diffuseColor.rgb*=1.-d*(.16*reveal + .20*pier);
+          diffuseColor.rgb+=d*pier*vec3(.018,.023,.024);
+          diffuseColor.rgb+=d*balcony*normBand(.28,.36,f.y,aa.y)*vec3(.16,.155,.134);
           diffuseColor.rgb*=materialVariation*(1.+d*(.18*floorBand-.31*balcony));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.42,.41),d*jamb*balcony*(compactHome?.12:.28));
         }
@@ -497,6 +517,18 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float slab=shash(floor(panels)+seed*67.);
         diffuseColor.rgb*=.99+detail*(.061*(slab-.5)-.095*joins);
       }
+      ${roofField ? `
+      if(abs(kind-${litSurface.residentialRoof}.)<.25){
+        vec2 local=surfaceUV*vec2(textureSize(roofField,0)) * 1.25;
+        vec2 footprint=fwidth(local);
+        float pixel=max(footprint.x,footprint.y);
+        vec2 panel=local/(3.8+seed*2.);
+        float joints=max(lightLine(panel.x,.012),lightLine(panel.y,.012));
+        float tileTone=shash(floor(panel)+seed*67.);
+        float detail=1.-smoothstep(.5,1.9,pixel);
+        diffuseColor.rgb*=1.+detail*(.085*(tileTone-.5)-.13*joints);
+        diffuseColor.rgb=deckColour(diffuseColor.rgb,surfaceUV,pixel);
+      }` : ''}
       // Qilou window bays use whole floors and bays as UV units. The lintel,
       // gallery void and cornices are geometry; the paired sashes live here.
       if(abs(kind-30.)<.25){

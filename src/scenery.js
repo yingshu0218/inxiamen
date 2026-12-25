@@ -16,6 +16,7 @@ import { addSunlightVisitors } from './sunlight-visitors.js';
 
 import { buildJinyuanStreet } from './jinyuan-street.js';
 import { buildSiliGround } from './sili-community.js';
+import { readRoofRelief } from './residential/roof-relief.js';
 import { createCityProvider, readCityBase } from './streaming/city-provider.js';
 import { addDistrictSigns, addOldTownSigns } from './old-town-signs.js';
 import { createRoadTraffic } from './road-traffic.js';
@@ -41,9 +42,10 @@ async function readBinary(path) {
   return response.arrayBuffer();
 }
 
-export function prepareScenery(bakeStreets) {
+export function prepareScenery(bakeStreets, maxTextureSize) {
   return Promise.all([
     readCityBase(),
+    readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
     readBinary('/scenery/canopies.bin'),
     readBinary('/scenery/gulangyu-cover.bin'),
@@ -57,19 +59,20 @@ export function prepareScenery(bakeStreets) {
   ]);
 }
 
-export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(), stage = () => {}, prepareMaterials, bakeCourts }) {
+export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(undefined,maxTextureSize), stage = () => {}, prepareMaterials, bakeCourts }) {
   const group = new THREE.Group();
   group.name = '厦门城市与滨海地标';
   const darkness = { value: 0 }, minute = { value: 0 };
   const climate={value:new THREE.Vector4(1,1,1,0)};
   const lamps = new LampBatch(),
     obstacles = new ObstacleIndex();
-  const [cityBase, streets, trees, coastalCover, bankTrees, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail] = await assets;
+  const [cityBase, roofAtlas, streets, trees, coastalCover, bankTrees, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail] = await assets;
   stage('assetsReady');
   inscriptionMask.anisotropy = 4;
   graniteDetail.wrapS = graniteDetail.wrapT = THREE.RepeatWrapping;
   graniteDetail.anisotropy = 4;
-  const material = applyGulangyuMaterials(archMaterial(darkness, minute, undefined, climate), inscriptionMask, graniteDetail);
+  const roofRelief = roofAtlas?.supports(cityBase.manifest,maxTextureSize) ? roofAtlas : null;
+  const material = applyGulangyuMaterials(archMaterial(darkness, minute, undefined, climate, roofRelief?.texture), inscriptionMask, graniteDetail);
   reflection.colorSpace = THREE.SRGBColorSpace;
   reflection.wrapS = THREE.RepeatWrapping;
   reflection.anisotropy = 4;
@@ -102,7 +105,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
 
   const bridgeFootprint = bridgeCorridors(roads.filter((road) => road.carOffsets)
     .flatMap((road) => road.metro ? [road, road.metro, road.northernDeck] : [road]));
-  const context = {group,geo,frame,material,obstacles,bridgeFootprint,lamps,roads,darkness,climate};
+  const context = {group,geo,frame,material,roofRelief,obstacles,bridgeFootprint,lamps,roads,darkness,climate};
   stage('landmarks');
   const { provider:streetProvider, blocks:roadVegetationBlocked } = await createStreetProvider(context,streets);
   stage('streets');
@@ -219,6 +222,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
         }
       }
       occlusion.dispose();
+      roofAtlas?.texture.dispose();
       const geometries = new Set(),
         materials = new Set();
       group.traverse((obj) => {

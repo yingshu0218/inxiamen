@@ -13,7 +13,7 @@ const http = ['city-block-abort','city-block-http','city-provider-http'];
 const regression = [...core,'air-traffic','air-traffic-clearance','airport-flight-motion',
   'aircraft-lights','public-transport','scene-weather','orbit-cloud-history','gulangyu-neicuoao',
   'jinyuan-street','nanhu-neighborhood','yunhai-trail','xiangan-approach','street-transects',
-  'spatial-stream','venue-signs','streamed-approach',...http].map(name=>'check-'+name+'.mjs');
+  'spatial-stream','residential-roofs','venue-signs','streamed-approach',...http].map(name=>'check-'+name+'.mjs');
 regression.push('check-island-residential-profiles.py');
 const surveys = ['check-gaoqi-approach-buildings.py','check-ordinary-building-surveys.py',
   'check-exhibition-underpass-mesh.mjs'];
