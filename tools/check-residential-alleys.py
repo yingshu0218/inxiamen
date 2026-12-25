@@ -4,6 +4,7 @@
 # ///
 """Check the shipped footprints, collision polygons and paved alleys together."""
 from collections import Counter
+from functools import cache
 import gzip
 import json
 from pathlib import Path
@@ -42,9 +43,15 @@ def check_paving(cell, footprint, corridor, axis, streets):
 
     occupied = footprint.union(corridor)
     assert not s.intersects(s.points(world(trees)), occupied).any()
-    assert not s.intersects(s.linestrings(world(edges).reshape(-1, 2, 2)), occupied).any()
+    # grounds.js draws a 27 cm stone rim. Test the whole recorded length,
+    # including the short end setbacks, so a corner cannot clip an alley.
+    runs = s.linestrings(world(edges).reshape(-1, 2, 2))
+    assert not s.dwithin(runs, occupied, .135).any(), cell
     paved = []
     for layer, (xy, indices) in enumerate(layers):
+        if not indices:
+            assert not xy, (cell, layer)
+            continue
         mesh = s.polygons(world(xy)[np.reshape(indices, (-1, 3))])
         local = mesh[s.intersects(mesh, occupied.envelope)]
         # Newly laid surfaces are trimmed to the walls before grid rounding.
@@ -60,15 +67,30 @@ def check_paving(cell, footprint, corridor, axis, streets):
     return coverage
 
 
-def street_surface(bounds):
+@cache
+def street_index():
     ground = runpy.run_path(str(ROOT/'tools/prepare-residential-grounds.py'))
     roads, walks = ground['street_index']()
-    return s.union_all([*ground['clipped'](roads, bounds),
-                        *(p for p in walks if p.intersects(bounds))])
+    return roads, s.STRtree(walks), ground['clipped']
 
 
-def check(name):
-    source = read(SRC/(name + '.json'))
+def street_surface(bounds):
+    roads, walks, clip = street_index()
+    return s.union_all([*clip(roads, bounds), *clip(walks, bounds)])
+
+
+# Source date, input contours, lane traces and shipped counts by land use.
+REVIEWED = {
+    'andou': ('2025-02-11', 26, 78, {1: 391, 2: 110}),
+    'zengcuoan': ('2025-08-06', 11, 41, {1: 157}),
+    'xinglong-west': ('2025-03-20', 2, 15, {1: 80}),
+    'weili': ('2025-02-11', 5, 27, {1: 59, 2: 29}),
+    'jinhu': ('2025-01-19', 14, 34, {1: 187}),
+}
+
+
+def check(source):
+    name = source['sample']
     bounds = s.box(*source['reviewBounds'])
     streets = s.Polygon()
     if name == 'xiaodongshan':
@@ -77,11 +99,13 @@ def check(name):
         lanes = sample['lanes'] + source['additionalLanes']
         expected = {1: 99}
     else:
-        assert name == 'andou' and source['imageryOriginalDate'] == '2025-02-11'
+        date, inputs, traces, expected = REVIEWED[name]
+        assert source['imageryOriginalDate'] == date
+        if name == 'jinhu':
+            assert source['additionalImagery'][0]['imageryOriginalDate'] == '2025-08-06'
         lanes = source['lanes']
-        assert len(lanes) == 78 and len(source['corrections']) == 26
+        assert len(lanes) == traces and len(source['corrections']) == inputs
         streets = street_surface(bounds)
-        expected = {1: 391, 2: 110}
     axis = s.union_all([s.LineString(row['line']) for row in lanes])
     corridor = s.union_all([s.LineString(r['line']).buffer(r['halfWidth'], quad_segs=3,
                            join_style='mitre', mitre_limit=1.6) for r in lanes])
@@ -121,7 +145,7 @@ def check(name):
                     continue
                 ident = key(p)
                 assert ident not in originals
-                assert not p.intersects(clear), (level, p.bounds)
+                assert not p.intersects(clear), (name, level, p.bounds)
                 if ident in homes:
                     seen[ident] += 1
                     if level != 'collision':
@@ -129,7 +153,7 @@ def check(name):
                     if level == 'near':
                         assert body['verifiedLaneTrim'] and body['correctedResidentialFootprint']
                 elif not body.get('base'):
-                    assert not p.intersects(footprint), (level, p.bounds)
+                    assert not p.intersects(footprint), (name, level, p.bounds)
         assert seen == Counter(homes.keys()), level
     coverage = check_paving(source['cell'], footprint, corridor, axis, streets)
     print(json.dumps(dict(sample=name, revision=manifest['revision'], originalInputs=len(originals),
@@ -138,5 +162,8 @@ def check(name):
 
 
 if __name__ == '__main__':
-    check('xiaodongshan')
-    check('andou')
+    check(read(SRC/'xiaodongshan.json'))
+    villages = [read(SRC/'andou.json'), *read(SRC/'island-villages.json')]
+    assert Counter(v['sample'] for v in villages) == Counter(REVIEWED.keys())
+    for village in villages:
+        check(village)

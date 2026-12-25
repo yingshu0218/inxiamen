@@ -3,6 +3,19 @@
   "area": "以北纬 24.48°、东经 118.125° 为原点。核心场景覆盖 38 × 32 千米，客机进场的远景覆盖 84 × 67.5 千米。",
   "sources": [
     {
+      "layer": "曾厝垵、湖里大道西段以南、围里社及金湖路南侧局部楼栋与巷道",
+      "credit": "Esri World Imagery · Vantor Vivid Advanced 影像对照",
+      "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0",
+      "coverage": "项目原点东经 118.125°、北纬 24.48°，坐标单位为米。复核框按西、北、东、南排列，向东和向南为正。",
+      "areas": [
+        {"name":"曾厝垵西侧","bounds":[-687,5500,-338,5780],"scene":"LG03","imageryOriginalDate":"2025-08-06"},
+        {"name":"湖里大道西段以南","bounds":[-3585,-3480,-3276,-3278],"scene":"LG04","imageryOriginalDate":"2025-03-20"},
+        {"name":"围里社北段","bounds":[1632,-5985,1865,-5688],"scene":"LG01","imageryOriginalDate":"2025-02-11"},
+        {"name":"金湖路南侧","bounds":[2545,-3725,2992,-3400],"scene":"LG02","imageryOriginalDate":"2025-01-19","additionalImagery":"西南角局部为 LG03，2025-08-06，交界处未逐栋定年。"}
+      ],
+      "edits": "选取 32 处连片楼体，按屋顶边缘、朝向和楼间空隙估绘，保留原用途及高度来源。未核实门牌、巷宽、遮挡处连通情况、通行权及此后改建。未附原始影像。"
+    },
+    {
       "layer": "湖里区安兜社至林后社局部楼栋和步行巷道",
       "credit": "Esri World Imagery · Vantor Vivid Advanced LG01 影像对照",
       "imageryOriginalDate": "2025-02-11",

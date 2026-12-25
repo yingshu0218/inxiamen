@@ -1,6 +1,7 @@
 import profiles from './island-profiles.json' with { type: 'json' };
 import xiaodongshan from './xiaodongshan.json' with { type: 'json' };
 import andou from './andou.json' with { type: 'json' };
+import villages from './island-villages.json' with { type: 'json' };
 import { firstCorner, shapeKey } from '../survey-footprints.js';
 
 const footprintsByCorner = new Map();
@@ -15,7 +16,7 @@ function register(entry, reviewed = false) {
   local.set(key, reviewed ? { ...local.get(key), ...entry, verifiedLaneTrim: true } : entry);
 }
 for (const entry of profiles) register(entry);
-for (const village of [xiaodongshan, andou]) {
+for (const village of [xiaodongshan, andou, ...villages]) {
   for (const correction of village.corrections) register(correction, true);
 }
 
@@ -27,8 +28,8 @@ export function islandResidencePieces(building) {
   const outer = building.rings[0];
   const local = footprintsByCorner.get(outer[firstCorner(outer)].join(','));
   const entry = local?.get(shapeKey(building.rings));
-  // Two mixed-use blocks in Andou are explicitly traced. Keep their
-  // original land use and exclude every other non-residential source.
+  // Keep explicitly traced commercial parcels in Andou and Weili under
+  // their original use. Exclude unrelated non-residential buildings.
   if (!entry || (entry.use != null ? building.use !== entry.use
       : building.use && building.use !== 1)) return;
   if (entry.retire) return [];

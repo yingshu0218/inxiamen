@@ -33,8 +33,10 @@ def read(path):
 
 
 XIAODONGSHAN = read(SRC/'residential/xiaodongshan.json')
-ANDOU = read(SRC/'residential/andou.json')
-VILLAGES = {v['cell']: v for v in (XIAODONGSHAN, ANDOU)}
+TRACED = [read(SRC/'residential/andou.json'), *read(SRC/'residential/island-villages.json')]
+VILLAGES = {v['cell']: v for v in (XIAODONGSHAN, *TRACED)}
+if len(VILLAGES) != len(TRACED) + 1:
+    raise ValueError('Multiple village patches in one cell require a shared clipping region')
 
 
 def polygon(rings):
@@ -430,6 +432,20 @@ def doorstep(front):
     return strip, strip, landing
 
 
+def village_paths(record):
+    if 'lanes' in record:
+        lanes = record['lanes']
+    else:
+        sample = next(row for row in read(SRC/'residential/island-profile-sources.json')
+                      if row['id'] == record['sample'])
+        lanes = sample['lanes'] + record['additionalLanes']
+    return [s.LineString(row['line']).buffer(row['halfWidth'], quad_segs=3,
+            join_style='mitre', mitre_limit=1.6) for row in lanes]
+
+
+VILLAGE_PATHS = {cell: s.STRtree(village_paths(v)) for cell, v in VILLAGES.items()}
+
+
 def village_access(routes, blocks):
     """Replace only the inferred drives of the reviewed parcel, keeping its street entry."""
     record = XIAODONGSHAN
@@ -440,12 +456,7 @@ def village_access(routes, blocks):
             or any(routes[i][0] != 'drive' for i in indices)
             or routes[block['first']][2][:2] != gate['gate'][:2]):
         raise ValueError('Recheck the inferred routes and street entry in Xiaodongshan')
-    sample = next(row for row in read(SRC/'residential/island-profile-sources.json')
-                  if row['id'] == record['sample'])
-    # Andou has no inferred drives to retire. Its lanes meet existing streets.
-    lanes = sample['lanes'] + record['additionalLanes'] + ANDOU['lanes']
-    paths = [s.LineString(row['line']).buffer(row['halfWidth'], quad_segs=3,
-             join_style='mitre', mitre_limit=1.6) for row in lanes]
+    paths = [path for tree in VILLAGE_PATHS.values() for path in tree.geometries]
     entry = s.LineString(gate['gate']).buffer(routes[block['first']][1]/2, quad_segs=3)
     return indices, entry, paths
 
@@ -619,6 +630,13 @@ def build(tile, size, data, access):
         return None
     keep_clear = union([bays,steps,court_paths]) if not fronts.is_empty else bays
     trees,edges = planting(garden,around(network,8.5),origin,size,clearance,keep_clear)
+    if edges and tile['id'] in VILLAGE_PATHS:
+        # The rendered stone extends 13.5 cm to either side of the line.
+        # Check the quantised packet, with 1.5 cm for grid rounding.
+        coords = np.reshape(edges, (-1, 2, 2))
+        runs = s.linestrings(coords * STEP + origin)
+        hits, _ = VILLAGE_PATHS[tile['id']].query(runs, predicate='dwithin', distance=.15)
+        edges = np.delete(coords, np.unique(hits), axis=0).ravel().tolist()
     return tile['id'],layers,trees,edges,round(available.intersection(box).area),round(garden.intersection(box).area)
 
 
@@ -723,8 +741,8 @@ def main():
     parser.add_argument('--links',type=Path,default=ROOT/'tools/data/residential-links.json')
     parser.add_argument('--first-pass',action='store_true',help='Skip the measured paving gap corrections')
     parser.add_argument('--workers',type=int,default=3)
-    parser.add_argument('--village-base', type=Path,
-                        help='Write only the reviewed village patch over this prior ground packet, without changing indexes')
+    parser.add_argument('--village-base', type=Path, action='append',
+                        help='Apply the reviewed patch over a prior ground packet, without changing indexes. Repeat for multiple cells.')
     args = parser.parse_args()
     args.dest.mkdir(exist_ok=True,parents=True)
     manifest = read(GEO/'city-blocks/manifest.json')
@@ -739,15 +757,17 @@ def main():
                         routes.get('entries',[]),routes['blocks'],links.get('fronts',[]),
                         links.get('sites',[]))
     if args.village_base:
-        cell = json.loads(gzip.decompress(args.village_base.read_bytes()))[0]
-        if cell not in VILLAGES:
-            raise ValueError(f'No reviewed village for ground packet {cell}')
-        tile = next(t for t in manifest['tiles'] if t['id'] == cell)
+        tiles = {t['id']: t for t in manifest['tiles']}
         size = manifest['cellMeters']
-        current = build(tile, size, data, access)
-        patch = village_patch(args.village_base, current, np.multiply(tile['grid'], size))
-        key, name, _ = save(patch, size, defaultdict(list), args.dest)
-        print(key, name)
+        for base in args.village_base:
+            cell = json.loads(gzip.decompress(base.read_bytes()))[0]
+            if cell not in VILLAGES:
+                raise ValueError(f'No reviewed village for ground packet {cell}')
+            tile = tiles[cell]
+            current = build(tile, size, data, access)
+            patch = village_patch(base, current, np.multiply(tile['grid'], size))
+            key, name, _ = save(patch, size, defaultdict(list), args.dest)
+            print(key, name, flush=True)
         return
     index,metrics,extents = {},[],{}
     boundary_trees = defaultdict(list)

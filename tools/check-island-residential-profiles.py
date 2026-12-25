@@ -23,8 +23,9 @@ def audit(args):
     homes = read(ROOT / "src/residential/island-profiles.json")
     samples = read(ROOT / "src/residential/island-profile-sources.json")
     by_input = {key(row["rings"]): row for row in homes}
-    for name in ("xiaodongshan", "andou"):
-        village = read(ROOT / f"src/residential/{name}.json")
+    villages = [read(ROOT / f"src/residential/{name}.json") for name in ("xiaodongshan", "andou")]
+    villages.extend(read(ROOT / "src/residential/island-villages.json"))
+    for village in villages:
         for correction in village["corrections"]:
             raw = key(correction["rings"])
             item = by_input.setdefault(raw, {"sample": village["sample"]})
