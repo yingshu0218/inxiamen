@@ -32,7 +32,9 @@ def read(path):
     return json.loads(Path(path).read_bytes())
 
 
-VILLAGE = read(SRC/'residential/xiaodongshan.json')
+XIAODONGSHAN = read(SRC/'residential/xiaodongshan.json')
+ANDOU = read(SRC/'residential/andou.json')
+VILLAGES = {v['cell']: v for v in (XIAODONGSHAN, ANDOU)}
 
 
 def polygon(rings):
@@ -430,7 +432,7 @@ def doorstep(front):
 
 def village_access(routes, blocks):
     """Replace only the inferred drives of the reviewed parcel, keeping its street entry."""
-    record = VILLAGE
+    record = XIAODONGSHAN
     gate = record['replacesInferredDrives']
     block = next(b for b in blocks if b['id'] == gate['block'])
     indices = range(block['first'], block['first'] + block['count'])
@@ -440,8 +442,10 @@ def village_access(routes, blocks):
         raise ValueError('Recheck the inferred routes and street entry in Xiaodongshan')
     sample = next(row for row in read(SRC/'residential/island-profile-sources.json')
                   if row['id'] == record['sample'])
+    # Andou has no inferred drives to retire. Its lanes meet existing streets.
+    lanes = sample['lanes'] + record['additionalLanes'] + ANDOU['lanes']
     paths = [s.LineString(row['line']).buffer(row['halfWidth'], quad_segs=3,
-             join_style='mitre', mitre_limit=1.6) for row in sample['lanes'] + record['additionalLanes']]
+             join_style='mitre', mitre_limit=1.6) for row in lanes]
     entry = s.LineString(gate['gate']).buffer(routes[block['first']][1]/2, quad_segs=3)
     return indices, entry, paths
 
@@ -528,8 +532,10 @@ def build(tile, size, data, access):
     protection = s.union_all(clipped(fixed,window),grid_size=.005).buffer(0)
     footprints = union(clipped(building,window))
     # Keep 2 cm ground quantisation inside the newly surveyed wall edges.
-    if box.intersects(s.box(*VILLAGE['reviewBounds'])):
-        walls = [around(polygon(rings), .03) for row in VILLAGE['corrections']
+    for village in VILLAGES.values():
+        if not box.intersects(s.box(*village['reviewBounds'])):
+            continue
+        walls = [around(polygon(rings), .03) for row in village['corrections']
                  for rings in row['replacement']]
         footprints = footprints.union(union(walls))
     network = union([roads,lanes,footways]).buffer(0)
@@ -621,7 +627,7 @@ def village_patch(base, current, origin):
     key, old_layers, old_trees, old_edges = json.loads(gzip.decompress(base.read_bytes()))
     if key != current[0] or len(old_layers) != len(current[1]):
         raise ValueError('The supplied ground packet is for a different cell or layer layout')
-    box = s.box(*VILLAGE['reviewBounds'])
+    box = s.box(*VILLAGES[key]['reviewBounds'])
 
     def world(points):
         return np.reshape(points, (-1, 2)) * STEP + origin
@@ -718,7 +724,7 @@ def main():
     parser.add_argument('--first-pass',action='store_true',help='Skip the measured paving gap corrections')
     parser.add_argument('--workers',type=int,default=3)
     parser.add_argument('--village-base', type=Path,
-                        help='Write only the reviewed Xiaodongshan patch over this prior ground packet, without changing indexes')
+                        help='Write only the reviewed village patch over this prior ground packet, without changing indexes')
     args = parser.parse_args()
     args.dest.mkdir(exist_ok=True,parents=True)
     manifest = read(GEO/'city-blocks/manifest.json')
@@ -733,7 +739,10 @@ def main():
                         routes.get('entries',[]),routes['blocks'],links.get('fronts',[]),
                         links.get('sites',[]))
     if args.village_base:
-        tile = next(t for t in manifest['tiles'] if t['id'] == VILLAGE['cell'])
+        cell = json.loads(gzip.decompress(args.village_base.read_bytes()))[0]
+        if cell not in VILLAGES:
+            raise ValueError(f'No reviewed village for ground packet {cell}')
+        tile = next(t for t in manifest['tiles'] if t['id'] == cell)
         size = manifest['cellMeters']
         current = build(tile, size, data, access)
         patch = village_patch(args.village_base, current, np.multiply(tile['grid'], size))

@@ -22,14 +22,14 @@ def audit(args):
     before, after = [read(p) for p in (args.before,args.after)]
     homes = read(ROOT / "src/residential/island-profiles.json")
     samples = read(ROOT / "src/residential/island-profile-sources.json")
-    village = read(ROOT / "src/residential/xiaodongshan.json")
     by_input = {key(row["rings"]): row for row in homes}
-    for correction in village["corrections"]:
-        item = by_input.get(key(correction["rings"]))
-        if item is None:
-            item = {"sample": village["sample"]}
-            homes.append(item)
-        item.update(correction)
+    for name in ("xiaodongshan", "andou"):
+        village = read(ROOT / f"src/residential/{name}.json")
+        for correction in village["corrections"]:
+            raw = key(correction["rings"])
+            item = by_input.setdefault(raw, {"sample": village["sample"]})
+            item.update(correction)
+    homes = list(by_input.values())
     old_ground = {key(b["rings"]):b for b in before if not b.get("base")}
     new_ground = {key(b["rings"]):b for b in after if not b.get("base")}
     # city-layout applies ordinary field surveys after the residential pass.
@@ -133,6 +133,10 @@ def audit(args):
             contact["addedAuthoredM2"] += overlap
         if not output:
             continue
+        if "roofTones" in item:
+            assert all(row["use"] == baseline["use"] for row in output), raw[0][0]
+            if "height" not in item:
+                assert all(row["height"] == baseline["height"] for row in output), raw[0][0]
         if item.get("height") is not None:
             assert all(abs(b["height"]-item["height"]) < .001 for b in output), raw[0][0]
             if abs(item["height"]-baseline["height"])>=.05:

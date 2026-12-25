@@ -1,5 +1,6 @@
 import profiles from './island-profiles.json' with { type: 'json' };
-import village from './xiaodongshan.json' with { type: 'json' };
+import xiaodongshan from './xiaodongshan.json' with { type: 'json' };
+import andou from './andou.json' with { type: 'json' };
 import { firstCorner, shapeKey } from '../survey-footprints.js';
 
 const footprintsByCorner = new Map();
@@ -14,18 +15,22 @@ function register(entry, reviewed = false) {
   local.set(key, reviewed ? { ...local.get(key), ...entry, verifiedLaneTrim: true } : entry);
 }
 for (const entry of profiles) register(entry);
-for (const correction of village.corrections) register(correction, true);
+for (const village of [xiaodongshan, andou]) {
+  for (const correction of village.corrections) register(correction, true);
+}
 
 // undefined keeps the incoming ordinary body, an empty array removes a verified
 // duplicate, and replacement arrays keep a separate piece on each side of an alley.
 export function islandResidencePieces(building) {
   if (building.base || building.lot || building.surveyedVolume ||
-      building.reviewedDistrict || building.neicuoaoRoof || building.streetFrontage ||
-      (building.use && building.use !== 1)) return;
+      building.reviewedDistrict || building.neicuoaoRoof || building.streetFrontage) return;
   const outer = building.rings[0];
   const local = footprintsByCorner.get(outer[firstCorner(outer)].join(','));
   const entry = local?.get(shapeKey(building.rings));
-  if (!entry) return;
+  // Two mixed-use blocks in Andou are explicitly traced. Keep their
+  // original land use and exclude every other non-residential source.
+  if (!entry || (entry.use != null ? building.use !== entry.use
+      : building.use && building.use !== 1)) return;
   if (entry.retire) return [];
   const profile = entry.profile;
   const hasMappedHeight = profile?.heightEvidence === 'mapped-height' || profile?.heightEvidence === 'mapped-levels';
