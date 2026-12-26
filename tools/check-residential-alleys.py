@@ -64,11 +64,23 @@ def cell_paving(cell, footprint, corridor):
 def check_paving(source, footprint, corridor, axis, streets):
     # Test the whole axis against the union, including crossings of tile seams.
     cells = source.get('groundCells', [source['cell']])
+    # Each part of a crossing must be supplied by the cell visible there.
+    boxes = []
+    for key in cells:
+        x, z = (int(value) * 1080 for value in key.split('_'))
+        boxes.append(s.box(x, z, x + 1080, z + 1080))
+    assert len(set(cells)) == len(cells) and s.union_all(boxes).covers(corridor), cells
     paved, trees = zip(*(cell_paving(cell, footprint, corridor) for cell in cells))
     for i, points in enumerate(trees):
         for other in trees[:i]:
             a, b = s.STRtree(points).query(other, predicate='dwithin', distance=4.25)
             assert (s.distance(other[a], points[b]) >= 4.25).all(), cells
+    if len(cells) > 1:
+        for cell, box, local in zip(cells, boxes, paved, strict=True):
+            section = axis.intersection(box)
+            assert section.length > 0, cell
+            gap = section.difference(streets.union(local).buffer(.03))
+            assert gap.is_empty, (cell, gap.length, gap.bounds)
     surface = s.union_all([streets, *paved])
     missing = axis.difference(surface.buffer(.03))
     assert missing.is_empty, (cells, missing.length, missing.bounds)
@@ -100,6 +112,11 @@ REVIEWED = {
     'fanghu-north': ('2025-02-11', 6, 39, {1: 96}),
     'gaoqi-north': ('2025-03-20', 5, 19, {1: 51}),
     'huandao-east': ('2025-01-19', 9, 9, {1: 2}),
+    'xianyue-south': ('2025-08-06', 5, 24, {1: 30, 3: 31}),
+    'yunding-west': ('2025-08-06', 6, 27, {1: 78}),
+    'gaoqi-northwest': ('2025-03-20', 7, 32, {1: 75}),
+    'shapowei-north': ('2025-03-20', 8, 55, {1: 99, 5: 39}),
+    'fangzhong-south': ('2025-02-11', 1, 12, {1: 22}),
 }
 
 

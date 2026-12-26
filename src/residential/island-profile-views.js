@@ -2,6 +2,11 @@ import sites from './island-profile-sources.json' with { type: 'json' };
 
 const views = [
   ...sites,
+  {id:'xianyue-south', name:'仙岳路南侧', district:'思明区', view:[-742,-1944,173]},
+  {id:'yunding-west', name:'云顶中路西侧', district:'湖里区', view:[2452,-1968,260]},
+  {id:'gaoqi-northwest', name:'高崎西北街坊', district:'湖里区', view:[-1562,-7834,207]},
+  {id:'shapowei-north', name:'沙坡尾避风坞北侧', district:'思明区', view:[-4283,4090,270]},
+  {id:'fangzhong-south', name:'枋钟路南侧', district:'湖里区', view:[340,-5398,163]},
   {id:'jiahe-west', name:'嘉禾路西侧', district:'湖里区', view:[-1248,-3456,269]},
   {id:'fanghu-north', name:'枋湖北二路南侧', district:'湖里区', view:[2002,-4627,222]},
   {id:'gaoqi-north', name:'高崎北侧街坊', district:'湖里区', view:[-824,-7575,178]},
