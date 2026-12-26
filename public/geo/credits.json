@@ -3,6 +3,22 @@
   "area": "以北纬 24.48°、东经 118.125° 为原点。核心场景覆盖 38 × 32 千米，客机进场的远景覆盖 84 × 67.5 千米。",
   "sources": [
     {
+      "layer": "枋湖北二路、安兜、高崎、仙岳路、湖里大道、沙坡尾和金尚路七处的楼脚与步行通道",
+      "credit": "Esri World Imagery · Vantor Vivid Advanced 影像对照",
+      "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0",
+      "coverage": "项目原点东经 118.125°、北纬 24.48°，坐标单位为米。复核框按西、北、东、南排列，向东和向南为正。",
+      "areas": [
+        {"name":"枋湖北二路西侧","bounds":[1567,-5394,1957,-4817],"scene":"LG01","imageryOriginalDate":"2025-02-11"},
+        {"name":"安兜西侧","bounds":[151,-5138,497,-4737],"scene":"LG01","imageryOriginalDate":"2025-02-11"},
+        {"name":"高崎铁路西侧","bounds":[-2007,-7437,-1815,-7151],"scene":"LG04","imageryOriginalDate":"2025-03-20"},
+        {"name":"仙岳路南侧云顶街坊","bounds":[2432,-2322,2781,-2099],"scene":"LG03","imageryOriginalDate":"2025-08-06"},
+        {"name":"湖里大道北侧","bounds":[-1703,-4178,-1422,-3865],"scene":"LG04","imageryOriginalDate":"2025-03-20"},
+        {"name":"沙坡尾西北街坊","bounds":[-4631,3643,-4344,3858],"scene":"LG04","imageryOriginalDate":"2025-03-20"},
+        {"name":"金尚路东侧排楼","bounds":[1639,-1729,1804,-1382],"scene":"LG03","imageryOriginalDate":"2025-08-06"}
+      ],
+      "edits": "按可辨屋面、巷口和既有路面估绘。金尚路东侧沿楼排之间的通道拆分，保留原住宅档案。楼高与用途沿用旧记录，含其他用途与未分类楼体。未现场测量巷宽或核实影像之后的拆建。原始影像不随项目分发。"
+    },
+    {
       "layer": "金尚路北段两侧、东渡路东侧、吕岭路北侧、高崎池塘东侧和莲前西路南侧的楼脚与步行通道",
       "credit": "Esri World Imagery · Vantor Vivid Advanced 影像对照",
       "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0",
