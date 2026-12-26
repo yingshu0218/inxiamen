@@ -249,7 +249,12 @@ function ramp(batch, geo, points, main, { width, groundEnd = .52, light, above =
     const t = clamp(d / length);
     const h = mix(joinHeight, end, t * t * (3 - 2 * t)) + Math.sin(t * Math.PI) * above;
     // Maintain headroom over the local return at the Fangzhong crossing.
-    const crown=branch===2 ? 4.05*Math.exp(-(((d-873)/168)**2)) : 0;
+    // Branch 2 crosses the elevated Huandao carriageway near 955 m.
+    // Branch 7 crosses the ground-level frontage street twice. Leave
+    // room for the deck girder and taper out before the surface merge.
+    const crown=branch===2 ? 4.05*Math.exp(-(((d-873)/168)**2))+
+      profile([[680,0],[920,5.95],[990,5.95],[1200,0]],d) :
+      branch===7 ? profile([[660,0],[914,6.15],[1095,6.15],[length,0]],d) : 0;
     // At the airport off-ramp the last 65 m share the surface road grade.
     if(airport && d>730){
       const apron=geo.roadTerrainAt(px,pz)+.416;

@@ -34,11 +34,12 @@ def verified_frontages(config, old, new):
         ground['polygon'](rings).normalize().wkb:
             [ground['polygon'](part).normalize().wkb for part in parts]
         for rings, use, parts, cause in read(root/'src/island-housing-adjustments.json')
-        if use == 1 and cause in ('clear', 'street')
+        if use == 1 and cause in ('clear', 'street', 'commercial')
     }
-    retired = old[8846].normalize().wkb
-    if changes.get(retired) != [] or retired in by_shape:
-        raise ValueError('Unverified Dongdu retirement')
+    for i, name in [(8846, 'Dongdu'), (6566, 'Guomao')]:
+        retired = old[i].normalize().wkb
+        if changes.get(retired) != [] or retired in by_shape:
+            raise ValueError(f'Unverified {name} retirement')
     moved, images = [], []
     for i, a, b, *_ in ground['revised_fronts'](config['fronts']):
         shape = old[i].normalize().wkb

@@ -963,11 +963,12 @@ export class ObstacleIndex {
   key(ix, iz) {
     return ix * 2048 + iz;
   }
-  add(points, height, holes = []) {
+  add(points, height, holes = [], attachedRoof = false) {
     const xs = points.map((p) => p[0]),
       zs = points.map((p) => p[1]);
     const bounds = [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
     const object = { points, height, bounds, holes };
+    if (attachedRoof) object.attachedRoof = true;
     for (let x = Math.floor(bounds[0] / 100); x <= Math.floor(bounds[1] / 100); x++)
       for (let z = Math.floor(bounds[2] / 100); z <= Math.floor(bounds[3] / 100); z++) {
         const k = this.key(x, z);

@@ -32,7 +32,9 @@ export function meetsAuthoredFootprint(index,rings,geo) {
       for (const obstacle of index.cells.get(index.key(i,j)) ?? []) candidates.add(obstacle);
 
   let replacement;
-  for (const {points,holes,bounds:[w,e,n,s],height} of candidates) {
+  for (const {points,holes,bounds:[w,e,n,s],height,attachedRoof} of candidates) {
+    // A cap adds collision height to its host without displacing that host.
+    if (attachedRoof) continue;
     const a=Math.max(west,w), b=Math.min(east,e), c=Math.max(north,n), d=Math.min(south,s);
     if (b-a<=gap || d-c<=gap || height<geo.heightAt((a+b)/2,(c+d)/2)+2.4) continue;
     replacement ??= triangles(rings);

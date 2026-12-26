@@ -1,6 +1,7 @@
 """Update existing courtyard packets only under the revised ground outlines.
 
-Usage: python tools/align-island-courts.py OUTPUT_DIRECTORY [BASE_CHECKOUT]
+Usage: python tools/align-island-courts.py OUTPUT_DIRECTORY [BASE_CHECKOUT] [--commerce]
+Use --commerce when starting from the already aligned island-01 revision.
 The ordinary route to the north and south of way 1580173221 is inferred.
 Keep both entrances and stop the two stubs outside the surveyed walls.
 """
@@ -39,20 +40,29 @@ def trim_layer(layer, origin, mask):
     return True
 
 
-def update(dest, base=root):
+def update(dest, base=root, commerce=False):
     dest.mkdir(exist_ok=True, parents=True)
     index = read(base/'src/residential/grounds-index.json')
     edits = read(root/'src/island-housing-adjustments.json')
-    buildings = np.array([s.Polygon(r[0], r[1:]) for _, _, parts, _ in edits for r in parts])
+    blocks = [] if commerce else [s.Polygon(r[0], r[1:]) for _, _, parts, _ in edits for r in parts]
+    # Include ground plates only. The Wanda caps already have a surveyed host.
+    for site in read(root/'src/island-commercial-sites.json'):
+        for part in site['parts']:
+            if part['kind'].startswith('cap'):
+                continue
+            blocks.append(s.Polygon(part['ring']))
+    buildings = np.array(blocks)
     tree = s.STRtree(buildings)
     size = read(root/'public/geo/city-blocks/manifest.json')['cellMeters']
-    # Work from the immutable IDs. These two small pads are the only
-    # frontage surfaces changed by the revised street-edge footprints.
+    # Areas use immutable survey IDs, independent of the new export order.
     fronts = read(root/'tools/data/residential-links.json')['fronts']
     source = {row[0]:row for row in fronts}
     current = {row[0]:row for row in ground['revised_fronts'](fronts)}
-    retired = ground['doorstep'](source[8846])[0].buffer(.1)
-    prior = ground['doorstep'](source[1063])[2].buffer(.04)
+    retired = ground['doorstep'](source[6566])[0].buffer(.1)
+    prior = s.Polygon()
+    if not commerce:
+        retired = retired.union(ground['doorstep'](source[8846])[0].buffer(.1))
+        prior = ground['doorstep'](source[1063])[2].buffer(.04)
     landing = ground['doorstep'](current[1063])[2]
     changed = {}
     for key, name in index.items():
@@ -75,6 +85,7 @@ def update(dest, base=root):
         front = False
         if bounds.intersects(retired):
             front = trim_layer(layers[1], origin, retired)
+            front |= trim_layer(layers[5], origin, retired)
         if bounds.intersects(prior):
             front |= trim_layer(layers[5], origin, prior.difference(landing))
         if not asphalt and not front and keep.all():
@@ -90,4 +101,4 @@ def update(dest, base=root):
 
 
 if __name__ == '__main__':
-    update(*map(Path, sys.argv[1:]))
+    update(*(Path(p) for p in sys.argv[1:] if p != '--commerce'), commerce='--commerce' in sys.argv)

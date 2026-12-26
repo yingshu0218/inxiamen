@@ -146,7 +146,8 @@ def revised_fronts(fronts):
     # the curb link and centre of 1063 on the shorter wall.
     result = []
     for row in fronts:
-        if row[0] == 8846:
+        # 6566 was the inferred residence beneath Guomao's north wing.
+        if row[0] in (8846, 6566):
             continue
         if row[0] == 1063:
             row = [1063, [-3048.53, -5868.39], [-3047.47, -5872.11], *row[3:]]

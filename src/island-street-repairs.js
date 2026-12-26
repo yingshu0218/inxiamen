@@ -21,9 +21,64 @@ for (const {source, points, width, lanes, taper} of Object.values(repairs).flat(
 
 // Opposing traces from the anonymous tiles were both given a full road
 // width. Match the complete directed record, including bridge and layer.
-for(const [row,width,lanes] of divided){
+// Optional [station, offset, width?] controls move only the paving beside
+// close frontages on Dianqian 3rd Road and the Gaoqi approach.
+// Keep the surveyed paving at the ends of the bridge models. through
+// is a closed station interval along this one directed row, in metres.
+// The two Haicang exit traces share an absolute deck profile. The
+// first 20 m of the upper ramp already lie inside the main deck.
+const joints=new Map();
+for(const [row,width,lanes,offsets,through,deck] of divided){
   adjustedStarts.add(row[3]);
-  sections.set(row.join(','),{width,lanes});
+  const slip=lanes===1 && !!(row[1]&2);
+  const end=deck?.joint==='end';
+  const section={width,lanes,offsets,through,deck,exit:!!deck?.height && end,slip};
+  sections.set(row.join(','),section);
+  if(!deck?.joint)continue;
+  if(deck.mouth){
+    // Meet the two halves of the Xiamen Bridge abutment with the
+    // bridge's tangent, extending only the terminal paving section.
+    const sign=end?-1:1;
+    section.axis={ux:.718087*sign,uz:.695954*sign};
+    continue;
+  }
+  // Share one cross-section for both panels, even at a bend. This
+  // prevents a triangular slit in the outside wheel track.
+  const a=end ? row.length-4 : 3;
+  const dx=row[a+2]-row[a],dz=row[a+3]-row[a+1],len=Math.hypot(dx,dz);
+  const id=(end ? row.slice(-2) : row.slice(3,5)).join(',');
+  const other=joints.get(id);
+  if(!other)joints.set(id,{section,x:dx/len,z:dz/len});
+  else{
+    const x=other.x+dx/len,z=other.z+dz/len,l=Math.hypot(x,z);
+    section.axis=other.section.axis={ux:x/l,uz:z/l};
+  }
+}
+
+export function deckJoint(section,first,last){
+  if(section?.axis && (section.deck.joint==='end' ? last : first))return section.axis;
+}
+
+export function deckProfile(samples,station){
+  for(let i=1;i<samples.length;i++){
+    const [s1,h1]=samples[i];
+    if(station>s1)continue;
+    const [s0,h0]=samples[i-1];
+    return h0+(h1-h0)*(station-s0)/(s1-s0);
+  }
+  return samples.at(-1)[1];
+}
+
+export function frontageSection(section,station){
+  const points=section?.offsets;
+  if (!points || station<=points[0][0]) return;
+  for(let i=1;i<points.length;i++){
+    const [end,right,w1=section.width]=points[i];
+    if(station>end)continue;
+    const [start,left,w0=section.width]=points[i-1];
+    const t=(station-start)/(end-start);
+    return {offset:left+(right-left)*t,width:w0+(w1-w0)*t};
+  }
 }
 
 export function correctedStreet(row) {

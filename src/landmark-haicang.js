@@ -739,9 +739,14 @@ function anchorHouse(batch, sign, geo, lamps, obstacles) {
   rectObstacle(obstacles, n, 0, 0, 34, 23, top);
 }
 
-export function bridgeLanterns(batch, road, lamps, spacing = 42) {
+function exitMouth(distance,side) {
+  return side===1 && distance>=3065 && distance<=3178;
+}
+
+export function bridgeLanterns(batch, road, lamps, spacing = 42, openEdge) {
   for (let d = 22; d < road.length; d += spacing)
     for (const side of [-1, 1]) {
+      if(openEdge?.(d,side))continue;
       const n = road.step(d / road.length),
         lateral = side * 15.34;
       const foot = road.at(n, lateral, 0.36),
@@ -798,7 +803,8 @@ export function haicangReserved(x, z) {
 /** Adds the sea crossing and returns its route for the game's existing two-way car traffic. */
 export function buildHaicang(batch, geo, lamps, obstacles) {
   const road = makeMainRoad(geo);
-  highwayDeck(batch, road, obstacles, { contact: geo });
+  highwayDeck(batch, road, obstacles, { contact: geo,
+    openEdge:(fraction,side)=>exitMouth(fraction*road.length,side) });
   approachPiers(batch, road, geo);
   for (const sign of [-1, 1]) {
     drawLandmarkPart(batch, sign < 0 ? '西主塔' : '东主塔', (part, initial) => {
@@ -811,6 +817,6 @@ export function buildHaicang(batch, geo, lamps, obstacles) {
   drawLandmarkPart(batch, '悬索', (part, initial) => suspendedSystem(part,
     initial ? lamps : skipLandmarkRegistration, initial ? obstacles : skipLandmarkRegistration), 1.4);
   drawLandmarkPart(batch, '灯杆', (part, initial) => bridgeLanterns(part, road,
-    initial ? lamps : skipLandmarkRegistration));
+    initial ? lamps : skipLandmarkRegistration,42,exitMouth));
   return [Object.assign(road, {name:'海沧大桥车流'})];
 }
