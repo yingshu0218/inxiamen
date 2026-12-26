@@ -1,4 +1,5 @@
 import { measuredPath, ribbon } from './measured-path.js';
+import { haicangMouth } from './haicang-layout.js';
 import { pavementHeightAt } from './road-pavement.js';
 import { box, litSurface, MeshBatch } from './scenery-mesh.js';
 
@@ -63,6 +64,17 @@ export function createXianyueDesign(ways) {
     const start=sectionFrames.get(way.joins[0][1]),end=sectionFrames.get(way.joins.at(-1)[1]);
     if(start || end)widthTransitions.set(way.id,{start,end,length:measuredPath(way.points).length});
   }
+  // The original eastbound approach started at the inland seam. The
+  // westbound one overshot the landmark. Regrade only their outer spans.
+  const ties=new Map();
+  for (const way of main) if (way.haicangEnd) {
+    const east=way.haicangEnd>0;
+    const seam=way.points[1], end=way.points[east ? 0 : way.points.length-1];
+    const length=Math.hypot(seam[0]-end[0],seam[1]-end[1]);
+    const total=profiles.get(way.id).length;
+    ties.set(way.id,{x:seam[0],fraction:s=>clamp((east?s:total-s)/length,0,1)});
+  }
+
   const merges=new Map();
   for(const way of main){
     if(!ids.has(way.id))continue;
@@ -110,6 +122,14 @@ export function createXianyueDesign(ways) {
     const path=profiles.get(way.id);
     if(!path)return undefined;
     const grade=longitudinalGrade(geo);
+    const approach=ties.get(way.id);
+    if (approach && approach.fraction(s)<1) {
+      // The street builder adds 26 mm for the asphalt layer. Match the
+      // landmark deck itself at its last cross section.
+      const {x,z}=haicangMouth;
+      const end=Math.max(.75,geo.heightAt(x,z)+.16)-.026;
+      return mix(end,grade(approach.x),approach.fraction(s));
+    }
     if(ids.has(way.id)) {
       const center=path.sample(s);
       const [first,last]=[way.points[0],way.points.at(-1)];
@@ -135,6 +155,8 @@ export function createXianyueDesign(ways) {
     return !merges.get(way.id)?.some(open=>open.side===side && Math.abs(open.s-s)<25);
   }
   function width(way,s) {
+    const approach=ties.get(way.id);
+    if (approach) return mix(haicangMouth.width,way.width,approach.fraction(s));
     const tie=widthTransitions.get(way.id);
     if(!tie)return way.width;
     const allowance=Math.min(42,tie.length/2);
@@ -143,6 +165,10 @@ export function createXianyueDesign(ways) {
     return way.width;
   }
   function endFrame(way,isStart,isEnd) {
+    if ((isStart && way?.haicangEnd===1) || (isEnd && way?.haicangEnd===-1)) {
+      const {ux,uz}=haicangMouth;
+      return {ux:ux*way.haicangEnd,uz:uz*way.haicangEnd};
+    }
     const tie=widthTransitions.get(way?.id);
     if(isStart)return tie?.start;
     if(isEnd)return tie?.end;

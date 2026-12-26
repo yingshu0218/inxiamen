@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { registerPavement } from './road-pavement.js';
 import { anchorStation, center, deckControls, eastAxis, fairwayPoint, halfSpan } from './haicang-layout.js';
 import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { geoPoint, litSurface, mix, TAU } from './scenery-mesh.js';
@@ -156,7 +157,7 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
     for (let start = 0; start < sourceSegments; start += chunkLength) {
       const end = Math.min(start + chunkLength, sourceSegments);
       drawLandmarkPart(batch, '桥面 ' + (start / chunkLength + 1), (part, initial) =>
-        highwayDeck(part, road, initial ? obstacles : null, { ...options, start, end }));
+        highwayDeck(part, road, initial ? obstacles : null, { ...options, start, end, contact: initial && options.contact }));
     }
     return;
   }
@@ -181,7 +182,12 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
       sb = next * road.length / sourceSegments;
     const fraction = (i + next) / (2 * sourceSegments);
     i = next;
-    strip(batch, road, a, b, -half, half, 0, options.roadColor ?? '#626969', litSurface.road, 0.95);
+    const deck = [road.at(a,-half), road.at(b,-half), road.at(b,half), road.at(a,half)];
+    batch.top(deck, options.roadColor ?? '#626969', litSurface.road, 0.95);
+    // A wheel on a turning lane can cross the joint before the vehicle centre.
+    // Share the actual last deck panel with the island road contact index.
+    if (options.contact && next === sourceSegments)
+      registerPavement(options.contact, deck.flat(), [0,1,2,0,2,3], () => true);
     const section = fish
       ? [
           [1, -0.035],
@@ -779,7 +785,7 @@ export function haicangReserved(x, z) {
 /** Adds the sea crossing and returns its route for the game's existing two-way car traffic. */
 export function buildHaicang(batch, geo, lamps, obstacles) {
   const road = makeMainRoad(geo);
-  highwayDeck(batch, road, obstacles);
+  highwayDeck(batch, road, obstacles, { contact: geo });
   approachPiers(batch, road, geo);
   for (const sign of [-1, 1]) {
     drawLandmarkPart(batch, sign < 0 ? '西主塔' : '东主塔', (part, initial) => {

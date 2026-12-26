@@ -10,7 +10,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from shapely import LineString, Point, Polygon, get_parts, set_precision, union_all
+from shapely import LineString, MultiPoint, Point, Polygon, get_parts, set_precision, snap, union_all
 from shapely.ops import substring
 from shapely.strtree import STRtree
 
@@ -98,6 +98,52 @@ def clip_legacy(pavement):
             keep.append(coords.round(3).flatten().tolist())
         changes.append([row, keep])
     return changes
+
+
+def access_joins(changes, surface, origin):
+    """Meet an oblique kerb across the full width of a retained side street."""
+    # fill() in island-crossings.js bisects each long shared edge down
+    # to 8 m. Copy those grade breaks to the return, leaving the straight
+    # edge at the side-street end intact.
+    breaks = []
+    for polygon in parts(surface, 'Polygon'):
+        for boundary in [polygon.exterior, *polygon.interiors]:
+            for a, b in zip(boundary.coords, list(boundary.coords)[1:]):
+                count = 2 ** max(0, math.ceil(math.log2(math.dist(a, b) / 8)))
+                breaks.extend(np.linspace(a, b, count+1)[1:-1])
+    kerb = MultiPoint(breaks)
+    joins = []
+    filled = surface
+    for row, keep in changes:
+        if row[0] > 1:
+            continue
+        radius = [.8, 1.8, 2.7][row[0]+1]
+        source = np.asarray(row[3:]).reshape(-1, 2)
+        for flat in keep:
+            line = np.asarray(flat).reshape(-1, 2)
+            for k, j in [(0, 1), (-1, -2)]:
+                end = line[k]
+                if np.linalg.norm(end-source[k]) < .001:
+                    continue
+                axis = end-line[j]
+                axis /= np.linalg.norm(axis)
+                side = radius*np.array([-axis[1], axis[0]])
+                cap = np.array([end-side, end+side])
+                far = cap+5*axis
+                # A tangent path is not a crossing. Both sides must hit
+                # pavement before extending even a short section.
+                if not surface.covers(LineString(far)):
+                    continue
+                patch = strip(cap, far).difference(filled)
+                for piece in parts(patch, 'Polygon'):
+                    if piece.area < .005 or piece.distance(LineString(cap)) > .002:
+                        continue
+                    assert not piece.interiors and piece.disjoint(LineString(far))
+                    rim = snap(piece, kerb, .0001)
+                    ring = np.asarray(rim.exterior.coords[:-1])-origin
+                    joins.append([row[0], k, end.tolist(), ring.round(4).tolist()])
+                filled = filled.union(patch)
+    return joins
 
 
 RECORDS = list(tile_records())
@@ -304,7 +350,7 @@ def crossing_site(spec):
                 merges=spec.get('merges', []),
                 pavement=[[ring(d.exterior), *map(ring, d.interiors)] for d in decks],
                 islands=[[ring(p.exterior), *[ring(plant.exterior) for plant in plants]] for p, plants in islands],
-                legacy=changes,
+                legacy=changes, joins=access_joins(changes, surface, origin),
                 edges=[points(e.coords) for e in edges if e.length > 1],
                 crossings=[[points([a, b]), width] for a, b, width in crossings],
                 stops=[points(p) for p in stops],

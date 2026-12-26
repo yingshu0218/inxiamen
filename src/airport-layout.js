@@ -123,8 +123,13 @@ export function airportWorksReserved(frame, x, z) {
   return insideAirportWorks(frame, s, r) || insideForecourt(s, r);
 }
 
-export function airportRoadReserved(frame, x, z, elevated, kind) {
+export function airportRoadReserved(frame, x, z, elevated, kind, wayId) {
   const [s, r] = frame.local(x, z);
+  // The rectangular grading area at the SW end of Gaoqi extends
+  // beyond the apron. Both Chenggong carriageways run outside the fence.
+  // Limit this exception to those surface ways, clear of the runway strip.
+  if (!elevated && kind === 3 && (wayId === 127162211 || wayId === 127162397)
+      && s < 25 && r > 90) return false;
   const accessDeck = elevated && kind >= 2;
   if (!elevated && kind === 3 && s > 990 && s < 1327 && r > 817 && r < 831) return true;
   if (insideForecourt(s, r)) return !accessDeck;

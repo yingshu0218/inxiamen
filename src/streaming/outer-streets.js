@@ -25,10 +25,12 @@ export async function buildOuterStreets(group,geo,material) {
 }
 
 // The main-island vegetation grid omits the northern and western shores.
-// Query the loaded pavement only in the additional survey extents.
+// Query the loaded pavement there and at the rebuilt Haicang landfall,
+// where the old canopy samples include trees through the low approach.
 export function outerPavement(geo,x,z,padding=0) {
   if(!(x< -1130 && x> -8170 && z< -9640 && z> -13800 ||
        x>7290 && x<9760 && z< -7210 && z> -9900 ||
+       x> -4250 && x< -4010 && z> -1590 && z< -1410 ||
        x< -7210 && x> -9660 && z<480 && z> -2500))return false;
   const on=(x,z)=>pavementHeightAt(geo,x,z,0)!==null;
   const r=Math.min(3.2,padding);

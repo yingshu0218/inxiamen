@@ -2,6 +2,7 @@ import profiles from './island-profiles.json' with { type: 'json' };
 import xiaodongshan from './xiaodongshan.json' with { type: 'json' };
 import andou from './andou.json' with { type: 'json' };
 import villages from './island-villages.json' with { type: 'json' };
+import roadClearances from './road-clearances.json' with { type: 'json' };
 import { firstCorner, shapeKey } from '../survey-footprints.js';
 
 const footprintsByCorner = new Map();
@@ -19,6 +20,10 @@ for (const entry of profiles) register(entry);
 for (const village of [xiaodongshan, andou, ...villages]) {
   for (const correction of village.corrections) register(correction, true);
 }
+
+// Exact obsolete footprints on the convention centre approaches and Lüling Road.
+// An updated outline or different use must be reviewed again (roads-02).
+for (const entry of roadClearances) register(entry);
 
 // undefined keeps the incoming ordinary body, an empty array removes a verified
 // duplicate or a cleared footprint. Replacements retain the observed roof gaps.

@@ -128,6 +128,89 @@ try {
   }
   assert(sites.length>=12 && crossings>=59 && stopBars>=42 && journeys>=262 && wheels>540000);
   console.log({file:file.file,sites:sites.length,crossings,stopBars,journeys,wheels});
+
+  // Match the source fallback with the installed packet. Matching only by
+  // distance previously dropped parallel service roads and other levels.
+  const {islandStreetRecords} = await load('src/island-road-surface.js');
+  const {visualStreetRecord} = await load('src/scenery-streets.js');
+  const {streetSection} = await load('src/island-street-repairs.js');
+  const {outerPavement} = await load('src/streaming/outer-streets.js');
+  const core = JSON.parse(gunzipSync(read(dir+file.core)));
+  const fallback = islandStreetRecords(json('public/geo/urban-streets.json').roads);
+  assert.deepEqual(core,fallback.filter(row => !row.way && !visualStreetRecord(row)).map(row=>[...row]));
+  const keys = new Set(core.map(row=>row.join(',')));
+  const repairs = Object.values(json('src/island-street-repairs.json')).flat();
+  let restored = 0;
+  for (const {source,points,width,lanes} of repairs) {
+    assert(!keys.has(source.join(',')), 'retired strip still in packet '+source);
+    if (!points) continue;
+    const row = [...source.slice(0,3),...points.flat()];
+    assert(keys.has(row.join(',')), 'missing replacement '+row);
+    const section = streetSection(row);
+    assert.equal(section.width,width);
+    assert.equal(section.lanes,lanes);
+    for (let i=1;i<points.length;i++) {
+      const [x,z]=points[i-1], dx=points[i][0]-x, dz=points[i][1]-z;
+      const n = Math.ceil(Math.hypot(dx,dz)*2);
+      for (let j=0;j<n;j++) {
+        const t=(j+.5)/n, u=x+t*dx, v=z+t*dz, h=geo.heightAt(u,v)+.39;
+        const y=pavementHeightAt(geo,u,v,h);
+        assert(y!==null && Math.abs(y-h)<.65,'missing surface at '+[u,v,y,h]);
+        restored++;
+      }
+    }
+  }
+  assert.equal(repairs.length,24);
+  assert(restored>6000);
+  assert(outerPavement(geo,-4175,-1517,0),'tree on Haicang approach');
+
+  // Load the adjoining landmark panel too. At either end a car straddles
+  // the seam before its centre reaches the end of the network edge.
+  const {buildHaicang} = await load('src/landmark-haicang.js');
+  const {MeshBatch,ObstacleIndex} = await load('src/scenery-mesh.js');
+  buildHaicang(new MeshBatch(),geo,new LampBatch(),new ObstacleIndex());
+  const ways = new Set([127162211,127162397,127162492,472104828,472104830]);
+  const checked = new Set();
+  let contacts=0;
+  for (const edge of network.edges.values()) {
+    if (!ways.has(edge.way.id)) continue;
+    checked.add(edge.way.id);
+    const n = Math.ceil(edge.length*2);
+    for (let lane=0;lane<edge.lanes;lane++) {
+      let last;
+      for (let j=0;j<=n;j++) {
+        const {x,y,z,ux,uz} = network.onLane(edge,edge.length*j/n,lane);
+        for (const d of [-.81,0,.81]) {
+          const h=pavementHeightAt(geo,x-d*uz,z+d*ux,y);
+          assert(h!==null && Math.abs(y-h)<.25,'unsupported lane '+[edge.id,lane,x,z,h,y]);
+          if (d===0) {
+            assert(last===undefined || Math.abs(h-last)<.25,'abrupt change '+[edge.id,x,z,h,last]);
+            last=h;
+          }
+          contacts++;
+        }
+      }
+    }
+  }
+  assert.deepEqual(checked,ways);
+  // A contact query only sees the lower carriageway. Test the actual
+  // overhead geometry as well, including the flared bases of ramp piers.
+  const {buildXiangan} = await load('src/landmark-north-crossings.js');
+  const bridge = new MeshBatch();
+  buildXiangan(bridge,geo,new LampBatch(),new ObstacleIndex());
+  const clearance = new three.Box3(new three.Vector3(2935,2.4,-7395.8),
+    new three.Vector3(2974.6,6.9,-7385.4));
+  const triangle = new three.Triangle();
+  let overhead=0;
+  for (let i=0;i<bridge.indices.length;i+=3) {
+    triangle.a.fromArray(bridge.positions,3*bridge.indices[i]);
+    triangle.b.fromArray(bridge.positions,3*bridge.indices[i+1]);
+    triangle.c.fromArray(bridge.positions,3*bridge.indices[i+2]);
+    assert(!clearance.intersectsTriangle(triangle),'bridge obstructs Fangzhong underpass');
+    if (triangle.a.y>6.9 && clearance.containsPoint(new three.Vector3(triangle.a.x,3,triangle.a.z))) overhead++;
+  }
+  assert(overhead>0,'missing upper deck at Fangzhong');
+  console.log({repairs:repairs.length,restored,contacts,overhead});
 } finally {
   await world.close();
 }

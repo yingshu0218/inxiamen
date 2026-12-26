@@ -253,7 +253,14 @@ function ramp(batch, geo, points, main, { width, groundEnd = .52, light, above =
   }
   buildDeck(batch, way, null, { half: () => width * .5, lanes: width >= 8 ? 2 : 1,
     depth, light, start, paving, edgeOpen: (d) => d < start + 44 || d > way.length - 14 });
-  dockPiers(batch, geo, way, regular(start + 29, way.length - 10, 40), depth, { width: 1.17, span: 1.3, cap: 2.55, flair: .65 });
+  const supports = regular(start + 29, way.length - 10, 40);
+  if (points === plan.xianganRamps[2]) {
+    // At Fangzhong the regular spacing put a column in the ground lane.
+    // Keep the 449 m support on the same ramp but clear the full road below.
+    const pier = supports.indexOf(449);
+    if (pier >= 0) supports[pier] = 461;
+  }
+  dockPiers(batch, geo, way, supports, depth, { width: 1.17, span: 1.3, cap: 2.55, flair: .65 });
   return Object.assign(way, { streetClearance: Math.max(5.8, width * .68) });
 }
 

@@ -41,6 +41,37 @@ function fill(rings, emit) {
   for (const [a,b,c] of ShapeUtils.triangulateShape(outer,holes)) split(verts[a],verts[b],verts[c]);
 }
 
+// The streamed tile owns the little triangular return at its end. Match
+// the clipped end and road class, never a nearby bridge or a passing path.
+const returnsByEnd = new Map();
+for (const { center: [x,z], joins } of sites) {
+  for (const [kind, end, [a,b], ring] of joins) {
+    const key = [kind,end,a,b].join(',');
+    if (!returnsByEnd.has(key)) returnsByEnd.set(key,[]);
+    returnsByEnd.get(key).push(ring.map(([u,v])=>[x+u,z+v]));
+  }
+}
+
+export function addAccessJoin(batch, geo, kind, end, point, shade, occupied) {
+  const rings = returnsByEnd.get([kind,end,...point].join(','));
+  if (!rings) return;
+  // At the kerb use the finished sloping deck, not a second sample of
+  // the terrain. Quantized boundary vertices can fall just outside it.
+  function vertex([x,z]) {
+    const h = geo.roadTerrainAt(x,z)+.39;
+    for (const [dx,dz] of [[0,0],[.002,0],[-.002,0],[0,.002],[0,-.002]]) {
+      const y = pavementHeightAt(geo,x+dx,z+dz,h);
+      if (y!==null && Math.abs(y-h)<.25) return [x,y,z];
+    }
+    return [x,h,z];
+  }
+  for (const ring of rings) fill([ring], triangle => {
+    const [a,b,c] = triangle.map(vertex);
+    batch.top([a,b,c], shade);
+    occupied?.([a,b,c,c]);
+  });
+}
+
 function lines(batch, point, path, width, color, dashed = false) {
   let station = 0;
   for (let i = 1; i < path.length; i++) {

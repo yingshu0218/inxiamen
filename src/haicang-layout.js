@@ -35,6 +35,26 @@ export const deckControls = [
 ];
 const deck = measuredPath(deckControls);
 
+// Island end of the six-lane bridge. Keep the two approach decks on
+// opposite sides of its median. The final control chord is tangent to
+// the bridge centreline to within 1 mm at the outer edge.
+const [x,z] = deckControls.at(-1), [px,pz] = deckControls.at(-2);
+const span = Math.hypot(x-px,z-pz);
+const ux = (x-px)/span, uz = (z-pz)/span;
+export const haicangMouth = { x,z,ux,uz, width:15.4 };
+
+export function tieHaicangApproach(way) {
+  const eastbound = way.id===472104830;
+  if (!eastbound && way.id!==472104828) return way;
+  // Both OSM ends are terminals, with no branches between the old and
+  // new cuts. Retain the node identities and the first section inland.
+  const side = eastbound ? 1 : -1;
+  const cut = [x-uz*side*8.3, z+ux*side*8.3];
+  const points = eastbound ? [cut,...way.points] : [...way.points.slice(0,2),cut];
+  const joins = [[0,way.joins[0][1]],[points.length-1,way.joins.at(-1)[1]]];
+  return { ...way, points, joins, haicangEnd:side };
+}
+
 export function deckDistance(x, z) {
   return deck.nearest(x, z).distance;
 }

@@ -7,7 +7,8 @@ import { replacesLinhaiFootway } from './parks/linhai/layout.js';
 import { replacesNanhuFootway } from './parks/nanhu/layout.js';
 import { replacesExpoStreet } from './parks/yuanbo-ground/layout.js';
 import emergencyAlignments from './emergency-road-alignments.json' with {type:'json'};
-import { addStreetCrossings, streetCrossings } from './island-crossings.js';
+import { streetSection, hubinSideLane } from './island-street-repairs.js';
+import { addAccessJoin, addStreetCrossings, streetCrossings } from './island-crossings.js';
 import { registerPavement } from './road-pavement.js';
 import { neighborhoodStreetFragments } from './neighborhood-roads.js';
 import { addNeighborhoodStreetDetails } from './neighborhood-road-detail.js';
@@ -148,6 +149,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     yield;
     const [kind, flags, layer, ...source]=record;
     const way=record.way;
+    const section=streetSection(record);
     const replaced = way && crossings?.cuts.get(way.id);
     const legacyHubinLane=isLegacyHubinLane(record);
     if (replacesWucunFootbridge(record) || replacedStageFootway(record)) continue;
@@ -167,7 +169,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     const singleLane = lulingConnector(kind, flags, layer, flat);
     const surveyedIsland = island && !bridge && layer === 0;
     const points = surveyedIsland ? gulangyuStreetPoints(flat) : [],
-      baseWidth = record.localLaneWidth ?? (way ? way.width : singleLane ? lulingConnectorWidth :
+      baseWidth = section?.width ?? record.localLaneWidth ?? (way ? way.width : singleLane ? lulingConnectorWidth :
         island ? (kind === -1 ? 2.05 : kind === 0 ? 3.25 : 4.35) : widths[kind + 1]),
       shade = record.localLaneWidth ? '#969086' : roadTones[kind + 1];
     const hubinWay=way && ['湖滨北路','湖滨东路'].includes(way.name);
@@ -214,7 +216,10 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         l = Math.hypot(dx, dz);
       const approach=hubinWay && l>.03 && hubinApproach(way,...p,dx/l,dz/l);
       if(i)station+=Math.hypot(p[0]-last[0],p[1]-last[1]);
-      if (l < .03 || (kind < 0 && insidePark(...p)) || airportRoadReserved(frame, ...p, bridge, kind)
+      // The ground-level Fangzhong carriageway continues under the
+      // Xiang'an Approach, over 7 m below the registered bridge corridor.
+      const underpass = !bridge && way?.id === 127162492 && p[0] > 2934 && p[0] < 2976;
+      if (l < .03 || (kind < 0 && insidePark(...p)) || airportRoadReserved(frame, ...p, bridge, kind, way?.id)
           || replacesExpoStreet(...p,dx/l,dz/l,kind,bridge)
           || (mainland && kind === -1 && (replacesYundangPath(...p, dx/l, dz/l, !!bridge) || replacesBayFootway(...p, dx/l, dz/l, !!bridge) || replacesIslandParkFootpath(...p, dx/l, dz/l, !!bridge) || replacesEastParkFootway(...p, dx/l, dz/l, !!bridge) || replacesYunhaiFootway(...p, dx/l, dz/l, !!bridge) || replacesLinhaiFootway(...p, dx/l, dz/l, !!bridge) || replacesNanhuFootway(...p, dx/l, dz/l, !!bridge)))
           || (!bridge && !mainland && (geo.waterAt(...p) || (geo.rawHeightAt(...p)<.12 && !geo.isletAt(...p))))
@@ -225,7 +230,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           || (!way && replacesBrtRoad(...p,dx/l,dz/l,bridge,kind))
           || (!bridge && replacesCampusStreet(...p,dx/l,dz/l))
           || (!bridge && kind <= 1 && railwayReserved(...p))
-          || (kind>=1 && !yanwuContinuation && reserved(...p,dx/l,dz/l)) || gulangyuReserved(p[0],p[1],p.profile?.way)) {
+          || (kind>=1 && !yanwuContinuation && !way?.haicangEnd && !underpass && reserved(...p,dx/l,dz/l)) || gulangyuReserved(p[0],p[1],p.profile?.way)) {
         prev = undefined;
         if (frontage.length && frontageSections.at(-1)) frontageSections.push(null);
         continue;
@@ -240,7 +245,9 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       }
       const westMouth=westBridgeMouth(way,station);
       const narrow = record.sidewalkNarrow;
-      const width = narrow ? mix(narrow.width, baseWidth, Math.max(0, Math.min(1, (station - narrow.end) / 5)))
+      const taper = section?.nose ? Math.min(1,
+        Math.hypot(p[0]-section.nose[0],p[1]-section.nose[1])/section.taper) : 1;
+      const width = taper < 1 ? mix(1.35,baseWidth,taper) : narrow ? mix(narrow.width, baseWidth, Math.max(0, Math.min(1, (station - narrow.end) / 5)))
         : p.sectionWidth ?? p.profile?.width ?? westMouth?.width ?? (way ? xianyueDesign.width(way,station) : baseWidth);
       const landing=way && bankLanding(way,station);
       const graded=way && (way.id===hubinSlip || landing);
@@ -271,7 +278,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         if(graded)return [x,roadDeckHeight(geo,way,station,x,z)+extra,z];
         return [x, Math.max(0.12, (deck??geo.heightAt(x, z)) + 0.39 + extra), z];
       };
-      const road = { p, station, graded, endApron, lo: at(-width / 2), hi: at(width / 2) };
+      const road = { p, station, taper, graded, endApron, lo: at(-width / 2), hi: at(width / 2) };
       if (record.localLaneTerminal && i === points.length - 1) {
         [road.lo, road.hi] = record.localLaneTerminal.map(([x, z]) => [x, geo.roadTerrainAt(x, z) + .39, z]);
       }
@@ -318,9 +325,10 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           ledSide=Math.sign(near.side*alignment) || 1;
       }
       if (kind >= 2) {
-        const shoulder = westMouth ? .5+.1*westMouth.blend : way ? .5 : singleLane ? .25 : .6;
+        const shoulder = section ? .35*taper : westMouth ? .5+.1*westMouth.blend : way ? .5 : singleLane ? .25 : .6;
         road.a = at(-width / 2 + shoulder, 0.026);
         road.b = at(width / 2 - shoulder, 0.026);
+        road.front = hubinSideLane(way,station,at);
       }
       if (viaduct && prev) {
         xianyueBridgeSection(batch,xianyueDesign,way,prev,road,options.furniture ? 'deck' : 'all');
@@ -345,7 +353,16 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
             && crossings.merges.get(way.id);
           const shoulder = side => merge === side ? ['#686e70',litSurface.streetAsphalt] : ['#aeaa99'];
           top([prev.lo, prev.a, road.a, road.lo], ...shoulder(-1));
-          top([prev.b, prev.hi, road.hi, road.b], ...shoulder(1));
+          const side = road.front, previous = prev.front;
+          const access = side && (side.fraction || previous.fraction);
+          if (access) {
+            if (previous.split || side.split)
+              top([prev.hi,previous.inside,side.inside,road.hi], '#627b45');
+            top([previous.inside,previous.outside,side.outside,side.inside], '#737878', litSurface.streetAsphalt);
+          }
+          if (access && !side.split && !previous.split)
+            top([prev.b, prev.hi, road.hi, road.b], '#686e70', litSurface.streetAsphalt);
+          else top([prev.b, prev.hi, road.hi, road.b], ...shoulder(1));
           // Metres along the centreline keep dash and light spacing continuous through bends.
           const uv=[[-1,prev.station],[1,prev.station],[1,station],[-1,station]];
           if (singleLane) {
@@ -353,10 +370,12 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
               [width / 2, station], [-width / 2, station]];
             top([prev.a, prev.b, road.b, road.a], shade, litSurface.streetAsphalt, 0, asphaltUV);
           } else {
-            const unmarked=!bridge && insideQianpuJunction((prev.p[0]+p[0])/2,(prev.p[1]+p[1])/2);
+            const unmarked=taper < 1 || prev.taper < 1 ||
+              (!bridge && insideQianpuJunction((prev.p[0]+p[0])/2,(prev.p[1]+p[1])/2));
             const style=unmarked ? litSurface.streetAsphalt : ledSide ? litSurface.lianqianLED : litSurface.avenue;
-            const asphalt = way && !bridge && !way.neighborhood ? '#686e70' : shade;
-            top([prev.a, prev.b, road.b, road.a], asphalt, style, way ? 100 + way.lanes[1]*10 + way.lanes[0] : kind, uv);
+            const asphalt = section || (way && !bridge && !way.neighborhood) ? '#686e70' : shade;
+            const code = way ? 100 + way.lanes[1]*10 + way.lanes[0] : section ? 100 + section.lanes : kind;
+            top([prev.a, prev.b, road.b, road.a], asphalt, style, code, uv);
           }
         } else if (sidewalk) {
           const [color, pattern] = mappedSidewalkFinish(sidewalk.surface);
@@ -368,6 +387,10 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           else sidewalkBatch.top(corners, color, pattern, 0, uv);
           if (sidewalkBatch.indices.length > before) sidewalkLength += station - prev.station;
         } else {
+          if (!way && mainland && !bridge && !layer) {
+            if (i===1) addAccessJoin(batch,geo,kind,0,prev.p,shade,vegetation.add);
+            if (i===points.length-1) addAccessJoin(batch,geo,kind,-1,p,shade,vegetation.add);
+          }
           const surface=!bridge && kind===1 && (way?.neighborhood || serviceAreas.some(([x0,x1,z0,z1])=>p[0]>=x0 && p[0]<=x1 && p[1]>=z0 && p[1]<=z1));
           top([prev.lo, prev.hi, road.hi, road.lo], shade, 0, surface?serviceRoadSeed:0);
         }

@@ -1,7 +1,9 @@
 // Physical carriageway metadata shared by the street renderer and routed traffic.
 import survey from './island-road-survey.json' with { type: 'json' };
+import { correctedStreet } from './island-street-repairs.js';
 import crossingEdits from './island-crossing-edits.json' with { type: 'json' };
 import { survey as coast } from './coast/layout.js';
+import { tieHaicangApproach } from './haicang-layout.js';
 import { wuyuanLanes } from './coast/wuyuan-layout.js';
 import north from './coast/north.json' with { type: 'json' };
 import {huandaoRoadHeightAt} from './coast/carriageways.js';
@@ -13,7 +15,7 @@ import { neighborhoodWays, withNeighborhoodJoins } from './neighborhood-roads.js
 const westJoints=new Map([[1123382134,0],[1132589719,1]]);
 export const islandWays = survey.ways.map(way=>{
   const k=westJoints.get(way.id);
-  if(k===undefined)return way;
+  if(k===undefined)return tieHaicangApproach(way);
   const points=[...way.points],i=k?0:points.length-1;
   points[i]=wuyuanLanes[k].points[0];
   return {...way,points};
@@ -38,10 +40,14 @@ const crossingClips = new Map(crossingEdits.map(([row,keep])=>[row.join(','),kee
 export function islandStreetRecords(records) {
   const changed = new Map(survey.tileChanges.map(([index,signature,fragments])=>[index,{signature,fragments}]));
   const result = [];
+  function retain(row) {
+    const active = correctedStreet(row);
+    if (active) result.push(active);
+  }
   function append(row) {
     const clips = crossingStarts.has(row[3]) && crossingClips.get(row.join(','));
-    if (!clips) result.push(row);
-    else for (const flat of clips) result.push([...row.slice(0,3),...flat]);
+    if (!clips) retain(row);
+    else for (const flat of clips) retain([...row.slice(0,3),...flat]);
   }
   for (const [index,record] of records.entries()) {
     const edit=changed.get(index);
