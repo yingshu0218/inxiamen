@@ -83,9 +83,9 @@ try{
   const plane=new AirlinerArrival(5.8);
   const start=arrivalStops.find(s=>s.id==='787');
   const approach=[];
-  for(const meters of [0,1200,2400,3600,4780]){
+  for(const meters of [0,4850,9700,10900,12100,13300,14480]){
     plane.spawnAt(start.distance+meters);
-    approach.push({remainingM:4800-meters,x:Math.round(plane.x),z:Math.round(plane.z),height:Math.round(plane.altitude),
+    approach.push({remainingM:14500-meters,x:Math.round(plane.x),z:Math.round(plane.z),height:Math.round(plane.altitude),
       ...summary(plane.x,plane.z,'near',1200)});
   }
   const oldSourceBytes=['city-layout.bin','island-footprints.bin','residential-blocks.json']

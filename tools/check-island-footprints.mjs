@@ -237,7 +237,15 @@ try {
     stats.supplementSurveyReplacements=0;
     const {islandResidencePieces}=await load('residential/island-profiles');
     const {replacesGaoqiApproachVolume}=await load('gaoqi-approach-layout');
+    const {roadEdgeBodies}=await load('island-housing');
+    stats.roadsideRefits=0;
     for(const b of shadowed){
+      const parts=roadEdgeBodies(b);
+      if(parts){
+        for(const rings of parts)assert(seen({rings}),'Missing roadside replacement '+rings[0][0]);
+        stats.roadsideRefits++;
+        continue;
+      }
       const refit=process.argv.includes('--before-home-profiles')?undefined:islandResidencePieces(b);
       if(refit && refit.every(seen)){stats.supplementResidentialRefits++;continue;}
       if(replacesGaoqiApproachVolume(b)){stats.supplementApproachReplacements++;continue;}

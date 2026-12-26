@@ -41,13 +41,18 @@ try {
   const scene=new Group(), index=new ObstacleIndex();
   await buildCity(scene,geo,airportFrame(runway),new MeshBasicMaterial(),index,
     bin('city-layout.bin'),undefined,json('residential-blocks.json').blocks);
+  const {buildCommercialSites}=await load('landmark-commercial');
+  const {MeshBatch,LampBatch}=await load('scenery-mesh');
+  const commercial=new ObstacleIndex();
+  buildCommercialSites(new MeshBatch(),geo,new LampBatch(),commercial,[],[]);
+  const commercialRows=[...new Set([...commercial.cells.values()].flat())];
   const rows=[...new Set([...index.cells.values()].flat())];
   const inWindow=({bounds:[w,e,n,s]})=>(w< -2890 && e> -3620 && n< -1050 && s> -1370) ||
     (w<435 && e>275 && n<365 && s>190) || (w< -1915 && e> -1980 && n<295 && s>260) ||
     (w< -4800 && e> -4870 && n< -88 && s> -195);
   const views=tourStops.filter(view=>['fuda-court','rose-court','anhua-court'].includes(view.id))
     .map(({id,view:{x,y,z}})=>({id,clearance:y-Math.max(index.heightAt(x,z),geo.heightAt(x,z))}));
-  console.log(JSON.stringify({rows:rows.filter(inWindow),views,batches:scene.children.length,obstacles:rows.length}));
+  console.log(JSON.stringify({rows:rows.filter(inWindow),commercial:commercialRows.filter(inWindow),views,batches:scene.children.length,obstacles:rows.length}));
 } finally { await vite.close(); }
 """
 
@@ -117,7 +122,10 @@ def inspect():
     original, fitted = Polygon(cut['original']), Polygon(cut['ring'])
     assert sum(p.equals(fitted) for p,_ in rows) == 1 and not any(p.equals(original) for p,_ in rows)
     hotel = Polygon([[-4810,-102.5],[-4816.5,-183],[-4858,-179.5],[-4851.5,-99.5]])
-    assert sum(p.equals(hotel) for p,_ in rows) == 1
+    # Pan Pacific is now an authored hotel. Neither of the two identical
+    # ordinary volumes may return, and its replacement must exist exactly once.
+    assert not any(p.equals(hotel) for p,_ in rows)
+    assert sum(polygon([row["points"], *row["holes"]]).equals(hotel) for row in result["commercial"]) == 1
     assert len(result['views']) == 3 and all(v['clearance']>20 for v in result['views'])
     return dict(sites=reports, siliCutM2=round(original.area-fitted.area,2),
                 lakeWestIdenticalGroundBodies=[2,1], entries=result['views'],

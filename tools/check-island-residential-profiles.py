@@ -67,13 +67,33 @@ def audit(args):
     new_shapes = [(r,shape(b["rings"])) for r,b in new_ground.items()]
     old_index = STRtree([p for _,p in old_shapes])
     new_index = STRtree([p for _,p in new_shapes])
-    authored = [shape(b["rings"]) for b in read(args.authored) if b["height"] >= b["terrain"]+2.4]
+    models = read(args.authored)
+    authored = [shape(b["rings"]) for b in models if b["height"] >= b["terrain"]+2.4]
+    # The road survey comes after the housing profiles. Require the complete
+    # new frontage and test its residential attributes below, just as before.
+    trims = {key(old): parts for _, old, use, parts in read(ROOT / "src/island-road-reviews.json")
+             if use == 1 and parts}
+    # Three profiled towers now live in the landmark layer. Verify the exact
+    # outline, OSM id and mapped height even if both ordinary exports omit it.
+    towers = {key([b["ring"]]): b for b in read(ROOT / "src/island-renewal.json")
+              if b["kind"] == "dijing"}
+    tower_hits = Counter()
     authored_index = STRtree(authored)
     stats = defaultdict(Counter)
     contact = Counter({"beforeM2":0,"afterM2":0,"addedAuthoredM2":0})
     misses = []
     for item in homes:
         raw = key(item["rings"])
+        if raw in towers:
+            tower = towers[raw]
+            assert drawn[raw] == 0, tower["id"]
+            assert item["profile"]["source"] == f"w{tower['osm']}"
+            assert item["height"] == tower["h"]
+            hits = [b for b in models if key(b["rings"]) == raw]
+            assert len(hits) == 1, tower["id"]
+            assert abs(hits[0]["height"]-hits[0]["terrain"]-tower["h"]) < .05, tower["id"]
+            tower_hits[tower["id"]] += 1
+            continue
         baseline = old_ground.get(raw)
         if not baseline:
             # These originals disappear even with profiles off. Both exports
@@ -110,6 +130,13 @@ def audit(args):
                     replacements[ident] = replacement
                 successors[str(outline[0][0])] = required
                 group["surveyReplacements"] += 1
+                continue
+            if outline in trims:
+                assert drawn[outline] == 0
+                for piece in trims[outline]:
+                    assert drawn[key(piece)] == 1 and new_ground[key(piece)]["use"] == 1
+                    output.append(new_ground[key(piece)])
+                group["frontageCorrections"] += 1
                 continue
             assert row, ("missing profile without a verified successor", outline[0][0], required)
             output.append(row)
@@ -168,7 +195,8 @@ def audit(args):
         }
     assert detection["after"]["corridorOccupiedM2"] < 1, detection
     assert detection["after"]["centrelineOccupiedM"] < .1, detection
-    report = {"byScope":stats, "surveySuccessors":successors,"unappliedSourceRecords":misses,
+    assert tower_hits == Counter(t["id"] for t in towers.values())
+    report = {"landmarkReplacements":tower_hits,"byScope":stats, "surveySuccessors":successors,"unappliedSourceRecords":misses,
               "replacedInBothExports":already_replaced,
               "totalInputs":sum(g["inputs"] for g in stats.values()),
               "totalOutlineChanges":sum(g["outlineChanges"] for g in stats.values()),

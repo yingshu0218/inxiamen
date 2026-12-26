@@ -1,4 +1,4 @@
-import { CabinChannel, cabinAnnouncement, cabinProgram, cabinSpeechWindow, cabinTracks } from './cabin-audio.js';
+import { CabinChannel, cabinAnnouncement, cabinMusic, cabinSpeechWindow, cabinTracks } from './cabin-audio.js';
 import { AircraftSound } from './aircraft-sound.js';
 
 export class FlightSound {
@@ -13,7 +13,7 @@ export class FlightSound {
       this.enabled = localStorage.getItem('ludao-sound') !== 'off';
       this.speechEnabled = localStorage.getItem('ludao-cabin-speech') !== 'off';
       const choice = localStorage.getItem('ludao-cabin-music');
-      if (choice === 'off' || cabinTracks.some((track) => track.file === choice)) this.musicChoice = choice;
+      if (choice === 'off' || choice === 'album' || cabinTracks.some((track) => track.file === choice)) this.musicChoice = choice;
     } catch {}
   }
   unlock() {
@@ -103,6 +103,7 @@ export class FlightSound {
     this.cabinReplay = false;
   }
   chooseMusic(choice) {
+    if (choice !== this.musicChoice) this.music?.select(null);
     this.musicChoice = choice;
     try { localStorage.setItem('ludao-cabin-music', choice); } catch {}
   }
@@ -135,16 +136,7 @@ export class FlightSound {
   }
   updateCabin(flight) {
     const { cabinStage: stage, airline, musicApproachGain: approachGain } = flight;
-    const program = cabinProgram(stage, airline);
-    const automatic = this.musicChoice === 'auto';
-    const farewell = cabinProgram('parked', airline).music;
-    // At 1× the taxi piece can finish just before the stand. Continue with
-    // the same farewell performance across parking instead of looping it.
-    const carryFarewell = automatic && stage === 'landed' && airline === 'xiamenair' &&
-      (this.music.clip === farewell || (this.music.clip === program.music && this.music.finished));
-    const chosen = automatic ? (carryFarewell ? farewell : program.music) :
-      cabinTracks.find((item) => item.file === this.musicChoice);
-    const track = chosen?.xiamenOnly && airline !== 'xiamenair' ? program.music : chosen;
+    const track = cabinMusic(flight, this.music, this.musicChoice);
     this.music.select(track || null);
 
     const event = airline + '/' + stage;

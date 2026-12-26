@@ -8,7 +8,7 @@ const entry=(id,name,aliases,[u,v],eye,portrait,offset,kind)=>({
 
 export const cultureHallViews=[
   entry('xiamen-science-museum','厦门科技馆',['厦门科学技术馆','厦门科技博物馆','科技馆安检区'],
-    scienceDoor,[-115,-35,2.9],[-119,-34,3.6],[-66,0],'西侧广场与主入口'),
+    scienceDoor,[-115,-35,2.9],[-112,-35,3.6],[-66,0],'西侧广场与主入口'),
   {
     ...entry('xiamen-city-museum','厦门市博物馆',['厦门博物馆','厦门市博物馆主馆','厦门市博物馆体育路馆','厦博'],
       museumDoor,[146.5,-66.7,2.45],[187,-66.1,2.8],[9,-4],'体育路主馆 · 东门与石刻水院'),

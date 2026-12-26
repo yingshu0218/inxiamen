@@ -417,9 +417,14 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       vec3 col=base*(1.-fr)+sky*fr;
       // Use filtered, visible windows and fixtures as sources for the lake,
       // ferry terminals and east coast. No second light map or screen pass.
-      float sheen=(.12+.09*sheltered)*(1.-.49*mist);
-      float streak=.73+.38*waveGroup+.22*dot(mirrorSwell,radial);
-      col+=max(mirror.rgb-vec3(.057),vec3(0.))*edge*night*sheen*clamp(streak,.48,1.38);
+      // Stretch reflected windows along the sight line. Sheltered waters
+      // retain more coloured light, rough open water breaks into short glints.
+      float grazing=pow(1.-clamp(viewDir.y,0.,1.),2.);
+      float sheen=(.17+.16*sheltered+.08*grazing)*(1.-.49*mist);
+      float swell=shore*.37+2.1*sin(p.x*.041+p.y*.024)+t*.72+3.4*noise2(p*.074);
+      float streak=.64+.41*waveGroup+.27*dot(mirrorSwell,radial)
+                  +.14*detail*sin(1.8*swell+4.2*dot(mirrorSwell,crosswater));
+      col+=max(mirror.rgb-vec3(.042),vec3(0.))*edge*night*sheen*clamp(streak,.48,1.38);
       vec3 halfDir=normalize(viewDir+sunDir);
       float gloss=mix(570.,1100.,detail);
       float concentration=1./(1.+.55*gloss*componentVariance);
@@ -452,7 +457,6 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
         col+=vec3(.001,.0025,.005)*night*(.6+waveGroup);
       }
       #ifdef COASTAL_WATER
-      float swell=shore*.37+2.1*sin(p.x*.041+p.y*.024)+t*.72+3.4*noise2(p*.074);
       // A sharp breaker repeats every 17 m along the shore normal. Retain
       // its mean radiance when several bright and dark intervals share a pixel.
       float phaseSpan=.37*shoreFootprint+2.1*fwidth(dot(p,vec2(.041,.024)));

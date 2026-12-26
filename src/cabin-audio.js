@@ -41,12 +41,38 @@ export function cabinProgram(stage, airline) {
     speech: stage === 'parked' ? neutralWelcome : program.speech };
 }
 
+const album = [boarding, cabinPrograms.clouds.music, taxiMusic, harborMusic, legacyFarewell, deplaning];
+const approachSet = [boarding, cabinPrograms.clouds.music, taxiMusic, harborMusic, legacyFarewell];
+
+// A phase boundary changes the next selection, never the voice already
+// playing. Preserve the exact offset through the sterile landing interval.
+export function cabinMusic(flight, channel, choice) {
+  const { airline, cabinStage: stage } = flight;
+  const { clip, finished } = channel;
+  const program = cabinProgram(stage, airline).music;
+  if (choice !== 'auto' && choice !== 'album') {
+    const selected = cabinTracks.find(item => item.file === choice);
+    return selected?.xiamenOnly && airline !== 'xiamenair' ? program : selected;
+  }
+  if (airline !== 'xiamenair') return program;
+  if (stage === 'quiet' || (clip && !finished)) return clip;
+  if (choice === 'album') return album[album.indexOf(clip) + 1] ?? deplaning;
+  if (stage === 'parked') return deplaning;
+  if (stage === 'landed') {
+    if (clip === deplaning || clip === taxiMusic || cabinSpeechWindow(flight) < 32) return deplaning;
+    return taxiMusic;
+  }
+  if (!clip) return stage === 'clouds' ? boarding : program;
+  return approachSet[(approachSet.indexOf(clip) + 1) % approachSet.length];
+}
+
 export function cabinSpeechWindow(flight) {
   return flight.cabinSpeechLeft / flight.playback;
 }
 
 export function cabinAnnouncement(flight) {
-  const { speech } = cabinProgram(flight.cabinStage, flight.airline);
+  const stage = flight.joinedHarbor && flight.cabinStage === 'harbor' ? 'clouds' : flight.cabinStage;
+  const { speech } = cabinProgram(stage, flight.airline);
   if (!speech) return null;
   const remaining = cabinSpeechWindow(flight) - .35;
   if (flight.cabinStage === 'landing' && (flight.shortCabinApproach || remaining < speech.duration)) {

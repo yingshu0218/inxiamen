@@ -1,7 +1,7 @@
 import { Group } from 'three';
 import { runway, runwayFrame } from './route.js';
 import { aircraftLightPhase, trafficLightProfile } from './aircraft-lights.js';
-import { primaryRunwayWindow, clearanceDecision } from './air-traffic-clearance.js';
+import { primaryRunwayWindow, clearanceDecision, arrivalProximity } from './air-traffic-clearance.js';
 import { getAirline } from './airlines.js';
 import { airportMovementWindow, sampleAirportMovement } from './airport-flight-motion.js';
 import { createTrafficModels, setTrafficGear, trafficTypes } from './air-traffic-model.js';
@@ -175,8 +175,15 @@ export function createAirTraffic(scene) {
         active.set(row.id, plane);
       }
       const { state, body, gear } = plane;
-      plane.revision = revision;
       pose(row, motionTime, state);
+      const proximity = arrivalProximity(primary, state, clockRate);
+      if (proximity) {
+        // Do not renew this model. The regular sweep removes it and its
+        // tracking and light targets together until the schedule is reset.
+        records.set(row.id, { ...(record || { at: now }), decision: proximity, closedAt: now });
+        continue;
+      }
+      plane.revision = revision;
       if (delay) state.status += ' · 顺延至 ' + formatTrafficTime(row.scheduledSeconds + delay);
       body.position.set(state.x, state.altitude, state.z);
       body.rotation.set(state.pitch, -state.heading, -state.bank, 'YXZ');

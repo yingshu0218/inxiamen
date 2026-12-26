@@ -15,6 +15,7 @@ const toColor = (value) => {
 export const TAU = 2 * Math.PI;
 export const litSurface = {
   residentialRoof: 93,
+  terminalRoof: 94, terminalPanels: 95, terminalGlass: 96, terminalTrim: 97, standID: 98,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
   sunlightStone: 82, sunlightSteel: 83, sunlightTread: 84, sunlightLamp: 85,
   islandHouse: 70, statueStone: 71, sunlightCliff: 72, summitMasonry: 73, monumentStone: 74, monumentFace: 75,
@@ -624,6 +625,40 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         accent=mix(vec3(.074,.175,.194),vec3(.38,.24,.13),smoothstep(.62,.99,variation))*inside*(1.-joint)*sceneryDarkness;
         glass=.69*(1.-joint);
       }
+      if(abs(kind-${litSurface.terminalGlass}.)<.25){
+        vec2 bay=surfaceUV/vec2(2.42,4.1);
+        float frame=max(lightLine(bay.x,.029),lightLine(bay.y,.034));
+        float room=shash(floor(bay*vec2(.28,1.))+floor(scenePos.y*.02)+seed);
+        float sky=reflect(normalize(scenePos-cameraPosition),normalize(sceneNormal)).y;
+        vec3 pane=mix(vec3(.032,.077,.105),vec3(.22,.37,.43),smoothstep(-.13,.65,sky));
+        diffuseColor.rgb=mix(pane*(.74+.29*room),vec3(.42,.46,.46),frame);
+        float lightStrip=lightLine(bay.y+.18,.055);
+        float columns=1.-.62*lightLine(bay.x*.312,.071);
+        vec3 inside=mix(vec3(.14,.25,.32),vec3(.56,.37,.18),smoothstep(.27,.78,room));
+        accent=(inside*(.44+.47*room)+vec3(.47,.38,.24)*lightStrip)*columns*(1.-.85*frame)*sceneryDarkness;
+        glass=.74*(1.-frame);
+      }
+      if(abs(kind-${litSurface.terminalTrim}.)<.25)
+        accent=vec3(.58,.48,.31)*sceneryDarkness;
+      if(abs(kind-${litSurface.standID}.)<.25)
+        accent=vec3(1.12,.64,.14)*sceneryDarkness;
+      if(abs(kind-${litSurface.terminalPanels}.)<.25){
+        vec2 t=surfaceUV/vec2(2.90,4.96);
+        float joint=max(lightLine(t.x,.026),lightLine(t.y,.014));
+        float rail=max(lightLine((surfaceUV.y-496.)/19.83,.019),joint*.71);
+        float bay=shash(floor(t/vec2(4.,2.)));
+        diffuseColor.rgb=mix(diffuseColor.rgb*(.85+.28*bay),vec3(.48,.53,.53),rail);
+        accent=mix(vec3(.013,.027,.043),vec3(.065,.102,.14),bay)*sceneryDarkness;
+        glass=.53*(1.-rail);
+      }
+      if(abs(kind-${litSurface.terminalRoof}.)<.25){
+        vec2 t=surfaceUV;
+        float seam=lightLine(t.x/1.74,.047);
+        float radial=lightLine((t.x-3175.5)/8.71,.053);
+        float edge=1.-smoothstep(0.,27.,min(abs(t.y-631.),abs(t.y-780.)));
+        diffuseColor.rgb*=1.-.18*seam-.105*radial-.064*lightLine(t.y/16.,.024);
+        accent=(vec3(.038,.065,.086)+vec3(.11,.092,.069)*(edge+.36*radial))*sceneryDarkness;
+      }
       if(abs(kind-45.)<.25){
         float seam=seed>.4?surfaceUV.y/.66:surfaceUV.x/.78;
         float panel=seed>.4?surfaceUV.x/21.:surfaceUV.y/17.;
@@ -710,8 +745,21 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         diffuseColor.rgb*=.91+.13*patches-.13*wear+resolved*(.062*(panel-.5)+.063*(grain-.5)-.19*joints);
         float t3=scGauss((p.x-430.)/54.)*smoothstep(712.,795.,p.y)*(1.-smoothstep(1518.,1614.,p.y));
         float t4=scGauss((p.y-2974.)/57.)*smoothstep(310.,358.,p.x)*(1.-smoothstep(609.,651.,p.x));
-        float pool=.44+.56*pow(.5+.5*cos(p.y*.037+p.x*.061),2.);
-        accent=vec3(.31,.19,.08)*max(t3,t4)*pool*sceneryDarkness;
+        // s,r from the same runway frame as the gate lights. Break the
+        // wash into overlapping pools directly under the high masts.
+        float remote=scGauss((p.y-2107.)/79.)*scGauss((p.x-392.)/60.);
+        float east=scGauss((p.y-3240.)/85.)*scGauss((p.x-479.)/151.);
+        float activity=max(max(t3,t4),remote);
+        float tyre=scGauss((bay-2.92)/1.44)*scGauss((p.x-401.)/29.);
+        diffuseColor.rgb*=1.-.15*wear*tyre-.062*activity*(.4+patches);
+        float pool3=.51+.49*pow(.5+.5*cos((p.y-766.)*.0366),2.);
+        float pool4=.53+.47*pow(.5+.5*cos((p.x-369.)*.0506),2.);
+        float ramp=max(max(t3*pool3,t4*pool4),remote*.72);
+        vec3 strip=mix(vec3(.34,.264,.173),vec3(.18,.246,.31),pool4*.46+t4*.19);
+        accent=(strip*ramp+vec3(.038,.051,.069)*(east+activity))*sceneryDarkness;
+        wetPaving=streetClimate.w*(.24+.53*activity);
+        diffuseColor.rgb*=1.-.28*wetPaving;
+        accent*=1.+.31*wetPaving;
       }
       if(abs(kind-58.)<.25){
         vec2 p=surfaceUV;
@@ -863,7 +911,12 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         diffuseColor.rgb=mix(diffuseColor.rgb,lanePaint,.66*dash*marker*step(3.5,seed));
         float pool=pow(.5+.5*cos(surfaceUV.y*.143),2.);
         float stripes=clamp(.65*centre*step(2.5,seed)+dash*marker*step(3.5,seed),0.,1.);
-        accent=(vec3(.068,.047,.027)*(.28+.42*pool)
+        // The island's arterial network has both warm and neutral fixtures.
+        // Blend slowly across neighbourhoods so tile splits never change colour.
+        float led=smoothstep(-.65,.79,sin(.00118*scenePos.x-.00072*scenePos.z)
+          +.51*cos(.00211*scenePos.z+.00039*scenePos.x));
+        vec3 pavementLight=mix(vec3(.077,.052,.031),vec3(.061,.073,.084),led);
+        accent=(pavementLight*(.31+.49*pool)
                +vec3(.077,.071,.056)*stripes*(.38+.62*pool))*sceneryDarkness;
         if(abs(kind-${litSurface.lianqianLED}.)<.25){
           accent=vec3(.143,.137,.121)*(.33+.67*pool)*smoothstep(.05,.69,sceneryDarkness);
@@ -916,7 +969,15 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float joints=lightLine(p.x/7.45,.006)*.068+lightLine(p.y/69.,.0028)*.042;
         float resurfacing=normBand(1410.,1960.,p.y,10.)*.05+normBand(3060.,3212.,p.y,2.)*.035;
         float fleck=sin(p.y*.051+p.x*.79)*sin(p.x*1.87);
-        diffuseColor.rgb*=.93+.12*mix(.5,aggregate,fine)-seed*(tires*(.32+.07*fleck)-resurfacing+joints);
+        float rubber=tires*(.33+.043*fleck+.15*lightLine(p.x*1.61,.24));
+        diffuseColor.rgb*=.93+.12*mix(.5,aggregate,fine)-seed*(rubber-resurfacing+joints);
+        if(seed>.9){
+          float verge=scGauss((abs(p.x)-21.)/3.8)*lightLine((p.y-17.)/47.,.112);
+          float axis=scGauss(p.x/2.1)*lightLine((p.y-160.)/29.,.094);
+          wetPaving=streetClimate.w*.78;
+          diffuseColor.rgb*=1.-.29*wetPaving;
+          accent=vec3(.072,.064,.047)*(verge+.51*axis)*sceneryDarkness*(.47+1.8*wetPaving);
+        }
       }
       if(abs(kind-24.)<.25 || abs(kind-25.)<.25 || abs(kind-27.)<.25 ||
          abs(kind-28.)<.25 || abs(kind-30.)<.25 || (kind>38.5 && kind<42.5))

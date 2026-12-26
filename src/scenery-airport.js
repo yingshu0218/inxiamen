@@ -6,7 +6,7 @@ import { buildAirportForecourts } from './airport-forecourt.js';
 import { buildAirportIndustry } from './airport-industry.js';
 import pavement from './airport-pavement.json' with { type: 'json' };
 
-const white = '#e7e4d8', yellow = '#e7b94d', concrete = '#ada691';
+const white = '#e7e4d8', yellow = '#e7b94d', concrete = '#b5b1a4';
 const movementPolygons = [...pavement.apron, ...pavement.asphalt, ...pavement.concrete];
 const segments = {
   a: [[-2.6, 8.6], [2.6, 8.6], [3.4, 7.8], [2.5, 7], [-2.5, 7], [-3.4, 7.8]],
@@ -109,12 +109,22 @@ export function buildAirport(parent, geo, runway, material, lamps, obstacles) {
     });
   }
 
+  function standSign(id, local, u, v, height) {
+    const text = String(id);
+    for (let i = 0; i < text.length; i++) {
+      const centre = v - (i - (text.length-1)*.5) * .97;
+      for (const bar of digits[Number(text[i])]) {
+        structures.face(segments[bar].map(([x,y]) =>
+          at(...local(u, centre-x*.101), height+y*.092)), '#ffe88c', litSurface.standID);
+      }
+    }
+  }
   surface(pavement.turf, base + .045, '#767454', litSurface.airportTurf);
   surface(pavement.shoulder, base + .103, '#777466', 7);
   surface(pavement.asphalt, taxi, '#575953', 7);
   surface(pavement.concrete, taxi, concrete, litSurface.airportConcrete, .17);
   surface(pavement.apron, apron, concrete, litSurface.airportConcrete, .17);
-  rect(runwayEnd / 2, 0, runwayEnd, runway.width, deck, '#44494a', 7, 1);
+  rect(runwayEnd / 2, 0, runwayEnd, runway.width, deck, '#3d4247', 7, 1);
   rect((runwayEnd + len) / 2, 0, len - runwayEnd, runway.width, deck, '#53574f', 7);
   for (const offset of [13, 37]) {
     const start = runwayEnd + offset;
@@ -227,7 +237,7 @@ export function buildAirport(parent, geo, runway, material, lamps, obstacles) {
     }
   }
   buildAirportBuildings(parent, {
-    batch: structures, world, at, stroke, number, light, column, terrain, obstacles, rng, apron, base,
+    batch: structures, world, at, stroke, number, standSign, light, column, terrain, obstacles, rng, apron, base,
   });
   buildAirportForecourts(parent, frame, runway, material, lamps, geo);
   buildAirportIndustry(parent, geo, material, obstacles);

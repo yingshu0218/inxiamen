@@ -121,7 +121,7 @@ try {
   const { AirlinerArrival, arrivalStops } = await vite.ssrLoadModule('/src/airliner-arrival.js');
   const shortFile = 'pa-landing-short', welcome = 'pa-welcome', neutral = 'pa-welcome-neutral';
   const open = async (id, rate, airline = 'xiamenair', useNative = false) => {
-    const clock = new ClockedAudio(262, useNative);
+    const clock = new ClockedAudio(480, useNative);
     if (useNative) await Promise.all(assets.map(path => clock.decodeAudioData({ path })));
     globalThis.window = { AudioContext: function() { return clock; } };
     session.clear();
@@ -154,7 +154,7 @@ try {
       if (view !== 'away') sound.update(flight, { rain: 0 }, view ?? 'rightWindow');
       // Promise chains settle between audio ticks.
       await new Promise(resolve => setImmediate(resolve));
-      if (stopAfterParking && park !== undefined && now >= park + 74) break;
+      if (stopAfterParking && park !== undefined && now >= park + 160) break;
     }
     const pack = source => ({ file: source.path.split('/').at(-1).slice(0, -4),
       from: source.from, to: +source.end.toFixed(3), offset: +source.offset.toFixed(3) });
@@ -164,20 +164,23 @@ try {
     return { quiet, ground, taxi, park, speech, music };
   };
   for (const [id, rate, airline, wanted] of [
-    ['787', 1, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
-    ['787', 2, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
-    ['787', 4, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
+    ['787', 1, 'xiamenair', ['pa-descent', 'pa-landing', 'pa-taxi', welcome]],
+    ['787-short', 1, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
+    ['787', 2, 'xiamenair', ['pa-descent', 'pa-landing', 'pa-taxi', welcome]],
+    ['787-short', 2, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
+    ['787', 4, 'xiamenair', ['pa-descent', 'pa-landing', 'pa-taxi', welcome]],
+    ['787-short', 4, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
     ['787-final', 1, 'xiamenair', [shortFile, 'pa-taxi', welcome]],
     ['787-final', 2, 'xiamenair', ['pa-taxi', welcome]],
     ['787-final', 4, 'xiamenair', ['pa-taxi', welcome]],
     ['787-full', 1, 'xiamenair', ['pa-descent', 'pa-city', 'pa-landing', 'pa-taxi', welcome]],
-    ['787-full', 4, 'xiamenair', ['pa-descent', 'pa-city', shortFile, 'pa-taxi', welcome]],
+    ['787-full', 4, 'xiamenair', ['pa-descent', 'pa-city', 'pa-landing', 'pa-taxi', welcome]],
     ['787-taxi', 1, 'hainan', ['pa-taxi', neutral]],
-    ['787', 1, 'china-southern', [shortFile, 'pa-taxi', neutral]],
+    ['787', 1, 'china-southern', ['pa-descent', 'pa-landing', 'pa-taxi', neutral]],
   ]) {
     const native = render && id === '787' && rate === 1 && airline === 'xiamenair';
     const scenario = await open(id, rate, airline, native);
-    const result = await ticks(scenario, native ? 261 : 900);
+    const result = await ticks(scenario, native ? 478 : 1000);
     assert.deepEqual(result.speech.map(event => event.file), wanted, [id, rate, airline].join('/'));
     for (const event of result.speech) {
       const length = durations.get('/audio/' + event.file + '.mp3');
@@ -196,8 +199,27 @@ try {
     rundown.push({ id, rate, airline, ...result });
   }
 
+  // A full album can outlast a short accelerated flight. It must play out
+  // without switching at the gate or replaying the head of a paused piece.
+  for (const [id, rate] of [['787', 1], ['787-short', 4], ['787-full', 1]]) {
+    const session = await open(id, rate, 'xiamenair');
+    session.sound.chooseMusic('album');
+    const { music } = await ticks(session, 500, null, false);
+    const wanted = ['xiamenair-boarding', 'kitto-mata-itsuka', 'dimanche-et-fetes',
+      'gulangyu-waves', 'blue-sky-egret', 'xiamenair-deplaning'];
+    assert.deepEqual(music.filter(e => !e.offset).map(e => e.file), wanted);
+    for (const file of wanted) {
+      const events = music.filter(e => e.file === file);
+      const duration = durations.get('/audio/' + file + '.mp3');
+      const last = events.at(-1);
+      assert(Math.abs(last.to - last.from + last.offset - duration) < .01, file + ' clipped');
+      if (events.length > 1) assert(Math.abs(events[0].to - events[0].from - last.offset) < .08);
+    }
+    rundown.push({ album: id, rate, music });
+  }
+
   const check = (id, rate) => open(id, rate);
-  let scenario = await check('787', 1);
+  let scenario = await check('787-short', 1);
   let result = await ticks(scenario, 50, ({ sound }, now) => {
     if (now === 1) sound.quiet({ leaveCabin: true });
     if (now >= 1 && now < 4) return 'away';
@@ -206,7 +228,7 @@ try {
   assert.equal(result.speech.length, 1);
   assert(result.speech[0].to < 1.1);
 
-  scenario = await check('787', 1);
+  scenario = await check('787-short', 1);
   result = await ticks(scenario, 24, ({ sound, flight, restart }, now) => {
     if (now === 1) flight.playback = 4;
     if (now === 2) sound.toggle();
@@ -233,7 +255,7 @@ try {
     return normalFetch(path, ...args);
   };
   try {
-    scenario = await check('787', 1);
+    scenario = await check('787-short', 1);
     scenario.flight.spawnAt(arrivalStops.find(stop => stop.id === '787-taxi').distance);
     scenario.flight.update(1000);
     scenario.flight.airline = 'hainan';

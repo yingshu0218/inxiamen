@@ -596,7 +596,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       if (!approachViewsReady && mode === 'chase' && flight.phase === 'approach') prepareApproachViews();
       rig.setMode(mode, flight);
       if (station.id === '787-full') rig.reset(flight.heading, -1.15);
-      if (station.id === '787' || station.id === '787-final') {
+      if (['787', '787-short', '787-final'].includes(station.id)) {
         rig.reset(flight.heading, 2.64);
         rig.tilt = .16;
       }

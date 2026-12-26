@@ -36,6 +36,18 @@ def verified_frontages(config, old, new):
         for rings, use, parts, cause in read(root/'src/island-housing-adjustments.json')
         if use == 1 and cause in ('clear', 'street', 'commercial')
     }
+    # Resolve the next set of exact, post-survey rings as well. These changes
+    # keep the two original frontage segments on the revised street wall.
+    for file in ['island-road-reviews', 'island-site-reviews']:
+        for _, rings, use, parts in read(root / ('src/' + file + '.json')):
+            if use != 1:
+                continue
+            source = ground['polygon'](rings).normalize().wkb
+            images = [ground['polygon'](p).normalize().wkb for p in parts]
+            for key, prior in changes.items():
+                if prior == [source]:
+                    changes[key] = images
+            changes[source] = images
     for i, name in [(8846, 'Dongdu'), (6566, 'Guomao')]:
         retired = old[i].normalize().wkb
         if changes.get(retired) != [] or retired in by_shape:

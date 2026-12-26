@@ -422,9 +422,36 @@ function resort(b,r,y,t,tier,signs){
   fascia(b,signs,'帝元维多利亚',r[1],r[2],eave-5.6,2.8,'#946948');
 }
 
+// The mapped waterfront lot includes the forecourt and a line of trees.
+// Keep the guest wing on the inner outline, with a lower hall at its NW end.
+function harborHotel(b,r,y,t,tier,signs,hall){
+  const limestone='#dfcfb6',bronze='#91785b',glass='#69848a';
+  const plinth=hall ? y+5.4 : y+13;
+  prism(b,r,y,plinth,limestone,bronze,finish.shopfront,.29);
+  block(b,scaled(r,1.012),plinth-.48,plinth+.12,ivory);
+  const facade=scaled(r,hall?.95:.972);
+  prism(b,facade,plinth+.12,t-2.2,glass,trim,finish.office,.41);
+  if(tier)fins(b,facade,plinth+.12,t-2.2,hall?4.8:5.9,.61,.78,limestone);
+  if(!hall){
+    for(const p of facade)cylinder(b,...p,plinth,t-2.2,.77,.77,ivory,8);
+    for(const h of [24,48,72])block(b,scaled(facade,1.013),y+h,y+h+.66,limestone);
+    if(tier===2)for(let j=1;j<21;j++){
+      const h=plinth+3.95*j;
+      block(b,scaled(facade,1.006),h,h+.16,bronze);
+    }
+    fascia(b,signs,'瑞颐大酒店',r[0],r[1],t-5.35,2.4,bronze);
+  }
+  prism(b,scaled(facade,1.014),t-2.2,t-.63,limestone,ivory,finish.paleStone,.31);
+  block(b,scaled(facade,.952),t-.63,t-.5,trim);
+  const a=localFrame(hall?[-5180,3015]:[-5149,3041],.745);
+  if(hall)plant(b,a,0,0,12,8,t-.5,.5,tier);
+  else for(const u of [-14,12,37])plant(b,a,u,0,12,6,t-.5,.5,tier);
+}
+
 function drawVolume(b,part,base,tier,signs){
   const {kind,ring:r,h}=part, t=base+h;
   switch(kind){
+    case 'harborHotel': case 'harborHall': return harborHotel(b,r,base,t,tier,signs,kind==='harborHall');
     case 'podium': return podium(b,r,base,t,tier);
     case 'spire': return greenTower(b,r,base,t,tier,signs);
     case 'office': case 'pacific': return westTower(b,r,base,t,tier,signs,kind==='pacific');
@@ -512,6 +539,7 @@ function wandaPlant(b,tier){
 
 // Keep aviation lights on the actual setback roofs at all three LODs.
 const beacons={
+  harborHotel:[[-5165,3026],[-5115,3070]],
   spire:[[-5501,1379],[-5515,1379]],
   office:[[-4624,1896],[-4633,1851]],
   pacific:[[-4845,-160],[-4823,-122]],

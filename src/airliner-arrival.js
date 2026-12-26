@@ -17,7 +17,7 @@ const am715 = fix(117.9795000, 24.9447222);
 const xinglin = fix(118.0150000, 24.5650000);
 const am104 = fix(117.8895000, 24.4616944);
 const am103 = fix(117.9361111, 24.4070556);
-const start = xinglin.clone().addScaledVector(am715.clone().sub(xinglin).normalize(), 19400);
+const start = xinglin.clone().addScaledVector(am715.clone().sub(xinglin).normalize(), 22000);
 const threshold = runway.threshold05Offset;
 const finalPoint = onRunway(threshold - 12700);
 const exitAlong = arrivalTaxiExit.points[0][0];
@@ -104,18 +104,28 @@ function profile(d, knots) {
   }
   return knots[knots.length - 1][1];
 }
-const heights = [[0, 3000], [overXinglin, 1800], [baseLeg, 1200], [intermediate, 900],
+const heights = [[0, 4000], [overXinglin, 1800], [baseLeg, 1200], [intermediate, 900],
   [intermediate + 5400, 700], [glideStart, 700]];
+// Round just the changes of vertical path angle. Each arc is tangent to the
+// two adjacent straight segments so the aircraft no longer snaps in pitch at
+// speed. The entry, established 3° glide, threshold and flare remain exact.
+const transitions = heights.slice(1).map(([d, h], i) => {
+  const [a, y] = heights[i], [b, z] = heights[i + 2] ?? [thresholdDistance, referenceHeight];
+  const radius = Math.min(740, .4 * (d - a), .4 * (b - d));
+  return { d, h, radius, incoming: (h - y) / (d - a), outgoing: (z - h) / (b - d) };
+});
 // In metres/second. AM103 and D6.0 IWF are charted at 180 and 160 knots.
-const speeds = [[0, 113.18], [overXinglin, 108], [baseLeg, 101], [intermediate, 92.60],
+const speeds = [[0, 121], [overXinglin, 108], [baseLeg, 101], [intermediate, 92.60],
   [thresholdDistance - 10850, 82.31], [thresholdDistance - 4800, 74], [flareStart, 71]];
 const taxiSpeeds = [[0, 8.5], [55, 6.0], [110, 6.0], [170, 9.3], [236, 9.3],
   [300, 6.1], [345, 5.2], [402, 6.2], [taxiLength, 4.0]];
+const harborEntry = thresholdDistance - 14500;
+const landingCue = thresholdDistance - 7350;
 const cabinSpeechWindows = {
   clouds: [0, cityEntry],
-  city: [cityEntry, overXinglin + 5500],
-  harbor: [glideStart, thresholdDistance - 6000],
-  landing: [thresholdDistance - 6000, thresholdDistance - 1450],
+  city: [cityEntry, harborEntry],
+  harbor: [harborEntry, landingCue],
+  landing: [landingCue, thresholdDistance - 1450],
   quiet: [thresholdDistance - 1450, taxiStart],
   landed: [taxiStart, length],
 };
@@ -124,12 +134,13 @@ function stop(id, name, kind, distance) {
   return { id, name, kind, distance, airliner: true, ...track(distance) };
 }
 export const arrivalStops = [
-  stop('787', '海湾进近', '距跑道 4.8 公里 · 约 72 秒接地', thresholdDistance - 4800),
+  stop('787', '海湾进近', '700 米 · 距跑道 14.5 公里', harborEntry),
+  stop('787-short', '快速进近', '距跑道 4.8 公里 · 约 72 秒接地', thresholdDistance - 4800),
   stop('787-city', '俯瞰厦门本岛', '杏林湾西侧 · 左窗', overXinglin + 1700),
   stop('787-harbor', '海沧湾', '右窗看西港与本岛', thresholdDistance - 8500),
   stop('787-final', '高崎五边', '05 跑道短五边', thresholdDistance - 2350),
   stop('787-taxi', '着陆后滑行', '驶离 05 跑道 · 高崎机坪', taxiStart - 48),
-  stop('787-full', '完整云上进场', '厦门西北 · 约 13 分钟', 0),
+  stop('787-full', '完整云上进场', '4,000 米 · 厦门西北上空', 0),
 ];
 export const arrivalMap = Array.from({ length: Math.ceil(length / 250) + 1 }, (_, i) => {
   const p = track(Math.min(i * 250, length));
@@ -148,11 +159,18 @@ export class AirlinerArrival {
   spawnAt(distance) {
     Object.assign(this, { progress: distance, elapsed: 0, km: 0, arrived: false,
       autopilot: true, assisted: false, playback: 1, bank: 0,
-      shortCabinApproach: distance >= thresholdDistance - 4800 });
+      joinedHarbor: distance === harborEntry, shortCabinApproach: distance >= thresholdDistance - 4800 });
     this.sample(0);
   }
   heightAt(d) {
-    if (d < glideStart) return profile(d, heights);
+    if (d < glideStart + 740) {
+      for (const arc of transitions) {
+        const u = d - arc.d;
+        if (Math.abs(u) < arc.radius) return arc.h + arc.incoming * u +
+          (arc.outgoing - arc.incoming) * (u + arc.radius) ** 2 / (4 * arc.radius);
+      }
+      if (d < glideStart) return profile(d, heights);
+    }
     if (d < flareStart) return glideHeight(d);
     if (d >= taxiStart) {
       const taxi = d - taxiStart;
@@ -206,7 +224,7 @@ export class AirlinerArrival {
     }
     this.phase = onTaxiway ? 'taxi' : this.grounded ? 'rollout' : d >= flareStart ? 'flare' : d >= glideStart ? 'approach' : 'descent';
     this.cabinStage = onTaxiway ? 'landed' : d >= thresholdDistance - 1450 ? 'quiet' :
-      d >= thresholdDistance - 6000 ? 'landing' : d >= glideStart ? 'harbor' :
+      d >= landingCue ? 'landing' : d >= harborEntry ? 'harbor' :
       d >= cityEntry ? 'city' : 'clouds';
     // Conservative programme windows in simulated seconds. The listener can
     // join any stop and change playback rate while an announcement is active.

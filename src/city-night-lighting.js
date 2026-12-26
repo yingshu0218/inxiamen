@@ -25,7 +25,23 @@ export const windowScheduleGLSL = `
                + 1.-smoothstep(295.,405.,sceneryMinute);
     float keep = curtain ? .23 : .46;
     lamp *= mix(1., mix(keep,1.,mix(.15,smoothstep(.69,.91,suite),d)), clamp(late,0.,1.));
-    lampTint *= curtain ? vec3(.91,1.01,1.07) : vec3(1.09,.95,.82);
+    // Stable, suite-sized colour groups and a soft ceiling inside each
+    // illuminated pane. Integrate to the average when a pane is subpixel.
+    float shade = smoothstep(.24,.81,suite*.65+block*.35);
+    float header = smoothstep(.31,.82,f.y);
+    float blinds = 1.-(.16+.31*shade)*(1.-smoothstep(.27,.58,f.y));
+    if (curtain) {
+      vec3 offices = mix(vec3(1.25,.87,.51),vec3(.67,.99,1.23),shade);
+      lampTint = mix(lampTint,offices,.71);
+      lamp *= mix(.86,.59+.54*header,d);
+      // A shallow blue spill between storeys keeps the unlit silhouette.
+      accent += vec3(.009,.017,.031)*glass*sceneryDarkness*(.39+.61*streetClimate.y);
+    } else {
+      lampTint = mix(lampTint,vec3(1.43,.91,.56),.29+.26*shade);
+      lamp *= mix(.90,blinds*(.79+.29*header),d);
+    }
+    float bounce = scGauss(surfaceUV.y/8.7)*(.46+.54*block);
+    accent += vec3(.044,.030,.021)*bounce*(.48+.52*streetClimate.z)*sceneryDarkness;
   }`;
 
 // Game lighting curves, not shop opening times. All rates wrap at midnight.

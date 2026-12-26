@@ -238,7 +238,7 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
       y = ty(station.z);
     if (large) {
       const shift = station.chartOffset ?? {
-        '787-full': [8, 5], '787': [-10, 13], '787-city': [-8, -7], '787-harbor': [-6, 13],
+        '787-full': [8, 5], '787': [-10, 13], '787-short': [-10, 13], '787-city': [-8, -7], '787-harbor': [-6, 13],
         '787-final': [-8, 0], '787-taxi': [8, -18], threshold05: [8, -2],
         airport: [-8, -8],
         wuyuan: [8, -4],

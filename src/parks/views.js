@@ -10,6 +10,16 @@ import { cityGardenCloseViews, cityGardenView } from './city-gardens/views.js';
 import { nanhuDistrictViews } from './nanhu/views.js';
 
 export const parkViews=[
+  {id:'haiwan-pool-wing',name:'海湾公园 · 南园泳池',kind:'室外泳池与沿东侧展开的低层馆舍',
+    x:-5297,z:624,groundRelative:true,focusHeight:4,fov:54,view:{x:-5356,z:707,y:85}},
+  {id:'lujiang-garden',name:'鹭江社区公园',kind:'从社区一侧看街边绿地与楼间树阵',
+    x:-5314,z:1423,groundRelative:true,focusHeight:5,fov:54,view:{x:-5382,z:1282,y:157}},
+  {id:'east-sculpture',name:'厦门国际雕塑公园',kind:'特房波特曼西侧的带状林地与园路',
+    x:5864,z:209,groundRelative:true,focusHeight:6,fov:54,view:{x:5691,z:312,y:210}},
+  {id:'old-theatre-garden',name:'老剧场文化公园',kind:'开元路街坊中的小广场',
+    x:-5393,z:2295,groundRelative:true,focusHeight:3,fov:54,view:{x:-5414,z:2348,y:96}},
+  {id:'gaoqi-roof-garden',name:'高崎东侧上盖绿地',kind:'机场东北 · 俯瞰厂房上方花园与两块蓝色球场',
+    x:2187,z:-7935,groundRelative:true,focusHeight:13,fov:54,view:{x:1905,z:-7733,y:390}},
   ...expoGardenViews,
   ...eastParkViews,
   ...islandParkViews,

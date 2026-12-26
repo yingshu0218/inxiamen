@@ -1,6 +1,6 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { litSurface, mix, prism, TAU } from './scenery-mesh.js';
-import { terminal3, terminal4 } from './airport-layout.js';
+import { terminal3, terminal4, arrivalStandLine } from './airport-layout.js';
 
 const metal = '#d5d6cf', fascia = '#e6e4da', concrete = '#a5a7a0', mullion = '#69808a';
 const glass = '#537785', darkGlass = '#3e5a67', pierShadow = '#6b7374';
@@ -91,7 +91,7 @@ function parkedAircraft(ctx, s, r, angle, scale, livery) {
 }
 
 export function buildAirportBuildings(parent, ctx) {
-  const { batch, world, at, stroke, number, light, column, terrain, obstacles, rng, apron, base } = ctx;
+  const { batch, world, at, stroke, number, standSign, light, column, terrain, obstacles, rng, apron, base } = ctx;
   const P = (s, r, y) => at(s, r, base + y);
   function room(s, r, length, width, bottom, top, wall, roof = wall, {
     style = 0, roofStyle = 0, angle = 0, obstacle = false,
@@ -104,7 +104,7 @@ export function buildAirportBuildings(parent, ctx) {
   }
   function roof(s0, s1, r0, r1, across, deep, rise, coating, cladding) {
     const point = (u, v, lift = 0) => P(mix(s0, s1, u), mix(r0, r1, v), rise(u, v) + lift);
-    const sheen = litSurface.railRoof;
+    const sheen = litSurface.terminalRoof;
     for (let i = 0; i < across; i++) {
       const a = i / across, b = (i + 1) / across;
       const u0 = mix(s0, s1, a), u1 = mix(s0, s1, b);
@@ -116,10 +116,10 @@ export function buildAirportBuildings(parent, ctx) {
           color, style ?? sheen, .3, [[u0,v0], [u1,v0], [u1,v1], [u0,v1]]);
       }
       for (const v of [0, 1]) {
-        batch.face([point(a, v), point(b, v), point(b, v, -.62), point(a, v, -.62)], fascia);
+        batch.face([point(a, v), point(b, v), point(b, v, -.62), point(a, v, -.62)], fascia, litSurface.terminalTrim);
         const r = mix(r0, r1, v);
         batch.face([P(u0, r, cladding), P(u1, r, cladding), point(b, v, -.6), point(a, v, -.6)],
-          mullion, litSurface.railGlass, .5, [[u0,0],[u1,0],[u1,rise(b,v)-cladding],[u0,rise(a,v)-cladding]]);
+          mullion, litSurface.terminalGlass, .5, [[u0,0],[u1,0],[u1,rise(b,v)-cladding],[u0,rise(a,v)-cladding]]);
       }
     }
     for (let j = 0; j < deep; j++) {
@@ -127,7 +127,8 @@ export function buildAirportBuildings(parent, ctx) {
       for (const u of [0, 1]) {
         const s = mix(s0, s1, u);
         batch.face([P(s, mix(r0, r1, a), cladding), P(s, mix(r0, r1, b), cladding), point(u, b), point(u, a)],
-          glass, litSurface.railGlass);
+          glass, litSurface.terminalGlass, .5,
+          [[a*(r1-r0),0],[b*(r1-r0),0],[b*(r1-r0),rise(u,b)-cladding],[a*(r1-r0),rise(u,a)-cladding]]);
       }
     }
     obstacles.add([world(s0, r0), world(s1, r0), world(s1, r1), world(s0, r1)],
@@ -137,9 +138,17 @@ export function buildAirportBuildings(parent, ctx) {
   }
   function concourse(s, r, l, w, y, angle = 0) {
     room(s, r, l, w, -1.4, 3.4, concrete, concrete, { angle });
-    room(s, r, l - .8, w - .7, 3.4, y, glass, darkGlass, { style: litSurface.railGlass, angle, obstacle: true });
+    room(s, r, l - .8, w - .7, 3.4, y, glass, darkGlass, { style: litSurface.terminalGlass, angle, obstacle: true });
     room(s, r, l + 2.4, w + 2.7, y - 1.1, y + .3, fascia, metal, { roofStyle: litSurface.railRoof, angle });
     room(s, r, l + .7, w + .5, 3.5, 4.04, fascia, fascia, { angle });
+    const local = basis(s, r, angle);
+    for (const side of [-1, 1]) {
+      room(...local(0, side*(w/2+.24)), l, .44, y-1.32, y-1.07, fascia, metal,
+        { style: litSurface.terminalTrim, angle });
+      for (let u = -l/2 + 6; u < l/2; u += 12) {
+        room(...local(u, side*w/2), .47, .84, .2, y-1.1, '#bfc5c3', metal, { angle });
+      }
+    }
   }
   function canopy(s, r, length, width, y) {
     room(s, r, length, width, y - .8, y, '#cccfc5', metal, { roofStyle: litSurface.railRoof, obstacle: true });
@@ -155,11 +164,19 @@ export function buildAirportBuildings(parent, ctx) {
   concourse(736, 447, 88, 25.5, 10.1, 1.07);
   concourse(1534, 475, 72, 43, 12);
   concourse(s3, r3 + 24, 306, 110, 15.8);
-  roof(991, 1315, 496, 615, 24, 10,
+  // Fourteen bays along the two fields of T3. Each raised rib follows the
+  // same chord endpoints as the skin, including the crown above the hall.
+  const t3Roof = roof(991, 1315, 496, 615, 28, 12,
     (u, v) => 16.15 + (2.1 + 3.3 * Math.sin(v * Math.PI)) * (.92 + .08 * Math.sin(u * Math.PI)),
-    (i, j) => i > 0 && i < 23 && j > 0 && j < 9
-      ? [j === 4 || j === 5 ? '#77949a' : i % 3 ? '#6e8286' : '#839193', litSurface.railRoof] : [metal],
-    15.55);
+    (i, j) => [j === 5 || j === 11 ? metal : j < 5 ? '#344c54' : i % 2 ? '#657478' : '#737e7c',
+      litSurface.terminalPanels], 15.55);
+  for (let i = 0; i <= 14; i++) {
+    const a = Math.max(0, i/14-.0022), b = Math.min(1, i/14+.0022);
+    for (let j = 0; j < 12; j++) {
+      const u = j/12, v = (j+1)/12;
+      batch.top([t3Roof(a,u,.23), t3Roof(a,v,.23), t3Roof(b,v,.23), t3Roof(b,u,.23)], metal, litSurface.terminalRoof);
+    }
+  }
   canopy(s3, 624, 286, 19, 11);
   room(s3, 599, 299, 3.4, 12.9, 13.6, fascia);
   for (let s = 1010; s < 1305; s += 18.5) {
@@ -187,8 +204,28 @@ export function buildAirportBuildings(parent, ctx) {
       const x = mix(.62, side < 0 ? .016 : .984, a);
       const y = mix(.62, side < 0 ? .016 : .984, b);
       batch.top([mainRoof(x - .006,a,.20), mainRoof(x + .006,a,.20),
-        mainRoof(y + .006,b,.20), mainRoof(y - .006,b,.20)], '#7d8f92');
+        mainRoof(y + .006,b,.20), mainRoof(y - .006,b,.20)], '#597380', litSurface.terminalPanels, .71);
+      for (const edge of [-1, 1]) {
+        const u = x + edge*.006, v = y + edge*.006;
+        batch.top([mainRoof(u-.0015,a,.38), mainRoof(u+.0015,a,.38),
+          mainRoof(v+.0015,b,.38), mainRoof(v-.0015,b,.38)], metal, litSurface.terminalTrim);
+      }
     }
+  }
+  for (let j = 0; j < v4; j++) {
+    const a = j/v4, b = (j+1)/v4;
+    batch.top([mainRoof(.603,a,.19),mainRoof(.637,a,.19),mainRoof(.637,b,.19),mainRoof(.603,b,.19)],
+      '#92a7a6', litSurface.terminalPanels, .68);
+  }
+  // Skewed glass spine and transverse folds over the boarding pier.
+  for (let i = 0; i < 64; i++) {
+    const r = 333 + 4.62*i;
+    room(2970, r, 62.8, .54, 12.71, 12.88, '#9aa9a8');
+  }
+  for (let i = 0; i < 20; i++) {
+    const s = 2951 + 1.86*i, r = 333 + i*14.8;
+    batch.top([P(s-5,r,13.08), P(s+5,r,13.08), P(s+6.86,r+14.8,13.08), P(s-3.14,r+14.8,13.08)],
+      '#71868d', litSurface.terminalPanels, .62);
   }
   for (const s of [2950, 2990]) {
     room(s, 488, 1.8, 291, 12.71, 13.01, '#809397', '#9aadad');
@@ -203,8 +240,13 @@ export function buildAirportBuildings(parent, ctx) {
     const corner = ([s, r], side, y) => P(s + side * across[0], r + side * across[1], y);
     for (const side of [-1, 1]) {
       batch.face([corner(from,side,y0),corner(to,side,y1),corner(to,side,y1+2.65),corner(from,side,y0+2.65)],
-        shade, litSurface.railGlass, .6, [[0,0],[length,0],[length,2.65],[0,2.65]]);
+        shade, litSurface.terminalGlass, .6, [[0,0],[length,0],[length,2.65],[0,2.65]]);
       batch.face([corner(from,side,y0-.6),corner(to,side,y1-.6),corner(to,side,y1),corner(from,side,y0)], fascia);
+    }
+    for (let i = 1; i < 5; i++) {
+      const t = i/5, y = mix(y0,y1,t);
+      const a = Math.atan2(dr,dx);
+      room(from[0]+t*dx, from[1]+t*dr, .22, w+.18, y-.15, y+2.8, metal, fascia, { angle: a });
     }
     batch.top([corner(from,-1,y0+2.69),corner(to,-1,y1+2.69),corner(to,1,y1+2.69),corner(from,1,y0+2.69)], metal);
   }
@@ -221,7 +263,7 @@ export function buildAirportBuildings(parent, ctx) {
   function floodlight(s, r) {
     column(s, r, apron, base + 19.7, .35, .19, '#747c79');
     room(s, r, 3.8, 1.0, 19.35, 20.0, mullion);
-    for (const u of [-1.35, 0, 1.35]) light(s + u, r, base + 19.4, '#ffe4b0', 3.1);
+    for (const u of [-1.35, 0, 1.35]) light(s + u, r - .58, base + 19.30, '#ffebcc', 3.1);
   }
   function gate(s, r, angle, id, parked, color, service = false) {
     const p = basis(s, r, angle), heading = angle + Math.PI;
@@ -233,12 +275,23 @@ export function buildAirportBuildings(parent, ctx) {
     number(id, ...p(63, 4.6), 5.1, heading, y + .008, gateLine);
 
     const anchor = p(0, -8), middle = p(12, -8), cab = p(22, -3);
+    // The apron number and the mast board use the same gate id and axes.
+    room(...p(3.42,-8), .29, 3.3, 7.67, 9.83, '#202e36', mullion, { angle });
+    standSign(id, p, 3.59, -8, base+8.75);
     room(...anchor, 6.8, 5.0, 4.2, 8.9, pierShadow, metal, { angle });
     bridge(anchor, middle, 5.2, 4.4, 3.1, glass);
     bridge(middle, cab, 4.4, 3.4, 3.75, '#6b878c');
-    room(...cab, 4.8, 4.0, 3.1, 6.7, '#71858a', fascia, { style: litSurface.railGlass, angle });
+    room(...cab, 4.8, 4.0, 3.1, 6.7, '#71858a', fascia, { style: litSurface.terminalGlass, angle });
     column(...middle, apron, base + 4.6, .37, .27, mullion, 7);
     for (const v of [-1.0, 1.0]) column(...p(21,v-3), apron, base + 3.2, .36, .20, '#4e5858', 6);
+    for (const side of [-1,1]) {
+      const v = side*16;
+      stroke([p(52,v),p(56,v),p(56,v-side*3)], .35, y+.002, '#bf5141');
+      stroke([p(56,v-side*3),p(56,v-side*6)], .27, y+.002, '#ebe5d4');
+    }
+    // Keep the hatch at the bridge wheels within each stand's envelope.
+    stroke([p(17,-6),p(24,-6),p(24,-1.5),p(17,-1.5),p(17,-6)], .21, y+.003, '#c95d46');
+    for (let u = 17; u < 22; u += 1.28) stroke([p(u,-6), p(u+2.5,-1.5)], .20, y+.005, '#ca5b47');
     light(...cab, base + 4.1, '#ffdfae', 1.75);
     if (parked) parkedAircraft(ctx, ...p(34, 0), heading, .88 + rng() * .13, color);
     if (service) {
@@ -263,6 +316,27 @@ export function buildAirportBuildings(parent, ctx) {
     [[3258,316],[3258,594],[3271,614],[3318,615]],
     [[2016,470],[2005,582],[2006,633],[2022,651],[2325,651]],
   ]) stroke(path, .37, apron + .028, gateLine);
+  // Airside service strip beneath T3 bridges. The bays are kept out of
+  // the taxi lane and all clutter stays outside the playable 787 stand.
+  const laneY = apron+.016;
+  stroke([[769,441],[1547,441]], 9, laneY, '#66696a');
+  for (const r of [437,445]) stroke([[769,r],[1547,r]], .21, laneY+.006, '#f5f3df');
+  for (let s = 770; s < 1542; s += 6) stroke([[s,441],[s+2.8,441]], .22, laneY+.007, fascia);
+  const [standS,standR] = arrivalStandLine.at(-1);
+  for (const side of [-1, 1]) {
+    const edge = standS+side*37;
+    stroke([[standS+side*6,standR+5],[edge,standR+5],[edge,standR-55]], .31, apron+.036, safetyPaint);
+    for (let i = 0; i < 4; i++) {
+      const s = standS + side*(29+i*2.2);
+      stroke([[s,standR+4.8],[s+side*1.12,standR+1.6]], .24, apron+.033, fascia);
+    }
+    for (let i = 0; i < 3; i++) {
+      const s = standS + side*(18+i*5.1);
+      vehicle(s, standR+11.7, Math.PI/2, 5.3, 2.1, i===1 ? '#d6a13c' : '#e3e8e2');
+      light(s, standR+10.1, base+1.86, '#ffc15f', .6);
+    }
+    floodlight(standS+side*42, standR+14);
+  }
   const t3Gates = [789, 846, 906, 963, 1018, 1075, 1134, 1192, 1249, 1306, 1365, 1421, 1478, 1532];
   t3Gates.forEach((s, i) => {
     gate(s, 453, -Math.PI / 2, i + 5, [0, 2, 4, 7, 9, 11, 13].includes(i), i % 4 ? cyan : blue, i % 3 === 1);

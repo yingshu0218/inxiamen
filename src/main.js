@@ -38,7 +38,7 @@ const watchSelect = byId('watch-aircraft');
 const entry = new URLSearchParams(location.search);
 for (const airline of AIRLINES) airlineSelect.add(new Option(airline.name, airline.id));
 airlineSelect.value = AIRLINES.find(item => item.id === entry.get('airline'))?.id || 'xiamenair';
-if (entry.get('tour') === '787-full') routeSelect.value = '787-full';
+if ([...routeSelect.options].some(o => o.value === entry.get('tour'))) routeSelect.value = entry.get('tour');
 const sound = new FlightSound(),
   held = new Set(),
   touchCaptures = new Map(),
@@ -551,7 +551,7 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     } else if (station.airliner) {
       url.searchParams.set('tour', station.id);
       url.searchParams.set('airline', airline);
-      if (station.id === '787' || station.id === '787-full') routeSelect.value = station.id;
+      if ([...routeSelect.options].some(o => o.value === station.id)) routeSelect.value = station.id;
       history.replaceState(null, '', url);
     } else if (url.searchParams.has('airline')) {
       url.searchParams.delete('airline');

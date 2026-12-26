@@ -49,3 +49,23 @@ export function clearanceDecision(row, now, window) {
   if (!arriving && offset <= -42) return { phase: 'cancelled', status: '跑道占用 · 取消' };
   return { phase: 'withdrawn', status: '跑道占用 · 退出运行' };
 }
+
+// Demonstration flights use local clock seconds. The primary 787 can share
+// their path both before final and after vacating the strip. Test the nearest
+// point over a short lookahead, also when the local clock is held or sped up.
+// These are model clearances, not real-world separation minima.
+export function arrivalProximity(primary, other, clockRate) {
+  if (!primary?.airliner || primary.arrived) return null;
+  const dx = other.x - primary.x, dy = other.altitude - primary.altitude, dz = other.z - primary.z;
+  const rate = Math.max(0, clockRate);
+  const vx = other.speed * rate * Math.sin(other.heading) - primary.speed * Math.sin(primary.heading);
+  const vz = primary.speed * Math.cos(primary.heading) - other.speed * rate * Math.cos(other.heading);
+  const vy = (other.verticalSpeed || 0) * rate - (primary.verticalSpeed || 0);
+  const closing = -(dx*vx + dy*vy + dz*vz);
+  const airborne = !other.grounded && !primary.grounded;
+  const horizon = Math.max(.32, (airborne ? 13 : 2.5) / Math.max(1, rate));
+  const t = Math.max(0, Math.min(horizon, closing / Math.max(.001, vx*vx + vy*vy + vz*vz)));
+  if (Math.hypot(dx + vx*t, dy + vy*t, dz + vz*t) >= (airborne ? 235 : 135)) return null;
+  if (other.kind === 'arrival' && !other.grounded) return { phase: 'diverted', status: '进近间隔不足 · 备降' };
+  return { phase: 'withdrawn', status: '保持间隔 · 退出运行' };
+}

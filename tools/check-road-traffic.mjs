@@ -90,7 +90,10 @@ const wenxing=roads.find(r=>r.key==='east');
 const adjacentTrips=[];
 for(const initial of [start-60,start+60]) {
   const run=createRoadModel([wenxing]), completed=new Map(), last=new Map();
-  const counters=[0,0];
+  // The revised centreline has two additional tight bends on the return
+  // leg. Check every actual reservation, including the two original U-turns.
+  assert(wenxing.singleVehicleTurns.length >= 2);
+  const counters=wenxing.singleVehicleTurns.map(()=>0);
   for(let t=initial;t<=initial+duration;t+=.125) {
     run.update(t);
     const cars=run.getAll();
@@ -101,7 +104,9 @@ for(const initial of [start-60,start+60]) {
       if(from!==undefined){
         for(const [j,zone] of wenxing.singleVehicleTurns.entries()){
           const exit=(zone.entry+zone.length)%wenxing.path.length;
-          if(from<exit && car.station>=exit) counters[j]++;
+          const delta=(car.station-from+wenxing.path.length)%wenxing.path.length;
+          const ahead=(exit-from+wenxing.path.length)%wenxing.path.length;
+          if(ahead>0 && ahead<=delta) counters[j]++;
         }
         if(car.station<from)completed.set(car.id,(completed.get(car.id)??0)+1);
       }

@@ -45,7 +45,7 @@ try {
     }
     return null;
   }
-  for (const id of ['787','787-final']) {
+  for (const id of ['787-short','787-final']) {
     const stop = arrivalStops.find(s=>s.id===id);
     const flight = new AirlinerArrival(5.36);
     flight.spawnAt(stop.distance);
@@ -74,7 +74,7 @@ try {
       }
       flight.update(1/60);
     }
-    projectedCells.push({id, distanceBeforeThreshold:id==='787'?4800:2350, contact, entries});
+    projectedCells.push({id, distanceBeforeThreshold:id==='787-short'?4800:2350, contact, entries});
   }
   console.log(JSON.stringify({aspect:'16:9', ndc:{columns:[-.8,-.4,0,.4,.8],rows:[.35,0,-.35,-.70]},
     axis:'[x,y,z], metres', entries:projectedCells},null,2));

@@ -43,7 +43,7 @@ try {
   assert.equal(traffic.getTarget(id),null);
 
   const jet=new AirlinerArrival(5.36);
-  jet.spawnAt(arrivalStops[0].distance);
+  jet.spawnAt(arrivalStops.find(stop => stop.id === '787-short').distance);
   traffic.resetClearances();
   const seen=new Set();
   let runwayConflicts=0,minParkedSeparation=Infinity,previous;
@@ -82,6 +82,23 @@ try {
   evidence.CZ6597LastSeen=previous;
   evidence.minParkedSeparationMetres=+minParkedSeparation.toFixed(1);
   evidence.combinedRunwayConflicts=runwayConflicts;
+  // Catch up along the common path outside the runway occupancy window,
+  // including the original conflict on the connector after exit.
+  for (const [entry, minute, rate] of [['787', 884, 12], ['787-full', 1130, 3]]) {
+    traffic.resetClearances();
+    jet.spawnAt(arrivalStops.find(stop => stop.id === entry).distance);
+    let minimum = Infinity;
+    for (let i = 0; !jet.arrived && i <= 9000; i++) {
+      traffic.update(minute*60 + i/10 * rate, jet, rate);
+      for (const p of traffic.getActiveAircraft()) {
+        assert(!(onStrip(jet) && onStrip(p)));
+        minimum = Math.min(minimum, Math.hypot(p.x-jet.x, p.z-jet.z, p.altitude-jet.altitude));
+      }
+      for (let j = 0; j < 6; j++) jet.update(1/60);
+    }
+    assert(jet.arrived && minimum >= 135 && Number.isFinite(minimum), entry + ' ' + minimum);
+    evidence[entry] = { minute, rate, minimum };
+  }
   traffic.dispose();
   console.log(JSON.stringify(evidence,null,2));
 } finally { await vite.close(); }

@@ -17,7 +17,7 @@ function arrivalClock() {
   // Index distance just once. Seeking or jumping across midnight must give
   // exactly the same position as watching the entire approach.
   const flight = new AirlinerArrival(modelClearance);
-  flight.spawnAt(arrivalStops[0].distance - 90);
+  flight.spawnAt(arrivalStops.find(stop => stop.id === '787-short').distance - 90);
   const distance = [flight.progress];
   let touchdownTime;
   while (!flight.arrived) {
