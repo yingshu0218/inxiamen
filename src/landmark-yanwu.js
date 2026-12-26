@@ -1,5 +1,6 @@
 import { addFixture, fixtures } from './city-night-lighting.js';
 import plan from './yanwu-plan.json' with { type: 'json' };
+import { landmarkSurface } from './road-pavement.js';
 import { bridgeRoute, bridgeColumn, framePoint, highwayDeck, pathTube, strip } from './landmark-haicang.js';
 import { cylinder, litSurface, mix, prism, TAU } from './scenery-mesh.js';
 import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
@@ -113,7 +114,16 @@ function makeJunction(main, project, source, mainAtStart, width, side) {
     },
   };
   const taper = {
-    at,
+    // Independently sampled curves cut slightly different chords along
+    // the common inner edge. Tuck that edge into the main deck by 18 cm.
+    at(n,r,h=0){
+      const p=at(n,r,h);
+      if(r*side<0){
+        p[0]-=side*.18*n.axisX;
+        p[2]-=side*.18*n.axisZ;
+      }
+      return p;
+    },
     length: split - begin,
     step(t) {
       const d = mainAtStart ? mix(begin, split, t) : mix(split, begin, t),
@@ -128,7 +138,7 @@ function makeJunction(main, project, source, mainAtStart, width, side) {
         z: mix(inner[2] + (side * n.rz * edge) / 2, lane.z, join),
         rx: mix((n.rx * edge) / width, lane.rx, join),
         rz: mix((n.rz * edge) / width, lane.rz, join),
-        h: n.h + 0.015,
+        axisX:n.rx*smooth((split-d)/6),axisZ:n.rz*smooth((split-d)/6),h: n.h + 0.015,
       };
     },
   };
@@ -885,7 +895,7 @@ export function buildYanwu(batch, geo, lamps, obstacles) {
   const { outer, middle } = yanwuWalkNetwork(geo);
   const pierBlocked = lowerDecks([[main,mainWidth],[outer,10],[middle,7.14],[link,5.6],
     ...merges.map(j=>[j.detached,j.width])]);
-  const deck = { fish: true, depthScale: girderDepth / 1.76, barriers: false };
+  const deck = { wholeDeck: landmarkSurface(geo), fish: true, depthScale: girderDepth / 1.76, barriers: false };
   const north = northLandings(geo,main);
   highwayDeck(batch, main, obstacles, { ...deck, width: mainWidth, lanes: 3, spacing: 6.4, roadColor: '#50565a', openEdge });
   roadPiers(batch, geo, main, true, pierBlocked);

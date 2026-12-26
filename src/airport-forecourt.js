@@ -1,3 +1,4 @@
+import { registerStreetBatch } from './road-pavement.js';
 import { ShapeUtils, Vector2 } from 'three';
 import { forecourtLevel, sampleTaxiRoute, t3Forecourt, t3SouthRoad, t4Forecourt } from './airport-layout.js';
 import { ellipse, localFrame, rect, up } from './landmark-forms.js';
@@ -282,12 +283,13 @@ function buildT4(park, props, world, rng) {
     [3251,1006],[3310,1006],[3354,985],[3361,933],[3361,885]]) lamp(s,r,4.5);
 }
 
-export function buildAirportForecourts(parent, frame, runway, material, lamps) {
+export function buildAirportForecourts(parent, frame, runway, material, lamps, geo) {
   const ground = new MeshBatch(), props = new MeshBatch();
   const trees = [], palms = [], rng = randomSource(48721);
   const plot = (site) => plotGeometry(ground, props, frame.world, site, runway.elevation, lamps, trees, palms, rng);
   buildT3(plot(t3Forecourt));
   buildT4(plot(t4Forecourt), props, frame.world, rng);
+  if(geo)registerStreetBatch(geo,ground,[litSurface.streetAsphalt]);
   ground.finish(parent, material, '高崎 · 园林广场与停车场铺装').receiveShadow = true;
   const fixtures = props.finish(parent, material, '高崎 · 停车、花坛与照明');
   fixtures.castShadow = fixtures.receiveShadow = true;

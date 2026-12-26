@@ -152,6 +152,14 @@ export function highwayDeck(batch, road, obstacles, options = {}) {
   const tier = landmarkTier(batch);
   const spacing = options.spacing ?? 16;
   const sourceSegments = Math.ceil(road.length / spacing);
+  // Use the near-view profile even when the first visible mesh is a silhouette.
+  if(options.wholeDeck && options.start===undefined){
+    for(let i=0;i<sourceSegments;i++){
+      const a=road.step(i/sourceSegments),b=road.step((i+1)/sourceSegments);
+      const panel=[road.at(a,-half),road.at(b,-half),road.at(b,half),road.at(a,half)];
+      registerPavement(options.wholeDeck,panel.flat(),[3,2,1,3,1,0],()=>true);
+    }
+  }
   if (batch.landmarkRegister) {
     const chunkLength = Math.ceil(480 / spacing);
     for (let start = 0; start < sourceSegments; start += chunkLength) {
@@ -296,7 +304,11 @@ function makeMainRoad(geo) {
         Math.abs((end[0] - center[0]) * eastAxis.x + (end[1] - center[1]) * eastAxis.y) - anchorStation;
     const run = Math.abs(s) - anchorStation,
       datum = ground(end);
-    return Math.max(approach(run, dist, s < 0 ? 1.8 : 2.8, 56.6, datum), geo.heightAt(p.x, p.z) + 0.13);
+    // Keep the east approach clear of the local lanes beneath the girder.
+    // The additional rise vanishes smoothly at both surveyed abutments.
+    const clearance=s>0 ? (7.3*Math.exp(-(((dist-run-176)/149)**2))+
+      2.35*Math.exp(-(((p.x+4580)/120)**2)))*ease((dist-run)/143) : 0;
+    return Math.max(approach(run, dist, s < 0 ? 1.8 : 2.8, 56.6, datum)+clearance, geo.heightAt(p.x, p.z) + 0.13);
   });
 }
 
@@ -744,7 +756,8 @@ export function bridgeLanterns(batch, road, lamps, spacing = 42) {
 
 function approachPiers(batch, road, geo) {
   for (let d = 46; d < road.length - 14; d += 64) {
-    const n = road.step(d / road.length);
+    let n = road.step(d / road.length);
+    if(n.x> -4626 && n.x< -4585)n=road.step((d-21)/road.length);
     const s = (n.x - center[0]) * eastAxis.x + (n.z - center[1]) * eastAxis.y;
     if (Math.abs(s) < anchorStation + 34) continue;
     for (const l of [-8.7, 8.7]) {

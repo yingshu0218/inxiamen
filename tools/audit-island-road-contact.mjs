@@ -1,23 +1,27 @@
 // Run from the repository root. Coordinates are metres east/south in game
 // space. A failed sample is a triage candidate, not proof of missing pavement.
-// Some landmark and station roads use their own contact index.
+// --dense samples every 25 cm. --neighborhoods includes the district links.
 import {gunzipSync} from 'node:zlib';
 import {openWorld} from './streaming-headless-world.mjs';
 
 const world = await openWorld(process.cwd(),false,{packed:true});
 const {geo,load,read,three:{Group,MeshBasicMaterial}} = world;
 const round = v => +v.toFixed(2);
-const step = 1, halfTrack = .81, tolerance = .65, jump = .45;
+const step = process.argv.includes('--dense') ? .25 : 1;
+const halfTrack = .81, tolerance = .65, jump = .45;
 try {
   const {buildLandmarks} = await load('src/scenery-landmarks.js');
   const {unpackStreetBase} = await load('src/streaming/street-base.js');
   const {createIslandRoadNetwork} = await load('src/island-road-network.js');
-  const {pavementHeightAt,registerPavement} = await load('src/road-pavement.js');
+  const {streetHeightAt:pavementHeightAt,registerPavement} = await load('src/road-pavement.js');
   const {MeshBatch,LampBatch,ObstacleIndex} = await load('src/scenery-mesh.js');
   const {drawHuandaoRoads} = await load('src/coast/carriageways.js');
   const {buildWuyuanBridge} = await load('src/coast/wuyuan-bridge.js');
   const material = new MeshBasicMaterial();
   buildLandmarks(new Group(),geo,material,new LampBatch(),new ObstacleIndex(),[],material,[]);
+  const {buildAirportForecourts}=await load('src/airport-forecourt.js');
+  const {airportFrame}=await load('src/airport-layout.js');
+  buildAirportForecourts(new Group(),airportFrame(world.runway),world.runway,material,new LampBatch(),geo);
   const shore = new MeshBatch();
   drawHuandaoRoads(shore,new MeshBatch(),geo,new LampBatch());
   const coast = shore.finish(new Group(),material,'road').geometry;
@@ -29,7 +33,7 @@ try {
     group:new Group(),geo,material,lamps:new LampBatch(),vegetation:{seedCore(){}},furniture(){},
   });
 
-  const network = createIslandRoadNetwork(geo);
+  const network = createIslandRoadNetwork(geo,{neighborhoods:process.argv.includes('--neighborhoods')});
   const stats = {edges:network.edges.size,lanes:0,centres:0,missing:0,sides:0,missingSides:0,jumps:0};
   const candidates = [];
   for (const edge of network.edges.values()) {

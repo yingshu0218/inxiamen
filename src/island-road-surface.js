@@ -12,8 +12,27 @@ import { bridgeWaterFloor } from './mainland-street-surface.js';
 import { createXianyueDesign } from './xianyue-viaduct.js';
 import { neighborhoodWays, withNeighborhoodJoins } from './neighborhood-roads.js';
 
+// Replace an isolated sharp vertex with a short quadratic fillet. Keep
+// junctions and their node IDs fixed, and use the same path for traffic.
+const cornerCuts=new Map([[1347536898,[3,9]],[652602321,[6,9]],[663114653,[3,8.5]]]);
+function roundCorner(way,[i,reach]){
+  const p=way.points[i];
+  const toward=q=>{
+    const f=reach/Math.hypot(q[0]-p[0],q[1]-p[1]);
+    return p.map((v,k)=>v+(q[k]-v)*f);
+  };
+  const a=toward(way.points[i-1]),b=toward(way.points[i+1]);
+  const points=[...way.points],segments=8;
+  points.splice(i,1,...Array.from({length:segments+1},(_,j)=>{
+    const t=j/segments;
+    return p.map((x,k)=>a[k]*(1-t)**2+2*x*t*(1-t)+b[k]*t*t);
+  }));
+  return {...way,points,joins:way.joins.map(([j,node])=>[j>i?j+segments:j,node])};
+}
 const westJoints=new Map([[1123382134,0],[1132589719,1]]);
 export const islandWays = survey.ways.map(way=>{
+  const cut=cornerCuts.get(way.id);
+  if(cut)return roundCorner(way,cut);
   const k=westJoints.get(way.id);
   if(k===undefined)return tieHaicangApproach(way);
   const points=[...way.points],i=k?0:points.length-1;
@@ -88,13 +107,46 @@ export function westBridgeMouth(way,s){
   return {width:way.width+(18-way.width)*blend,nx:-sign*dz/len,nz:sign*dx/len,blend};
 }
 
+// Measured separation of opposite traces (metres). Do not move the shared
+// OSM nodes. Shift the *rendered* half-road and the lane samples together.
+const carriageways=new Map([
+  [127474875,[[0,.85],[92,1.5],[159,2.6],[220,2.35],[274,1.96],[310,1.1]]],
+  [177694998,[[0,1.1],[36,1.96],[90,2.35],[151,2.6],[218,1.5],[310,.85]]],
+  [281236598,[[42,0],[76,1.3],[150,2.4],[228,1.6],[320,1.1],[365,0]]],
+  [406438544,[[0,1.1],[103,1.6],[181,2.4],[252,1.3]]],
+  [152284667,[[0,0],[36,.92],[60,0],[111,.25],[155,1.85],[175,3.0],[196.8,0]]],
+  [1498662288,[[0,3.8],[40,1.85],[85,.25],[133,0],[157,.92],[194,0]]]
+]);
+function lineValue(samples,s){
+  for(let i=1;i<samples.length;i++){
+    const [a,b]=samples[i-1],[c,d]=samples[i];
+    if(s<=c)return b+(d-b)*Math.max(0,(s-a)/(c-a));
+  }
+  return samples.at(-1)[1];
+}
+export function sectionWidth(way,s){
+  if(way.id===152284667)return lineValue([[0,7.7],[175,7.7],[196.8,way.width]],s);
+  return xianyueDesign.width(way,s);
+}
 export function medianOffset(way,s){
+  // The two lanes start on a tapered split from the Yanwu main deck.
+  if(way?.id===127162288)return -1.05*Math.max(0,1-s/19);
+  const pair=carriageways.get(way?.id);
+  if(pair)return lineValue(pair,s);
   if(!way?.outward)return 0;
   const stations=wayStations(way);
   let lo=0,hi=stations.length-1;
   while(hi-lo>1){const mid=(lo+hi)>>1;if(stations[mid]<=s)lo=mid;else hi=mid;}
   const t=Math.max(0,Math.min(1,(s-stations[lo])/(stations[hi]-stations[lo]||1)));
-  return way.outward[lo]+t*(way.outward[hi]-way.outward[lo]);
+  const existing=way.outward[lo]+t*(way.outward[hi]-way.outward[lo]);
+  if(way.id===129252217 || way.id===128826876) {
+    // The lane centrelines nearly coincide on the mid-block bend. Keep
+    // the fitted station ends at the two independently drawn junctions.
+    const x=way.points[lo][0]+(way.points[hi][0]-way.points[lo][0])*t;
+    const shore=lineValue([[-2120,0],[-1950,2.8],[-1800,4.7],[-1640,3.1],[-1510,2.1],[-1320,0]],x);
+    return existing+(way.id===129252217?shore:-shore)+lineValue([[-2060,0],[-1900,1.7],[-1760,2.25],[-1570,1.25],[-1370,1.7],[-1290,0]],x);
+  }
+  return existing;
 }
 
 export function roadLaneOffset(way,lane,width=way.width) {
@@ -131,6 +183,10 @@ export function roadDeckHeight(geo,way,station,x,z) {
     return start+(end-start)*t;
   }
   if (!elevated(way)) {
+    if(way.id===128671324 && station<46){
+      const [px,pz]=way.points[0],t=station/46;
+      return geo.roadTerrainAt(px,pz)*(1-t)+geo.roadTerrainAt(px+12.285,pz+44.33)*t+.39;
+    }
     const bank=bankLanding(way,station);
     if(bank) return terrain+.39+(geo.roadTerrainAt(...bank.point)-terrain)*(1-Math.abs(station-bank.s)/12);
     return terrain+.39;
@@ -151,6 +207,18 @@ export function roadDeckHeight(geo,way,station,x,z) {
   // dips below sea level. This also serves offline callers before meshing.
   const t=station/profile.length;
   const bank=geo.roadTerrainAt(...way.points[0])*(1-t)+geo.roadTerrainAt(...way.points.at(-1))*t;
+  if(way.name==='湖滨北路' && profile.length<50)return bank+.39;
+  // Two links meet on the same Changan deck. Blend their crossfalls
+  // while they share the slab instead of sampling two separate DEM ridges.
+  if((way.id===127474861 || way.id===346692341) && station<162){
+    const q=Math.max(0,Math.min(1,(162-station)/55));
+    const datum=geo.roadTerrainAt(-2133.4+station*.265,-7635.7+station*.964);
+    return terrain+(datum-terrain)*q+lift+.39;
+  }
+  if(way.id===346692345){
+    const distance=Math.abs(station-wayStations(way)[2]);
+    if(distance<17)lift*=distance/17;
+  }
   const spanFloor=profile.length<50 ? bank : -Infinity;
   return Math.max(terrain+lift,spanFloor,bridgeWaterFloor(geo,x,z))+.39;
 }
@@ -192,7 +260,7 @@ export function pierOverRoad(way,x,z) {
 export function groundJunctions(records) {
   const nodes=new Map();
   for(const {way} of records){
-    if(!way || (elevated(way) && way.name!=='湖滨北路') || way.layer<0)continue;
+    if(!way || (elevated(way) && way.name!=='湖滨北路' && way.id!==128826944) || way.layer<0)continue;
     for(const [i,id] of way.joins){
       let item=nodes.get(id);
       const [x,z]=way.points[i];
@@ -203,7 +271,10 @@ export function groundJunctions(records) {
         const dx=way.points[j][0]-x,dz=way.points[j][1]-z,len=Math.hypot(dx,dz);
         if(!len)continue;
         for(const side of [-1,1]){
-          const r=side*(way.width/2-.25),mouth=Math.min(9,way.width*.8,len*.7);
+          const r=side*(way.width/2-.25);
+          // A narrow joint fills the wedge between the differently angled
+          // end planes. Keep the sloping bank clear of a full junction disc.
+          const mouth=bridgeLandings.has(id) ? .38 : Math.min(9,way.width*.8,len*.7);
           item.points.push([x+(mouth*dx-r*dz)/len,z+(mouth*dz+r*dx)/len]);
         }
       }

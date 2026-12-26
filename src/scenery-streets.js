@@ -1,4 +1,5 @@
 import { replacedStageFootway } from './xmu-siming/stage-layout.js';
+import { rampJoint } from './xiangan-joints.js';
 import { replacesEastParkFootway } from './parks/east/layout.js';
 import { replacesIslandParkFootpath } from './parks/island/layout.js';
 import { replacesBayFootway } from './parks/bay-access.js';
@@ -14,7 +15,7 @@ import { neighborhoodStreetFragments } from './neighborhood-roads.js';
 import { addNeighborhoodStreetDetails } from './neighborhood-road-detail.js';
 import { buildStreetFrontage, mappedSidewalkFinish, streetFrontageProfiles } from './street-frontages.js';
 import { addGuanriMedianOpening, addQianpuJunction, insideQianpuJunction } from './qianpu-junction.js';
-import { roadDeckHeight, overlapsCarriageway, pierOverRoad, groundJunctions, bankLanding,hubinSlip,medianOffset,westBridgeMouth,xianyueDesign } from './island-road-surface.js';
+import { roadDeckHeight, overlapsCarriageway, pierOverRoad, groundJunctions, bankLanding,hubinSlip,medianOffset,sectionWidth,westBridgeMouth,xianyueDesign } from './island-road-surface.js';
 import { addFanghuFrontageMarkings, xianyueBridgeSection, xianyuePier } from './xianyue-viaduct.js';
 import {
   bridgeWaterFloor, layMainlandStrip, mainlandRoadWater, mainlandStreet, roadVegetationMask,
@@ -137,6 +138,12 @@ function drawArterialLight(batch,lights,way,at,width,used){
   addFixture(lights,[hx,top-.24,hz],fixtures.boulevard);
 }
 
+// These connections run below, alongside or beyond a separately modelled
+// bridge. A corridor in plan alone cannot identify the missing layer.
+const separateApproaches=new Set([
+  127162301,177695032,456519279, // Dongdu
+  1189632645,1132589717,1132589718,1395413632,1395413633,1395413627,550790198 // Fangzhong
+]);
 export function* buildStreetBatches(parent, geo, records, material, frame, lights, modeledRoads, options = {}) {
   const reserved=options.reserved ?? bridgeCorridors(modeledRoads);
   const junctions=yield* streetJunctions(records,geo,options.cooperative);
@@ -178,12 +185,21 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         z0 = flat[i - 1],
         dx = flat[i] - x0,
         dz = flat[i + 1] - z0,
+        ramp=way && [1132589717,1395413632,128159885,152284667,346692341,127474861,346692345,
+          129196649,1132589719,129281099,662745250].includes(way.id) || (way?.id===550790198 && x0>2420)
+          || (way?.id===128671324 && z0<2290),
         nearHubin=hubinWay && x0>-3420 && x0< -1660 && z0< -200 && z0>-1150,
-        steps = Math.ceil(Math.hypot(dx, dz) / (nearHubin ? 2 : way?.neighborhood ? 5 : island ? 7.5 : viaduct ? 12 : 24));
+        steps = Math.ceil(Math.hypot(dx, dz) / (nearHubin || (z0>630 && (way?.id===441793403 || way?.id===164551389)) ? 2 : ramp ? 4 : way?.neighborhood ? 5 : island ? 7.5 : viaduct ? 12 : 24));
       for (let j = 0; j < steps; j++) points.push([x0 + (dx * j) / steps, z0 + (dz * j) / steps]);
     }
     if (!surveyedIsland) points.push(flat.slice(-2));
     if(way?.name==='湖滨北路')insertHubinEndRows(points);
+    // The two arms meet obliquely on a third street. Give each mouth its
+    // own perpendicular edge, leaving the inside corner to the junction.
+    if(way?.id===662745250) {
+      const k=points.findIndex(([x,z])=>x===2883.5 && z===-5960.1);
+      if(k>0 && k+1<points.length)points.splice(k,0,Object.assign([...points[k]],{endArm:true}));
+    }
     if (points.length < 2) continue;
     const m = points[Math.floor(points.length / 2)];
     const key = Math.floor(m[0] / 2900) + ',' + Math.floor(m[1] / 2900);
@@ -211,6 +227,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       const p = points[i],
         last = points[Math.max(0, i - 1)],
         next = points[Math.min(points.length - 1, i + 1)];
+      if(last.endArm)prev=undefined;
       const dx = next[0] - last[0],
         dz = next[1] - last[1],
         l = Math.hypot(dx, dz);
@@ -218,15 +235,18 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       if(i)station+=Math.hypot(p[0]-last[0],p[1]-last[1]);
       // The ground-level Fangzhong carriageway continues under the
       // Xiang'an Approach, over 7 m below the registered bridge corridor.
-      const underpass = !bridge && way?.id === 127162492 && p[0] > 2934 && p[0] < 2976;
+      const underpass = separateApproaches.has(way?.id) ||
+        (!bridge && way?.id===127162492 && p[0]>2934 && p[0]<2976) ||
+        (way?.id===1132589719 && p[0]>3755 && p[0]<3840);
+      const stationEnd = (way?.id===164551389 && p[1]<714) || (way?.id===441793403 && p[1]<726);
       if (l < .03 || (kind < 0 && insidePark(...p)) || airportRoadReserved(frame, ...p, bridge, kind, way?.id)
           || replacesExpoStreet(...p,dx/l,dz/l,kind,bridge)
           || (mainland && kind === -1 && (replacesYundangPath(...p, dx/l, dz/l, !!bridge) || replacesBayFootway(...p, dx/l, dz/l, !!bridge) || replacesIslandParkFootpath(...p, dx/l, dz/l, !!bridge) || replacesEastParkFootway(...p, dx/l, dz/l, !!bridge) || replacesYunhaiFootway(...p, dx/l, dz/l, !!bridge) || replacesLinhaiFootway(...p, dx/l, dz/l, !!bridge) || replacesNanhuFootway(...p, dx/l, dz/l, !!bridge)))
           || (!bridge && !mainland && (geo.waterAt(...p) || (geo.rawHeightAt(...p)<.12 && !geo.isletAt(...p))))
           || (!bridge && (replacesStreet(...p,dx/l,dz/l) || (!layer && replacesXiagangStreet(...p,dx/l,dz/l,kind))))
-          || (approach ? approach.inside>(approach.path===hubinAvenue ? .0001 : 2.15) : (!(way?.flags&2) && replacesHubinStreet(...p,dx/l,dz/l,legacyHubinLane)))
+          || (way?.id!==129252309 && (approach ? approach.inside>(approach.path===hubinAvenue ? .0001 : 2.15) : (!(way?.flags&2) && replacesHubinStreet(...p,dx/l,dz/l,legacyHubinLane))))
           || (!way && replacesCoastStreet(...p,dx/l,dz/l,bridge,kind))
-          || replacesWucunStreet(...p,dx/l,dz/l,bridge)
+          || (!stationEnd && replacesWucunStreet(...p,dx/l,dz/l,bridge))
           || (!way && replacesBrtRoad(...p,dx/l,dz/l,bridge,kind))
           || (!bridge && replacesCampusStreet(...p,dx/l,dz/l))
           || (!bridge && kind <= 1 && railwayReserved(...p))
@@ -243,14 +263,17 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         deck=Math.max(head*(1-t)+tail*t,geo.heightAt(...p)+rise*(5.2+Math.max(0,layer-1)*4.5));
         if (mainland) deck = Math.max(deck, bridgeWaterFloor(geo, ...p));
       }
+      const tie=way && rampJoint(geo,way.id,station);
+      if(tie && bridge)deck=mix(deck,tie.h-.39,tie.grade);
       const westMouth=westBridgeMouth(way,station);
       const narrow = record.sidewalkNarrow;
       const taper = section?.nose ? Math.min(1,
         Math.hypot(p[0]-section.nose[0],p[1]-section.nose[1])/section.taper) : 1;
       const width = taper < 1 ? mix(1.35,baseWidth,taper) : narrow ? mix(narrow.width, baseWidth, Math.max(0, Math.min(1, (station - narrow.end) / 5)))
-        : p.sectionWidth ?? p.profile?.width ?? westMouth?.width ?? (way ? xianyueDesign.width(way,station) : baseWidth);
+        : p.sectionWidth ?? p.profile?.width ?? westMouth?.width ?? (way ? sectionWidth(way,station) : baseWidth);
       const landing=way && bankLanding(way,station);
-      const graded=way && (way.id===hubinSlip || landing);
+      const graded=way && ((way.id===128671324 && station<47) || way.id===hubinSlip || landing ||
+        way.id===128159885 || (way.id===128827094 && station<30) || (way.id===550790198 && station>1640) || !!tie);
       const endApron=approach && approach.path===hubinAvenue && Math.abs(approach.beyond)<14;
       const outward=medianOffset(way,station);
       const joint=xianyueDesign.endFrame(way,i===0,i===points.length-1);
@@ -275,16 +298,23 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           // The shoulder and asphalt meet at the same elevation here.
           return [x,hubinEndPaving(geo,x,z,geo.roadTerrainAt(x,z)+.39),z];
         }
+        if(tie){
+          const y=bridge ? deck+.39 : mix(geo.roadTerrainAt(x,z)+.39,tie.h,tie.grade);
+          return [mix(x,tie.x+tie.rx*tie.sign*r,tie.blend),y+extra,mix(z,tie.z+tie.rz*tie.sign*r,tie.blend)];
+        }
+        if(way?.id===128159885)return [x,geo.roadTerrainAt(...p)+.39+extra,z];
         if(graded)return [x,roadDeckHeight(geo,way,station,x,z)+extra,z];
         return [x, Math.max(0.12, (deck??geo.heightAt(x, z)) + 0.39 + extra), z];
       };
-      const road = { p, station, taper, graded, endApron, lo: at(-width / 2), hi: at(width / 2) };
+      // Do not place a second slab or column inside the existing ramp.
+      const joined=tie?.blend===1;
+      const road = { p, station, taper, graded, joined, endApron, lo: at(-width / 2), hi: at(width / 2) };
       if (record.localLaneTerminal && i === points.length - 1) {
         [road.lo, road.hi] = record.localLaneTerminal.map(([x, z]) => [x, geo.roadTerrainAt(x, z) + .39, z]);
       }
       if (frontage.length) frontageSections.push(road);
       if(viaduct)road.clearance=deck-geo.heightAt(...p);
-      if(bridge && prev){
+      if(bridge && prev && !joined && !prev.joined){
         for(const side of ['lo','hi']){
           const a=prev[side],b=road[side];
           const depth=viaduct ? .90 : .82;
@@ -325,7 +355,11 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           ledSide=Math.sign(near.side*alignment) || 1;
       }
       if (kind >= 2) {
-        const shoulder = section ? .35*taper : westMouth ? .5+.1*westMouth.blend : way ? .5 : singleLane ? .25 : .6;
+        // Leave room for the inside wheel at a tight bend. The 253291581
+        // hairpin needs the extra asphalt only at its 388 m vertex.
+        const bendMargin=way && ([128827094,652602321,662745250,663114653,1347536898].includes(way.id)
+          || (way.id===253291581 && Math.abs(station-388)<4));
+        const shoulder = section ? .35*taper : bendMargin ? .17 : westMouth ? .5+.1*westMouth.blend : way ? .5 : singleLane ? .25 : .6;
         road.a = at(-width / 2 + shoulder, 0.026);
         road.b = at(width / 2 - shoulder, 0.026);
         road.front = hubinSideLane(way,station,at);
@@ -334,7 +368,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         xianyueBridgeSection(batch,xianyueDesign,way,prev,road,options.furniture ? 'deck' : 'all');
         options.furniture?.(way,prev,road);
       }
-      if (prev && !replaced?.some(([a,b]) => {
+      if (prev && !(joined && prev.joined) && !replaced?.some(([a,b]) => {
         const mid = (station+prev.station)/2;
         return mid > a && mid < b;
       })) {
@@ -370,11 +404,11 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
               [width / 2, station], [-width / 2, station]];
             top([prev.a, prev.b, road.b, road.a], shade, litSurface.streetAsphalt, 0, asphaltUV);
           } else {
-            const unmarked=taper < 1 || prev.taper < 1 ||
+            const unmarked=taper < 1 || prev.taper < 1 || (way?.id===152284667 && station>174 && station<198) ||
               (!bridge && insideQianpuJunction((prev.p[0]+p[0])/2,(prev.p[1]+p[1])/2));
             const style=unmarked ? litSurface.streetAsphalt : ledSide ? litSurface.lianqianLED : litSurface.avenue;
             const asphalt = section || (way && !bridge && !way.neighborhood) ? '#686e70' : shade;
-            const code = way ? 100 + way.lanes[1]*10 + way.lanes[0] : section ? 100 + section.lanes : kind;
+            const code = way?.id===152284667 && station<=197 ? 102 : way ? 100 + way.lanes[1]*10 + way.lanes[0] : section ? 100 + section.lanes : kind;
             top([prev.a, prev.b, road.b, road.a], asphalt, style, code, uv);
           }
         } else if (sidewalk) {
@@ -401,7 +435,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       const atPool=mounted && prev &&
         Math.floor((station+.5*Math.hypot(next[0]-p[0],next[1]-p[1]))/period)>
         Math.floor((prev.station+station)*.5/period);
-      if (kind >= 2 && (mounted ? atPool : i % (kind >= 4 ? 3 : 5) === 0) && Math.abs(p[0]) < 8000 && p[1] > -9900) {
+      if (!joined && kind >= 2 && (mounted ? atPool : i % (kind >= 4 ? 3 : 5) === 0) && Math.abs(p[0]) < 8000 && p[1] > -9900) {
         const side=ledSide || 1;
         const [x,,z]=at(side*width/2);
         if (bridge || (!mainlandRoadWater(geo,...p) && !mainlandRoadWater(geo,x,z))) {
@@ -425,6 +459,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
   for(const {id,x,z,ring,bank} of groundJunctions(records)){
     yield;
     if(crossings?.nodes.has(id) || insideQianpuJunction(x,z))continue;
+    if(id===5319464645)continue; // Lüling has a continuous full-width bend here.
     if(!bank && ring.some(p=>mainlandRoadWater(geo,...p)))continue;
     const key=Math.floor(x/2900)+','+Math.floor(z/2900);
     if(!sectors.has(key))sectors.set(key,new MeshBatch());

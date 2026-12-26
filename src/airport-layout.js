@@ -130,6 +130,8 @@ export function airportRoadReserved(frame, x, z, elevated, kind, wayId) {
   // Limit this exception to those surface ways, clear of the runway strip.
   if (!elevated && kind === 3 && (wayId === 127162211 || wayId === 127162397)
       && s < 25 && r > 90) return false;
+  // The southbound feeder passes the southwest corner of the T3 works.
+  if(!elevated && wayId===128840263 && x<225 && z< -6030)return false;
   const accessDeck = elevated && kind >= 2;
   if (!elevated && kind === 3 && s > 990 && s < 1327 && r > 817 && r < 831) return true;
   if (insideForecourt(s, r)) return !accessDeck;

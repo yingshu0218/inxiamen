@@ -1,3 +1,4 @@
+import divided from './island-divided-sections.json' with { type: 'json' };
 import repairs from './island-street-repairs.json' with { type: 'json' };
 
 // Reviewed residuals from the anonymous street tiles, after both survey
@@ -16,6 +17,13 @@ for (const {source, points, width, lanes, taper} of Object.values(repairs).flat(
     const nose = taper > 0 ? points[0] : taper < 0 ? points.at(-1) : null;
     sections.set(row.join(','), {width, lanes, nose, taper: Math.abs(taper ?? 0)});
   }
+}
+
+// Opposing traces from the anonymous tiles were both given a full road
+// width. Match the complete directed record, including bridge and layer.
+for(const [row,width,lanes] of divided){
+  adjustedStarts.add(row[3]);
+  sections.set(row.join(','),{width,lanes});
 }
 
 export function correctedStreet(row) {

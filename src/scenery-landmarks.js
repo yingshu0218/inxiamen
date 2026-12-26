@@ -1,3 +1,4 @@
+import { buildIslandSignatures } from './landmark-island-signatures.js';
 import { islandMuseumSites } from './island-museums/scenery.js';
 import { buildHubianWaterfront } from './parks/east/scenery.js';
 import { registerSports } from './sports/index.js';
@@ -62,6 +63,8 @@ import { gaoqiRailwayReserved } from './gaoqi-railway-layout.js';
 import { buildGaoqiRailway } from './landmark-gaoqi-railway.js';
 import { wucunReserved } from './wucun-layout.js';
 import { brtReserved } from './brt-layout.js';
+import { registerStreetBatch } from './road-pavement.js';
+import { litSurface as styles } from './scenery-mesh.js';
 import { buildWucunRoads } from './landmark-wucun-roads.js';
 import { buildWucunBuildings } from './landmark-wucun-buildings.js';
 import { buildJfc, buildConferenceHotel } from './landmark-jfc.js';
@@ -167,6 +170,7 @@ const sites = [
   ['厦门高崎站 · 国铁货运Ⅰ、Ⅱ场', buildGaoqiRailway],
   ['梧村街区 · 厦禾路、站南路与快速公交', buildWucunRoads],
   ['梧村街区 · 商场、汽车站与学校', buildWucunBuildings],
+  ['厦门岛 · 金融街与酒店', buildIslandSignatures],
   ['建发国际大厦与 JFC 品尚中心', buildJfc],
   ['厦门国际会议中心与会议中心酒店', buildConferenceHotel],
   ['厦门国际会议展览中心 · 主馆、展厅与滨海廊台', buildExhibition],
@@ -203,7 +207,7 @@ const sites = [
 ];
 
 // Streamed pieces register collision, lamps and signs in their first build.
-const streamed = new Set([...islandMuseumSites.map(([,build])=>build), buildCultureCentre, buildExhibition, buildRailwayStation, buildExpo, buildYanwu, buildXiangan, buildJimei, buildXiamenBridge, buildGaoji,
+const streamed = new Set([buildIslandSignatures, ...islandMuseumSites.map(([,build])=>build), buildCultureCentre, buildExhibition, buildRailwayStation, buildExpo, buildYanwu, buildXiangan, buildJimei, buildXiamenBridge, buildGaoji,
   buildHaicang, buildTowers, buildSeaWorld, buildHubinSports, buildWetland, buildWuyuanBusiness,
   buildNanputuo, buildShapoweiBank, buildShapoweiArtWest, buildSucculents, buildBinbeiSkyline, buildLinhai, buildYunhai,
   buildHuliCreativeDistrict, buildXianganExpo, buildJimeiCivicSquare, buildGardenExpoGround, buildNanhuDistrict, buildTalentCenter, buildLujiangBusiness]);
@@ -224,6 +228,11 @@ export function buildLandmarks(parent, geo, material, lamps, obstacles, signs, b
     const ground = build === buildHubinRoad ? new MeshBatch() : null;
     const roads = ground ? buildHubinRoad(batch, geo, lamps, obstacles, signs, ground)
       : build(batch, geo, lamps, obstacles, signs, plantings);
+    if (build === buildWucunRoads || ground) {
+      const stylesToKeep=[styles.avenue,styles.carriageway,styles.streetAsphalt,styles.hubinAvenue];
+      registerStreetBatch(geo,batch,stylesToKeep);
+      if(ground)registerStreetBatch(geo,ground,stylesToKeep);
+    }
     if (ground) {
       const pavement = ground.finish(parent, siteMaterial, name);
       pavement.receiveShadow = true;

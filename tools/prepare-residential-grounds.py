@@ -140,6 +140,20 @@ def footprint_digest(homes, ids):
     return h.hexdigest()
 
 
+def revised_fronts(fronts):
+    # The source file uses immutable survey IDs. Dongdu's 8846 was an
+    # inferred building over both carriageways. At the curved building, keep
+    # the curb link and centre of 1063 on the shorter wall.
+    result = []
+    for row in fronts:
+        if row[0] == 8846:
+            continue
+        if row[0] == 1063:
+            row = [1063, [-3048.53, -5868.39], [-3047.47, -5872.11], *row[3:]]
+        result.append(row.copy())
+    return result
+
+
 def residential_input(path, kind, city_sha, homes):
     """Keep surveyed coordinates in their original export, remap only household ids."""
     raw = path.read_bytes()
@@ -151,11 +165,11 @@ def residential_input(path, kind, city_sha, homes):
             raise ValueError(f'Review {path} against the matching building export')
         if kind == 'links':
             moved = dict(revision['moved'])
-            fronts = config['fronts']
+            fronts = config['fronts'] = revised_fronts(config['fronts'])
             for row in fronts:
                 row[0] = moved.get(row[0], row[0])
             if footprint_digest(homes, [r[0] for r in fronts]) != revision['footprints']:
-                raise ValueError('Residential frontage no longer matches the original footprint')
+                raise ValueError('Residential frontage no longer matches its reviewed footprint')
     if kind == 'links':
         ids = set()
         for i, left, right, *_ in config.get('fronts', []):
@@ -460,6 +474,21 @@ def village_access(routes, blocks):
         if gate:
             retained.add(start)
             entries.append(s.LineString(gate).buffer(routes[start][1]/2, quad_segs=3))
+    # The inferred drive in cluster-0076 continued through the apartment
+    # building on OSM way 1580173221. Keep both open ends and never infer
+    # a through road from the tree belt between these blocks.
+    block = next((row for row in blocks if row['id'] == 'cluster-0076'), None)
+    if block:
+        i = block['first']
+        kind, width, points = routes[i]
+        if kind != 'drive' or points[0] != [-4350.17, -2315.99] or points[-1] != [-4338, -2375.89]:
+            raise ValueError('Recheck the cluster-0076 gate alignment')
+        edits = read(ROOT/'src/island-housing-adjustments.json')
+        rings = next(out[0] for _, _, out, ref in edits if out and ref == '1580173221')
+        apron = s.LineString(points).buffer(width/2, quad_segs=3)
+        entries.append(apron.difference(polygon(rings).buffer(.32, join_style='mitre')))
+        replaced.add(i)
+        retained.add(i)
     return replaced, replaced - retained, entries
 
 

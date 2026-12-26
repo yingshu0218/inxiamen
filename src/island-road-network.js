@@ -1,12 +1,13 @@
 // Directed public surface-road routes. x east, z south, y finished pavement;
 // all lengths are metres. Lane zero is the rightmost lane in travel direction.
+import { rampJoint } from './xiangan-joints.js';
 import { measuredPath } from './measured-path.js';
 import { hubinApproach,hubinRoadHeight } from './hubin-layout.js';
 import { wuyuanBridgeRows } from './coast/wuyuan-bridge.js';
 import { neighborhoodRoutedWays, neighborhoodTurnRestrictions, withNeighborhoodJoins } from './neighborhood-roads.js';
-import { pavementHeightAt } from './road-pavement.js';
+import { streetHeightAt as pavementHeightAt } from './road-pavement.js';
 import { createHuandaoCarriageways,huandaoRoadHeightAt } from './coast/carriageways.js';
-import { islandWays, islandTurnRestrictions, coastalWayIds, roadDeckHeight, roadLaneOffset, wayStations, medianOffset, westBridgeMouth, xianyueDesign } from './island-road-surface.js';
+import { islandWays, islandTurnRestrictions, coastalWayIds, roadDeckHeight, roadLaneOffset, wayStations, medianOffset, sectionWidth, westBridgeMouth } from './island-road-surface.js';
 
 const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
 const mix=(a,b,t)=>a+(b-a)*t;
@@ -39,14 +40,17 @@ function buildGraph(ways, restrictions) {
       const path=measuredPath(way.points.slice(a,b+1));
       if(path.length<.05)continue;
       for(const sign of [1,-1]){
-        const lanes=way.lanes[sign===1?0:1];
+        // The west end of Cailing Road is divided up to the junction
+        // at 13724255606. Its westbound carriageway is way 1498662288.
+        const divided=way.id===152284667 && a===0 && nodeB===13724255606;
+        const lanes=divided ? (sign===1 ? 2 : 0) : way.lanes[sign===1?0:1];
         if(!lanes)continue;
         const id=way.id+'/'+a+'/'+sign,from=sign===1?nodeA:nodeB,to=sign===1?nodeB:nodeA;
         let westGate;
         if ((way.id===westGateOut && a>=outboundStart) || way.id===westGateMedian) westGate='outbound';
         if (way.id===westGateIn && b<=inboundEnd) westGate='inbound';
         if (way.id===westGateReturn) westGate='circulation';
-        const edge={id,way,from,to,path,length:path.length,base:stations[a],sign,lanes,westGate};
+        const edge={id,way,from,to,path,length:path.length,base:stations[a],sign,lanes,westGate,divided};
         edges.set(id,edge);
         if(!outgoing.has(from))outgoing.set(from,[]);
         outgoing.get(from).push(edge);
@@ -182,8 +186,8 @@ export function createIslandRoadNetwork(geo, { neighborhoods = false } = {}) {
     let ux=(b.x-a.x)/norm*sign,uz=(b.z-a.z)/norm*sign;
     const station=edge.base+local;
     const mouth=westBridgeMouth(way,station);
-    const width=mouth?.width??xianyueDesign.width(way,station);
-    const d=roadLaneOffset(way,lane,width)+medianOffset(way,station);
+    const width=mouth?.width??sectionWidth(way,station);
+    const d=(edge.divided ? 1.675-3.35*lane : roadLaneOffset(way,lane,width))+sign*medianOffset(way,station);
     let x=p.x-uz*d,z=p.z+ux*d,y;
     const coastal=coast.get(way.id);
     if(coastal){
@@ -216,6 +220,21 @@ export function createIslandRoadNetwork(geo, { neighborhoods = false } = {}) {
       [x,y,z]=start.map((v,i)=>mix(v,end[i],t));
     }else{
       y=roadDeckHeight(geo,way,station,x,z);
+      const joint=rampJoint(geo,way.id,station);
+      if(joint){
+        x=mix(x,joint.x,joint.blend);
+        z=mix(z,joint.z,joint.blend);
+        y=mix(y,joint.h,joint.grade);
+        // The blend itself changes the direction of travel. Differentiate
+        // the final centre line, including that lateral displacement.
+        const along=(point,delta)=>{
+          const j=rampJoint(geo,way.id,station+delta);
+          return j ? [mix(point.x,j.x,j.blend),mix(point.z,j.z,j.blend)] : [point.x,point.z];
+        };
+        const [x0,z0]=along(a,-1.3),[x1,z1]=along(b,1.3);
+        const length=Math.hypot(x1-x0,z1-z0)||1;
+        ux=(x1-x0)/length;uz=(z1-z0)/length;
+      }
       const approach=hubinApproach(way,p.x,p.z,ux,uz);
       if(approach){
         const offset=(1-Math.min(2,lane))*10.64/3;
@@ -226,7 +245,9 @@ export function createIslandRoadNetwork(geo, { neighborhoods = false } = {}) {
     }
     if(!coastal){
       const paved=pavementHeightAt(geo,x,z,y);
-      if(paved!==null && Math.abs(paved-y)<3.6)y=paved;
+      // This Yanwu off-ramp follows the independent viaduct, whose grade
+      // is determined by its landing rather than the DEM below the bridge.
+      if(paved!==null && (way.id===177433002 || Math.abs(paved-y)<3.6))y=paved;
     }
     return {x,y,z,ux,uz,heading:Math.atan2(ux,-uz),lane:Math.round(lane),roadName:way.name,wayId:way.id,edgeId:edge.id};
   }

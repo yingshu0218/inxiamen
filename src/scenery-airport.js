@@ -229,7 +229,7 @@ export function buildAirport(parent, geo, runway, material, lamps, obstacles) {
   buildAirportBuildings(parent, {
     batch: structures, world, at, stroke, number, light, column, terrain, obstacles, rng, apron, base,
   });
-  buildAirportForecourts(parent, frame, runway, material, lamps);
+  buildAirportForecourts(parent, frame, runway, material, lamps, geo);
   buildAirportIndustry(parent, geo, material, obstacles);
 
   ground.finish(parent, material, '高崎 · 05/23 跑道与机坪').receiveShadow = true;

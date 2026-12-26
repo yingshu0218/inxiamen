@@ -1,3 +1,5 @@
+import { registerXianganApproaches } from './xiangan-joints.js';
+import { landmarkSurface, registerPavement } from './road-pavement.js';
 import metroPlan from './metro-one-plan.json' with { type: 'json' };
 import plan from './north-crossings-plan.json' with { type: 'json' };
 import { bridgeRoute, framePoint, pathTube } from './landmark-haicang.js';
@@ -55,6 +57,14 @@ function buildDeck(batch, road, obstacles, options) {
     const d = mix(start, end, i / count);
     return { ...at(road, d), d, half: half(d), depth: depth(d) };
   };
+  if (options.contact && options.first===undefined) {
+    for(let i=1;i<=count;i++){
+      const a=sample(i-1),b=sample(i);
+      const panel=[road.at(a,-a.half+.56),road.at(a,a.half-.56),
+        road.at(b,b.half-.56),road.at(b,-b.half+.56)];
+      registerPavement(options.contact,panel.flat(),[0,1,2,0,2,3],()=>true);
+    }
+  }
   if (batch.landmarkRegister) {
     const chunkSize = 32;
     for (let first = 0; first < count; first += chunkSize) {
@@ -228,7 +238,9 @@ function nearestAlong(road, x, z) {
   return nearest;
 }
 
-function ramp(batch, geo, points, main, { width, groundEnd = .52, light, above = 0, paving }) {
+function ramp(batch, geo, points, main, { width, groundEnd = .52, light, above = 0, paving, contact }) {
+  const airport=points===plan.xianganAirportBranch;
+  const branch=plan.xianganRamps.indexOf(points);
   const [x, z] = geoPoint(...points[0]);
   const join = nearestAlong(main, x, z);
   const joinHeight = at(main, join).h;
@@ -236,7 +248,14 @@ function ramp(batch, geo, points, main, { width, groundEnd = .52, light, above =
   const way = makeRoad(points, (d, px, pz, length) => {
     const t = clamp(d / length);
     const h = mix(joinHeight, end, t * t * (3 - 2 * t)) + Math.sin(t * Math.PI) * above;
-    return Math.max(h, geo.heightAt(px, pz) + .6);
+    // Maintain headroom over the local return at the Fangzhong crossing.
+    const crown=branch===2 ? 4.05*Math.exp(-(((d-873)/168)**2)) : 0;
+    // At the airport off-ramp the last 65 m share the surface road grade.
+    if(airport && d>730){
+      const apron=geo.roadTerrainAt(px,pz)+.416;
+      return mix(Math.max(h,apron),apron,clamp((d-730)/70));
+    }
+    return Math.max(h+crown, geo.heightAt(px, pz) + .6);
   });
   const depth = () => 1.55;
   // The longitudinal strip within a merge is part of the main asphalt surface.
@@ -252,13 +271,23 @@ function ramp(batch, geo, points, main, { width, groundEnd = .52, light, above =
     start += 6;
   }
   buildDeck(batch, way, null, { half: () => width * .5, lanes: width >= 8 ? 2 : 1,
-    depth, light, start, paving, edgeOpen: (d) => d < start + 44 || d > way.length - 14 });
+    depth, light, start, paving, contact,
+    edgeOpen: (d,side) => d < start+44 || d > way.length-14 ||
+      (airport && d>778) || (branch===7 && side>0 && d>383 && d<468) ||
+      (branch===2 && side<0 && d>445 && d<519) ||
+      (branch===1 && (side<0 ? d>1390 && d<1484 : d>1690 && d<1796)) });
   const supports = regular(start + 29, way.length - 10, 40);
   if (points === plan.xianganRamps[2]) {
     // At Fangzhong the regular spacing put a column in the ground lane.
     // Keep the 449 m support on the same ramp but clear the full road below.
     const pier = supports.indexOf(449);
     if (pier >= 0) supports[pier] = 461;
+    const south=supports.indexOf(849);
+    if(south>=0)supports[south]=833;
+  }
+  if(points===plan.xianganRamps[7]){
+    const east=supports.indexOf(537);
+    if(east>=0)supports[east]=525;
   }
   dockPiers(batch, geo, way, supports, depth, { width: 1.17, span: 1.3, cap: 2.55, flair: .65 });
   return Object.assign(way, { streetClearance: Math.max(5.8, width * .68) });
@@ -288,7 +317,8 @@ export function buildXiangan(batch, geo, lamps, obstacles) {
   const piers = [73, 157, 248, ...regular(347, 1900, 105), ...channels[0],
     ...regular(2220, 2630, 108), ...middlePiers, ...regular(3414, 3990, 107), ...channels.at(-1), ...regular(4279, 5180, 98),
     ...regular(5194, 6200, 63), ...regular(6214, road.length - 39, 54)].sort((a, b) => a - b);
-  buildDeck(batch, road, obstacles, { half, lanes: 4, depth, light: 1, fascia: '#a3bec4', girder: '#779fa8',
+  const contact=landmarkSurface(geo);
+  buildDeck(batch, road, obstacles, { contact, half, lanes: 4, depth, light: 1, fascia: '#a3bec4', girder: '#779fa8',
     girderWidth: .62, paving: beamDeckPaving, edgeOpen: (d) => d < 125 || d > road.length - 70 ||
       (d > 610 && d < 1370) || (d > 5040 && d < 5740) || (d > 6000 && d < 6490) });
   dockPiers(batch, geo, road, piers, depth, { width: 3.75, span: 2.34, cap: 10.7, flair: 3.8, footing: true, color: '#bccacd' });
@@ -298,8 +328,9 @@ export function buildXiangan(batch, geo, lamps, obstacles) {
   }
   lightsOnDeck(batch, road, lamps, { sides: endLights(half), spacing: 51, color: '#ffebcc', lift: 8.75 });
   const approaches = plan.xianganRamps.map((line, i) => ramp(batch, geo, line, road,
-    { width: i === 1 ? 9.3 : 7.5, above: i === 1 ? 4.8 : i >= 3 && i <= 6 ? 3.0 : 1.0, light: 1 }));
-  approaches.push(ramp(batch, geo, plan.xianganAirportBranch, approaches[1], { width: 7.4, light: 1, above: 2.2 }));
+    { contact, width: i === 1 ? 9.3 : 7.5, above: i === 1 ? 4.8 : i >= 3 && i <= 6 ? 3.0 : 1.0, light: 1 }));
+  approaches.push(ramp(batch, geo, plan.xianganAirportBranch, approaches[1], { contact, width: 7.4, light: 1, above: 2.2 }));
+  registerXianganApproaches(geo,approaches);
   return [traffic(road, '翔安大桥车流', [2.65, 6.45, 10.2, 13.9], 23, approaches)];
 }
 

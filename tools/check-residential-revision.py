@@ -13,6 +13,8 @@ import json
 from pathlib import Path
 import runpy
 
+import shapely as s
+
 ground = runpy.run_path(str(Path(__file__).with_name('prepare-residential-grounds.py')))
 root, geo, read = ground['ROOT'], ground['GEO'], ground['read']
 data = root/'tools/data'
@@ -20,6 +22,38 @@ data = root/'tools/data'
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def verified_frontages(config, old, new):
+    # Only back or side walls in the named street-edge edits can move.
+    # Match *both* ends of each ring replacement exactly, including holes.
+    by_shape = {p.normalize().wkb:i for i,p in enumerate(new)}
+    if len(by_shape) != len(new) or len({p.normalize().wkb for p in old}) != len(old):
+        raise ValueError('Ambiguous household footprint')
+    changes = {
+        ground['polygon'](rings).normalize().wkb:
+            [ground['polygon'](part).normalize().wkb for part in parts]
+        for rings, use, parts, cause in read(root/'src/island-housing-adjustments.json')
+        if use == 1 and cause in ('clear', 'street')
+    }
+    retired = old[8846].normalize().wkb
+    if changes.get(retired) != [] or retired in by_shape:
+        raise ValueError('Unverified Dongdu retirement')
+    moved, images = [], []
+    for i, a, b, *_ in ground['revised_fronts'](config['fronts']):
+        shape = old[i].normalize().wkb
+        if shape not in by_shape:
+            # Only a single explicit replacement may inherit a frontage.
+            shape, = changes[shape]
+        j = by_shape[shape]
+        if i != j:
+            moved.append([i,j])
+        if not new[j].boundary.buffer(.008).covers(s.LineString([a,b])):
+            raise ValueError(f'Frontage {i} leaves the revised wall')
+        images.append(j)
+    if len(images) != len(set(images)):
+        raise ValueError('Two addresses resolve to one frontage')
+    return ground['footprint_digest'](new, images), moved
 
 
 def revision(previous, current):
@@ -32,16 +66,9 @@ def revision(previous, current):
     island = ground['polygon']([read(geo/'islands.json')['xiamen']]).buffer(-3)
     old, new = (ground['footprints'](p, island)[1] for p in (previous, current))
     config = ground['residential_input'](links, 'links', source, old)
-    ids = [row[0] for row in config['fronts']]
-    by_shape = {p.normalize().wkb:i for i,p in enumerate(new)}
-    if len(by_shape) != len(new) or len({p.normalize().wkb for p in old}) != len(old):
-        raise ValueError('Ambiguous household footprint')
-    mapped = [by_shape[old[i].normalize().wkb] for i in ids]
-    digest = ground['footprint_digest'](old, ids)
-    if digest != ground['footprint_digest'](new, mapped):
-        raise ValueError('Changed household footprint')
+    digest, moved = verified_frontages(config, old, new)
     return dict(previous=source, current=target, lanes=sha(lanes), links=sha(links),
-                footprints=digest, moved=[[i,j] for i,j in zip(ids,mapped) if i != j])
+                footprints=digest, moved=moved)
 
 
 if __name__ == '__main__':

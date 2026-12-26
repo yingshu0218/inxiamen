@@ -25,6 +25,8 @@ import { applyResidentialBlocks } from './residential-blocks.js';
 import { islandResidencePieces } from './residential/island-profiles.js';
 import { meetsAuthoredFootprint } from './residential/authored-footprints.js';
 import { replacesWorkplaceFootprint } from './island-workplaces.js';
+import { adjustedGroundBodies } from './island-housing.js';
+import { replacesSignature } from './landmark-island-signatures.js';
 import { replacesWinlandFootprint } from './landmark-winland-ifc.js';
 
 const tileSize = 1080;
@@ -83,6 +85,11 @@ export async function buildCity(parent,geo,frame,material,index,buffer,bridgeFoo
     return !reserved(x,z,rings[0]) && !meetsAuthoredFootprint(index,rings,geo);
   });
   function enqueue(b) {
+    const pieces=adjustedGroundBodies(b);
+    if(pieces===undefined)return place(b);
+    for(const rings of pieces)place({...b,rings,correctedResidentialFootprint:true});
+  }
+  function place(b) {
     const ring=b.rings[0];
     const [x,z]=centroid(ring);
     b.x=x;b.z=z;
@@ -109,7 +116,7 @@ export async function buildCity(parent,geo,frame,material,index,buffer,bridgeFoo
     if(retiredOrdinaryBuilding(building))continue;
     if(replacesJinyuanBuilding(building))continue;
     if(replacesWorkplaceFootprint(building))continue;
-    if(replacesWinlandFootprint(building))continue;
+    if(replacesSignature(building) || replacesWinlandFootprint(building))continue;
     const surveyedPieces = lianqianFootprintPieces(building) ?? eastDistrictFootprintPieces(building)
       ?? publicServiceFootprintPieces(building) ?? seaWorldFootprintPieces(building) ??
       dongduNeighborhoodFootprintPieces(building);
