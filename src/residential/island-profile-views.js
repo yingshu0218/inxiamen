@@ -2,6 +2,12 @@ import sites from './island-profile-sources.json' with { type: 'json' };
 
 const views = [
   ...sites,
+  {id:'jinshang-northwest', name:'金尚路北段西侧', district:'湖里区', view:[717,-5512,335]},
+  {id:'jinshang-northeast', name:'金尚路北段东侧', district:'湖里区', view:[890,-5590,179]},
+  {id:'dongdu-east', name:'东渡路东侧', district:'湖里区', view:[-3558,-3193,154]},
+  {id:'lvling-north', name:'吕岭路北侧', district:'湖里区', view:[1458,-1557,263]},
+  {id:'gaoqi-pond', name:'高崎池塘东侧', district:'湖里区', view:[-1890,-7815,208]},
+  {id:'lianqian-south', name:'莲前西路南侧', district:'思明区', view:[48,606,364]},
   {id:'xianyue-south', name:'仙岳路南侧', district:'思明区', view:[-742,-1944,173]},
   {id:'yunding-west', name:'云顶中路西侧', district:'湖里区', view:[2452,-1968,260]},
   {id:'gaoqi-northwest', name:'高崎西北街坊', district:'湖里区', view:[-1562,-7834,207]},

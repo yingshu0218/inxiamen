@@ -90,6 +90,16 @@ def check_paving(source, footprint, corridor, axis, streets):
 
 
 @cache
+def inland_water():
+    # Match the inland-water rings used to exclude paving at pond edges.
+    polygons = []
+    for water in read(GEO/'inland-water.json')['water']:
+        exterior, *holes = [np.reshape(r, (-1, 2)) for r in water['rings']]
+        polygons.append(s.Polygon(exterior, holes).buffer(0))
+    return s.STRtree(polygons)
+
+
+@cache
 def street_index():
     ground = runpy.run_path(str(ROOT/'tools/prepare-residential-grounds.py'))
     roads, walks = ground['street_index']()
@@ -117,6 +127,12 @@ REVIEWED = {
     'gaoqi-northwest': ('2025-03-20', 7, 32, {1: 75}),
     'shapowei-north': ('2025-03-20', 8, 55, {1: 99, 5: 39}),
     'fangzhong-south': ('2025-02-11', 1, 12, {1: 22}),
+    'jinshang-northwest': ('2025-02-11', 16, 47, {1: 136}),
+    'jinshang-northeast': ('2025-02-11', 3, 19, {1: 28}),
+    'dongdu-east': ('2025-03-20', 6, 24, {0: 29, 1: 38}),
+    'lvling-north': ('2025-08-06', 8, 37, {1: 17, 2: 15, 3: 57}),
+    'gaoqi-pond': ('2025-03-20', 8, 30, {1: 77}),
+    'lianqian-south': ('2025-08-06', 6, 24, {1: 21, 3: 7}),
 }
 
 
@@ -168,6 +184,11 @@ def check(source):
     footprint = s.union_all([row[0] for row in homes.values()])
     assert len(footprint.geoms) == len(homes)
     assert not footprint.intersects(corridor) and not footprint.intersects(streets)
+    # A rooftop can project over the bank. Verify the corrected walls and
+    # full alley widths against the same 1.5 m margin as the ground export.
+    for feature in (footprint, corridor):
+        hits = inland_water().query(feature, predicate='dwithin', distance=1.5)
+        assert not len(hits), (name, 'inland water clearance', hits)
     manifest = read(GEO/'city-blocks/manifest.json')
     assert bounds.covers(footprint.union(corridor))
     nearby = [t for t in manifest['tiles'] if bounds.intersects(s.box(*t['bounds']))]
