@@ -37,6 +37,9 @@ def read(path):
 OLD_TOWN = [s.box(*bounds) for bounds in read(GEO/'residential-blocks.json')['protectedOldTownBounds']]
 TRACED = load_villages()
 VILLAGE_PATHS = alley_index(TRACED)
+VILLAGE_WALKS = alley_index(TRACED, 'walk')
+VILLAGE_DRIVES = alley_index(TRACED, 'drive')
+VILLAGE_TRACKS = alley_index(TRACED, 'track')
 # One street can cross a ground tile boundary. Register its clip in each
 # affected cell but emit its lanes and building setbacks only once.
 VILLAGES = defaultdict(list)
@@ -465,7 +468,7 @@ def lane_index(routes, no_pad, links, entries=(), blocks=(), fronts=(), sites=()
     replaced = removed_entries = ()
     if blocks:
         replaced, removed_entries, asphalt = village_access(routes, blocks)
-        paths.extend(VILLAGE_PATHS.geometries)
+        paths.extend(VILLAGE_WALKS.geometries)
     for i,(kind,width,points) in enumerate(routes):
         if i in replaced:
             continue
@@ -520,6 +523,20 @@ def build(tile, size, data, access):
     window = around(box,85)
     (drives,footways,stops,ties,setbacks,bays,joints,fronts,steps,landings,court_paths) = (
         union(clipped(index,window)) for index in access)
+    patches = VILLAGES.get(tile['id'], [])
+    worksite = union([s.Polygon(v['clearedGround']) for v in patches if 'clearedGround' in v])
+    if not worksite.is_empty:
+        # The former housing plots can still supply inferred drives and
+        # footpaths. Only retain traced passages across the cleared area.
+        drives = drives.difference(worksite)
+        footways = footways.difference(worksite).union(union(clipped(VILLAGE_WALKS, worksite)))
+        stops = stops.difference(worksite)
+    surveyed_drives = union(clipped(VILLAGE_DRIVES, window))
+    tracks = union(clipped(VILLAGE_TRACKS, window))
+    if not surveyed_drives.is_empty:
+        drives = drives.union(surveyed_drives)
+    if not tracks.is_empty:
+        footways = footways.union(tracks)
     corridors = union([drives,footways])
     houses = nearby(home,window)
     # Mapped compounds can have a large central garden. For inferred
@@ -534,7 +551,8 @@ def build(tile, size, data, access):
     traced = union(clipped(special,window))
     courts = union([plots.intersection(around(group,36)), hoods.intersection(around(group,11)),
                     clusters,traced,around(corridors,2.1),ties,setbacks])
-    patches = VILLAGES.get(tile['id'], [])
+    if not worksite.is_empty:
+        courts = courts.union(worksite)
     clearings = [v for v in patches if 'openGround' in v]
     clearing = union([s.Polygon(v['openGround']) for v in clearings])
     tree_pockets = [p for v in clearings for p in v['treePockets']]
@@ -554,7 +572,7 @@ def build(tile, size, data, access):
     surveyed_walks = EMPTY
     if patches and old_town:
         town = union(old_town)
-        surveyed_walks = union(clipped(VILLAGE_PATHS, town))
+        surveyed_walks = union(clipped(VILLAGE_WALKS, town))
         surveyed_walks = surveyed_walks.difference(union(obstacles))
     footprints = union(clipped(building,window))
     # Keep 2 cm ground quantisation inside the newly surveyed wall edges.
@@ -613,6 +631,8 @@ def build(tile, size, data, access):
         available = available.union(extension)
     # Grass and scattered trees replace the earlier housing court. Reserve
     # the observed paths and skip the inferred ornamental rims on this land.
+    if not worksite.is_empty:
+        garden = garden.difference(worksite)
     planted = garden
     if not clearing.is_empty:
         planted = garden.difference(clearing)
@@ -635,6 +655,12 @@ def build(tile, size, data, access):
     if not lanes.is_empty or not footways.is_empty:
         lanes = lanes.difference(roads).difference(protection).difference(footprints).intersection(island)
         footways = footways.difference(roads).difference(protection).difference(footprints).difference(lanes).intersection(island)
+    if not tracks.is_empty:
+        # Use the earth finish for observed construction tracks. Intersect
+        # after clipping so road junctions and wall setbacks stay intact.
+        earth = footways.intersection(tracks)
+        terracotta = terracotta.union(earth)
+        footways = footways.difference(earth)
     # Keep surveyed pedestrian paving visible even when the new lane solves
     # upstream miss a gate. The clay tiles keep their previous priority.
     promenade = footways.union(surveyed_walks) if not surveyed_walks.is_empty else footways
@@ -678,8 +704,9 @@ def build(tile, size, data, access):
         coords = np.reshape(edges, (-1, 2, 2))
         runs = s.linestrings(coords * STEP + origin)
         hits, _ = VILLAGE_PATHS.query(runs, predicate='dwithin', distance=.15)
-        if not clearing.is_empty:
-            hits = np.union1d(hits, np.flatnonzero(s.dwithin(runs, clearing, .15)))
+        for area in (clearing, worksite):
+            if not area.is_empty:
+                hits = np.union1d(hits, np.flatnonzero(s.dwithin(runs, area, .15)))
         edges = np.delete(coords, np.unique(hits), axis=0).ravel().tolist()
     return tile['id'],layers,trees,edges,round(available.intersection(box).area),round(garden.intersection(box).area)
 

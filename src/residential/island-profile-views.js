@@ -2,6 +2,14 @@ import sites from './island-profile-sources.json' with { type: 'json' };
 
 const views = [
   ...sites,
+  {id:'yunding-north-west', name:'云顶北路西侧街坊', district:'湖里区', view:[1873,-5882,382]},
+  {id:'chenggong-west', name:'成功大道西侧院落', district:'湖里区', view:[600,-4140,279]},
+  {id:'hubin-middle-south', name:'湖滨中路南段街坊', district:'思明区', view:[-2715,1426,236]},
+  {id:'jiahe-court', name:'嘉禾路两侧院落', district:'湖里区', view:[-990,-3475,222]},
+  {id:'gaoqi-rail-east', name:'高崎铁路东侧', district:'湖里区', view:[-1537,-7294,247]},
+  {id:'qianpu-north', name:'莲前东路北侧前埔街坊', district:'思明区', view:[4828,652,316]},
+  {id:'qianpu-south', name:'莲前东路与文兴东路之间', district:'思明区', view:[4741,1003,295]},
+  {id:'huandao-clearing', name:'环岛东路西侧空地', district:'湖里区', view:[6224,-4063,278]},
   {id:'fanghu-west', name:'枋湖北二路西侧', district:'湖里区', view:[1746,-5110,510]},
   {id:'andou-west', name:'安兜西侧', district:'湖里区', view:[330,-4940,378]},
   {id:'gaoqi-rail-west', name:'高崎铁路西侧', district:'湖里区', view:[-1912,-7298,272]},

@@ -16,7 +16,9 @@ def load_villages():
     return [first, read('andou'), *read('island-villages')]
 
 
-def alley_index(villages):
+def alley_index(villages, kind=None):
+    """Include every corridor for clearance, or one surface class for paving."""
     return STRtree([LineString(row['line']).buffer(row['halfWidth'], quad_segs=3,
                     join_style='mitre', mitre_limit=1.6)
-                    for village in villages for row in village['lanes']])
+                    for village in villages for row in village['lanes']
+                    if kind is None or row.get('kind', 'walk') == kind])

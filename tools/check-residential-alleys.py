@@ -32,7 +32,7 @@ def key(p):
     return p.normalize().wkb
 
 
-def cell_paving(cell, footprint, corridor):
+def cell_paving(cell, footprint, corridor, surfaces):
     name = read(SRC/'grounds-index.json')[cell]
     ident, layers, trees, edges = read(GEO/'residential-grounds'/name)
     assert ident == cell
@@ -47,7 +47,7 @@ def cell_paving(cell, footprint, corridor):
     # including the short end setbacks, so a corner cannot clip an alley.
     runs = s.linestrings(world(edges).reshape(-1, 2, 2))
     assert not s.dwithin(runs, occupied, .135).any(), cell
-    paved = []
+    paved = {}
     for layer, (xy, indices) in enumerate(layers):
         if not indices:
             assert not xy, (cell, layer)
@@ -56,12 +56,12 @@ def cell_paving(cell, footprint, corridor):
         local = mesh[s.intersects(mesh, occupied.envelope)]
         # Newly laid surfaces are trimmed to the walls before grid rounding.
         assert s.area(s.intersection(local, footprint)).sum() < .001, layer
-        if layer in (4, 6):  # street entry and pedestrian paving
-            paved.extend(local)
-    return s.union_all(paved), s.points(world(trees))
+        if layer in surfaces:
+            paved[layer] = s.union_all(local)
+    return paved, s.points(world(trees))
 
 
-def check_paving(source, footprint, corridor, axis, streets):
+def check_paving(source, footprint, corridor, axis, streets, lanes):
     # Test the whole axis against the union, including crossings of tile seams.
     cells = source.get('groundCells', [source['cell']])
     # Each part of a crossing must be supplied by the cell visible there.
@@ -70,7 +70,13 @@ def check_paving(source, footprint, corridor, axis, streets):
         x, z = (int(value) * 1080 for value in key.split('_'))
         boxes.append(s.box(x, z, x + 1080, z + 1080))
     assert len(set(cells)) == len(cells) and s.union_all(boxes).covers(corridor), cells
-    paved, trees = zip(*(cell_paving(cell, footprint, corridor) for cell in cells))
+    # Do not let a pedestrian path hide a broken driveway or count a
+    # courtyard plaza as a track at a site with no surveyed construction.
+    surfaces = {4, 6}
+    if any(row.get('kind') == 'track' for row in lanes):
+        surfaces.add(5)
+    layers, trees = zip(*(cell_paving(cell, footprint, corridor, surfaces) for cell in cells))
+    paved = [s.union_all(list(row.values())) for row in layers]
     for i, points in enumerate(trees):
         for other in trees[:i]:
             a, b = s.STRtree(points).query(other, predicate='dwithin', distance=4.25)
@@ -86,6 +92,22 @@ def check_paving(source, footprint, corridor, axis, streets):
     assert missing.is_empty, (cells, missing.length, missing.bounds)
     coverage = corridor.intersection(surface).area / corridor.area
     assert coverage > .99, coverage
+    for kind, layer in [('drive', 4), ('track', 5)]:
+        rows = [r for r in lanes if r.get('kind') == kind]
+        if not rows:
+            continue
+        lines = s.union_all([s.LineString(r['line']) for r in rows])
+        strips = lane_surface(rows)
+        local = s.union_all([row[layer] for row in layers if layer in row])
+        finish = streets.union(local)
+        gap = lines.difference(finish.buffer(.03))
+        assert gap.is_empty, (cells, kind, gap.length, gap.bounds)
+        assert finish.intersection(strips).area > .99 * strips.area, (cells, kind)
+        if kind == 'drive':
+            # Reaching the sidewalk alone does not provide vehicle access.
+            roads, _, clip = street_index()
+            carriageway = s.union_all(clip(roads, strips.envelope))
+            assert all(g.intersection(carriageway).area > .1 for g in s.get_parts(strips)), cells
     return coverage
 
 
@@ -140,7 +162,34 @@ REVIEWED = {
     'huli-north': ('2025-03-20', 17, 30, {0: 5, 1: 62, 2: 19, 3: 19}),
     'shapowei-west': ('2025-03-20', 14, 24, {1: 22, 5: 76}),
     'jinshang-east-rows': ('2025-08-06', 2, 12, {1: 10}),
+    'yunding-north-west': ('2025-02-11', 6, 41, {1: 27, 2: 97}),
+    'chenggong-west': ('2025-02-11', 9, 22, {1: 19, 2: 17}),
+    'hubin-middle-south': ('2025-03-20', 11, 20, {0: 3, 1: 35}),
+    'jiahe-court': ('2025-03-20', 4, 20, {1: 31}),
+    'gaoqi-rail-east': ('2025-03-20', 6, 23, {1: 22}),
+    'qianpu-north': ('2025-08-06', 75, 16, {1: 34, 2: 12}),
+    'qianpu-south': ('2025-08-06', 76, 11, {0: 3, 1: 21, 3: 2}),
+    'huandao-clearing': ('2025-01-19', 34, 4, {}),
 }
+
+
+# Removed outlines, paved driveways, temporary construction tracks.
+SURFACE_COUNTS = {
+    'huandao-east': (7, 0, 0),
+    'yunding-north-west': (0, 9, 0),
+    'chenggong-west': (0, 5, 0),
+    'hubin-middle-south': (0, 3, 0),
+    'jiahe-court': (0, 3, 0),
+    'gaoqi-rail-east': (0, 7, 0),
+    'qianpu-north': (53, 0, 9),
+    'qianpu-south': (62, 0, 11),
+    'huandao-clearing': (34, 0, 4),
+}
+
+
+def lane_surface(rows):
+    return s.union_all([s.LineString(r['line']).buffer(r['halfWidth'], quad_segs=3,
+                        join_style='mitre', mitre_limit=1.6) for r in rows])
 
 
 def check(source):
@@ -161,8 +210,7 @@ def check(source):
         assert len(lanes) == traces and len(source['corrections']) == inputs
         streets = street_surface(bounds)
     axis = s.union_all([s.LineString(row['line']) for row in lanes])
-    corridor = s.union_all([s.LineString(r['line']).buffer(r['halfWidth'], quad_segs=3,
-                           join_style='mitre', mitre_limit=1.6) for r in lanes])
+    corridor = lane_surface(lanes)
     assert corridor.is_valid
     if name == 'xiaodongshan':
         gate = s.LineString(source['replacesInferredDrives']['gate'])
@@ -186,7 +234,12 @@ def check(source):
             assert p.is_valid and p.area > 35 and key(p) not in homes
             homes[key(p)] = p, tone, correction.get('use', 1)
     retired = sum(bool(c.get('retire')) for c in source['corrections'])
-    assert retired == (7 if name == 'huandao-east' else 0)
+    counts = Counter(r.get('kind', 'walk') for r in lanes)
+    assert counts.keys() <= {'drive', 'track', 'walk'}, name
+    assert (retired, counts['drive'], counts['track']) == SURFACE_COUNTS.get(name, (0, 0, 0)), name
+    if counts['track']:
+        site = s.Polygon(source['clearedGround'])
+        assert site.is_valid and bounds.covers(site), name
     assert Counter(row[2] for row in homes.values()) == expected
     footprint = s.union_all([row[0] for row in homes.values()])
     assert len(footprint.geoms) == len(homes)
@@ -219,9 +272,9 @@ def check(source):
                 elif not body.get('base'):
                     assert not p.intersects(footprint), (name, level, p.bounds)
         assert seen == Counter(homes.keys()), level
-    coverage = check_paving(source, footprint, corridor, axis, streets)
+    coverage = check_paving(source, footprint, corridor, axis, streets, lanes)
     print(json.dumps(dict(sample=name, revision=manifest['revision'], originalInputs=len(originals),
-          buildings=len(homes), laneTraces=len(lanes), lengthM=round(axis.length, 1),
+          buildings=len(homes), retired=retired, laneTraces=len(lanes), surfaces=counts, lengthM=round(axis.length, 1),
           pavedPercent=round(100*coverage, 2)), indent=2))
 
 
