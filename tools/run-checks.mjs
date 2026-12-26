@@ -10,7 +10,7 @@ import {build, preview} from 'vite';
 const core = ['full-descent','air-observers','page-renderer','budget','celestial-clock',
   'city-blocks','island-road-network','huandao'];
 const http = ['city-block-abort','city-block-http','city-provider-http'];
-const regression = [...core,'air-traffic','air-traffic-clearance','airport-flight-motion',
+const regression = [...core,'island-crossings','air-traffic','air-traffic-clearance','airport-flight-motion',
   'aircraft-lights','dreamliner','public-transport','scene-weather','orbit-cloud-history','gulangyu-neicuoao',
   'jinyuan-street','nanhu-neighborhood','yunhai-trail','xiangan-approach','street-transects',
   'spatial-stream','residential-roofs','venue-signs','streamed-approach',...http].map(name=>'check-'+name+'.mjs');

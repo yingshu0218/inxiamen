@@ -1,6 +1,6 @@
 // Regenerate after changing street alignments, terrain grading or shoreline clipping.
-import {readFileSync,writeFileSync,mkdirSync,renameSync} from 'node:fs';
-import {gzipSync} from 'node:zlib';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,renameSync} from 'node:fs';
+import {gzipSync,gunzipSync} from 'node:zlib';
 import {createHash} from 'node:crypto';
 import {openWorld} from './streaming-headless-world.mjs';
 const world=await openWorld(process.cwd(),false);
@@ -41,6 +41,8 @@ try {
   function save(stem,data){
     const hash=createHash('sha256').update(data).digest('hex').slice(0,12);
     const name=stem+'-'+hash+'.gz';
+    // Different zlib releases may compress the same content differently.
+    if(existsSync(root+name) && gunzipSync(readFileSync(root+name)).equals(data))return name;
     const temp=root+name+'.'+process.pid+'.pending';
     writeFileSync(temp,gzipSync(data,{level:9}));renameSync(temp,root+name);return name;
   }

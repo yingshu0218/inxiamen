@@ -1,5 +1,6 @@
 // Physical carriageway metadata shared by the street renderer and routed traffic.
 import survey from './island-road-survey.json' with { type: 'json' };
+import crossingEdits from './island-crossing-edits.json' with { type: 'json' };
 import { survey as coast } from './coast/layout.js';
 import { wuyuanLanes } from './coast/wuyuan-layout.js';
 import north from './coast/north.json' with { type: 'json' };
@@ -30,16 +31,25 @@ for (const way of islandWays) {
   }
 }
 
+// Exact surface-tile fragments only. Do not mask an overpass or new survey
+// because it happens to be near a pedestrian crossing in plan view.
+const crossingStarts = new Set(crossingEdits.map(([row])=>row[3]));
+const crossingClips = new Map(crossingEdits.map(([row,keep])=>[row.join(','),keep]));
 export function islandStreetRecords(records) {
   const changed = new Map(survey.tileChanges.map(([index,signature,fragments])=>[index,{signature,fragments}]));
   const result = [];
+  function append(row) {
+    const clips = crossingStarts.has(row[3]) && crossingClips.get(row.join(','));
+    if (!clips) result.push(row);
+    else for (const flat of clips) result.push([...row.slice(0,3),...flat]);
+  }
   for (const [index,record] of records.entries()) {
     const edit=changed.get(index);
     if (!edit || ![...record.slice(0,5),...record.slice(-2),record.length].every((v,i)=>v===edit.signature[i])) {
-      result.push(record);
+      append(record);
       continue;
     }
-    for (const flat of edit.fragments) result.push([...record.slice(0,3),...flat]);
+    for (const flat of edit.fragments) append([...record.slice(0,3),...flat]);
   }
   for (const way of [...islandWays.map(withNeighborhoodJoins), ...neighborhoodWays]) {
     if (coastalWayIds.has(way.id) || frontages.has(way.id) || way.name==='五缘大桥') continue;
@@ -213,7 +223,7 @@ export function groundJunctions(records) {
       hull.pop();return hull;
     };
     const ring=[...chain(points),...chain(points.toReversed())];
-    if(ring.length>=3)rings.push({x,z,ring,bank:bridgeLandings.has(id)});
+    if(ring.length>=3)rings.push({id,x,z,ring,bank:bridgeLandings.has(id)});
   }
   return rings;
 }

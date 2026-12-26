@@ -7,6 +7,7 @@ import { replacesLinhaiFootway } from './parks/linhai/layout.js';
 import { replacesNanhuFootway } from './parks/nanhu/layout.js';
 import { replacesExpoStreet } from './parks/yuanbo-ground/layout.js';
 import emergencyAlignments from './emergency-road-alignments.json' with {type:'json'};
+import { addStreetCrossings, streetCrossings } from './island-crossings.js';
 import { registerPavement } from './road-pavement.js';
 import { neighborhoodStreetFragments } from './neighborhood-roads.js';
 import { addNeighborhoodStreetDetails } from './neighborhood-road-detail.js';
@@ -140,12 +141,14 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
   const junctions=yield* streetJunctions(records,geo,options.cooperative);
   for (const [x,z] of options.groundEnds ?? []) junctions.set(x+','+z,geo.heightAt(x,z));
   const vegetation = options.vegetation ?? roadVegetationMask(geo);
+  const crossings = options.visualOnly ? null : streetCrossings(records);
   const sectors = new Map(),mastSites=[];
   const sidewalkSectors = new Map();
   for(const sourceRecord of records)for(const record of neighborhoodStreetFragments(sourceRecord)) {
     yield;
     const [kind, flags, layer, ...source]=record;
     const way=record.way;
+    const replaced = way && crossings?.cuts.get(way.id);
     const legacyHubinLane=isLegacyHubinLane(record);
     if (replacesWucunFootbridge(record) || replacedStageFootway(record)) continue;
     if (replacesJinbangFootbridge(kind,flags,source) || replacesTalentFootbridge(kind,flags,layer,source)) continue;
@@ -323,7 +326,10 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         xianyueBridgeSection(batch,xianyueDesign,way,prev,road,options.furniture ? 'deck' : 'all');
         options.furniture?.(way,prev,road);
       }
-      if (prev) {
+      if (prev && !replaced?.some(([a,b]) => {
+        const mid = (station+prev.station)/2;
+        return mid > a && mid < b;
+      })) {
         const top = (corners, color, style, seed, uv) => {
           if(!bridge && (road.endApron || prev.endApron)){
             batch.top(corners,color,style,seed,uv);
@@ -333,8 +339,13 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         };
         if (kind >= 2) {
           // Share the asphalt edges with the shoulders, including on sloping ground.
-          top([prev.lo, prev.a, road.a, road.lo], '#aeaa99');
-          top([prev.b, prev.hi, road.hi, road.b], '#aeaa99');
+          // At a skewed merge the first shared edge is still running
+          // pavement. A conventional shoulder here cuts across the outer lane.
+          const merge = replaced?.some(([a,b]) => Math.abs(station-a)<.001 || Math.abs(prev.station-b)<.001)
+            && crossings.merges.get(way.id);
+          const shoulder = side => merge === side ? ['#686e70',litSurface.streetAsphalt] : ['#aeaa99'];
+          top([prev.lo, prev.a, road.a, road.lo], ...shoulder(-1));
+          top([prev.b, prev.hi, road.hi, road.b], ...shoulder(1));
           // Metres along the centreline keep dash and light spacing continuous through bends.
           const uv=[[-1,prev.station],[1,prev.station],[1,station],[-1,station]];
           if (singleLane) {
@@ -344,7 +355,8 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           } else {
             const unmarked=!bridge && insideQianpuJunction((prev.p[0]+p[0])/2,(prev.p[1]+p[1])/2);
             const style=unmarked ? litSurface.streetAsphalt : ledSide ? litSurface.lianqianLED : litSurface.avenue;
-            top([prev.a, prev.b, road.b, road.a], shade, style, way ? 100 + way.lanes[1]*10 + way.lanes[0] : kind, uv);
+            const asphalt = way && !bridge && !way.neighborhood ? '#686e70' : shade;
+            top([prev.a, prev.b, road.b, road.a], asphalt, style, way ? 100 + way.lanes[1]*10 + way.lanes[0] : kind, uv);
           }
         } else if (sidewalk) {
           const [color, pattern] = mappedSidewalkFinish(sidewalk.surface);
@@ -387,9 +399,9 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     if (frontageSections.length > 1) buildStreetFrontage(parent, geo, material, frontage, frontageSections);
     if (sidewalkLength > 0) sidewalkSector.ways.push([sidewalk.osm, sidewalkLength]);
   }
-  for(const {x,z,ring,bank} of groundJunctions(records)){
+  for(const {id,x,z,ring,bank} of groundJunctions(records)){
     yield;
-    if(insideQianpuJunction(x,z))continue;
+    if(crossings?.nodes.has(id) || insideQianpuJunction(x,z))continue;
     if(!bank && ring.some(p=>mainlandRoadWater(geo,...p)))continue;
     const key=Math.floor(x/2900)+','+Math.floor(z/2900);
     if(!sectors.has(key))sectors.set(key,new MeshBatch());
@@ -420,6 +432,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     }
   }
   yield;
+  if(crossings) addStreetCrossings(parent,geo,material,crossings.active,vegetation.add);
   if(records.some(r=>r.way?.id===1353914881))addQianpuJunction(parent,geo,material,vegetation.add);
   if(records.some(r=>r.way?.id===1347296156))addGuanriMedianOpening(parent,geo,material);
   if(records.some(r=>r.way?.id===128826851 && r.way.neighborhood))addNeighborhoodStreetDetails(parent,geo,material);

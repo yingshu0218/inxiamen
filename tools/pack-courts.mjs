@@ -1,6 +1,6 @@
 import {openWorld} from './streaming-headless-world.mjs';
 import {storeCourt,prepareCourtCatalog} from './court-output.mjs';
-import {statSync,mkdirSync,readFileSync as read} from 'node:fs';
+import {existsSync,statSync,mkdirSync,readFileSync as read} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
@@ -11,6 +11,7 @@ import terrain from '../src/streaming/terrain-base.json' with {type:'json'};
 const root='public/geo/court-mesh/',audit=process.argv.includes('--check');
 const catalog={roads:streets.file,terrain:terrain.url,files:{}};
 const manifest='src/streaming/court-base.json';
+const existing=existsSync(manifest)?JSON.parse(read(manifest)).files:{};
 const saveCatalog=audit?null:prepareCourtCatalog(manifest);
 const output={created:0,reused:0};
 if(!audit)mkdirSync(root,{recursive:true});
@@ -81,7 +82,12 @@ try{
       const json=Buffer.from(JSON.stringify({version:2,source,name:surface.name,grove:grove?.name,count,indices,trees,sphere,bytes}));
       const prefix=Buffer.alloc((json.length+7)&~3,32);
       prefix.writeUInt32LE(prefix.length-4);json.copy(prefix,4);
-      const packed=gzipSync(Buffer.concat([prefix,...blocks]),{level:5});
+      // A packet produced by another zlib version can have a different
+      // compressed digest. Reuse it only for a byte-identical decoded mesh.
+      const raw=Buffer.concat([prefix,...blocks]);
+      const previous=existing[source];
+      const saved=previous && existsSync(root+previous) ? read(root+previous) : null;
+      const packed=saved && gunzipSync(saved).equals(raw) ? saved : gzipSync(raw,{level:5});
       const file=tile.id+'-'+createHash('sha256').update(packed).digest('hex').slice(0,12)+'.gz';
       const plain=gunzipSync(packed);
       const buffer=plain.buffer.slice(plain.byteOffset,plain.byteOffset+plain.length);

@@ -207,6 +207,18 @@ def bake(directory):
                     fragments.append([v for p in LineString(line).simplify(.04).coords for v in p])
             changes.append([idx,[*r[:5],*r[-2:],len(r)],fragments])
     ids={r['id'] for r in output}
+    # Refit the two Hubin South slip mouths after matching the source tile
+    # centre lines. Keep their shared nodes and indices (see roads-01).
+    for way in output:
+        for i, node in way['joins']:
+            if node == 1425909453:
+                way['points'][i] = (-3865.8, 941.9)
+            if node == 1223210875:
+                way['points'][i] = (-2912.7, 721.0)
+        if way['id'] == 129196603:
+            assert len(way['points']) == 6 and len(way['joins']) == 2
+            way['points'][1:-1] = [(-2925.5, 702.5), (-2927.0, 690.0),
+                                   (-2924.0, 681.0), (-2914.0, 670.5)]
     result={'ways':output,'restrictions':[v for v in restrictions.values() if v[1] in ids and v[2] in ids],
             'tileChanges':changes}
     (ROOT/'src/island-road-survey.json').write_text(json.dumps(result,ensure_ascii=False,separators=(',',':'))+'\n')

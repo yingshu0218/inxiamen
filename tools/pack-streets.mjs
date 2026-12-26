@@ -8,7 +8,8 @@ try{
   const {createScenery,prepareScenery}=await load('src/scenery.js');
   const {unpackStreetBase}=await load('src/streaming/street-base.js');
   const {pavementHeightAt}=await load('src/road-pavement.js');
-  const {LampBatch}=await load('src/scenery-mesh.js');
+  const {LampBatch,ObstacleIndex}=await load('src/scenery-mesh.js');
+  const {buildLandmarks}=await load('src/scenery-landmarks.js');
   function bake({meshes,lamps,lightStart,corners,barriers,manifest,geo,material}){
     let size=0;
     const blocks=[];
@@ -37,7 +38,11 @@ try{
     prefix.writeUInt32LE(prefix.length-4);
     json.copy(prefix,4);
     const bytes=Buffer.concat([prefix,...blocks]);
-    const loaded=new three.Group(),lights=new LampBatch(),deck={};
+    // The source geography already has landmark wheel surfaces (e.g. Hubin
+    // North). Seed the same independent decks before loading the packet,
+    // otherwise a shared shoulder probes different levels in the two scenes.
+    const loaded=new three.Group(),lights=new LampBatch(),deck=Object.create(geo);
+    buildLandmarks(new three.Group(),deck,material,new LampBatch(),new ObstacleIndex(),[],material,[]);
     let quads=0,sections=0;
     unpackStreetBase(bytes,manifest.core,{group:loaded,material,lamps:lights,geo:deck,
       vegetation:{seedCore(data){for(const n of data)assert.equal(n,corners[quads++]);}},
@@ -56,7 +61,10 @@ try{
       for(let j=0;j<pos.count;j+=43){
         const x=pos.getX(j),z=pos.getZ(j),y=pos.getY(j);
         const h=pavementHeightAt(deck,x,z,y);
-        if(h!==null){assert(Math.abs(h-pavementHeightAt(geo,x,z,y))<.001);samples++;}
+        const live=pavementHeightAt(geo,x,z,y);
+        if(h===null && live===null)continue;
+        assert(h!==null && live!==null && Math.abs(h-live)<.001,JSON.stringify({name:m.name,j,x,y,z,h,live}));
+        samples++;
       }
     }
     assert(samples>1000);

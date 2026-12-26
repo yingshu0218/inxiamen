@@ -843,11 +843,15 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float marker=1.-smoothstep(.014-width,.014+width,abs(abs(surfaceUV.x)-.51));
         float dash=lightLine(surfaceUV.y/12.,.18);
         if(seed>=100.){
-          float reverse=floor((seed-100.)/10.);
-          float count=reverse+mod(seed-100.,10.);
+          // Lane counts are integer metadata. Do not lose the centre line
+          // when an interpolator returns e.g. 121.99999 for a 2+2 street.
+          float code=floor(seed+.5)-100.;
+          float reverse=floor(code/10.);
+          float count=reverse+mod(code,10.);
+          dash=lightLine(surfaceUV.y/9.,1./6.);
           float lane=(surfaceUV.x+1.)*.5*count;
           float aa=max(.004,fwidth(lane)*.6);
-          marker=(1.-smoothstep(.018-aa,.018+aa,abs(lane-floor(lane+.5))))*
+          marker=(1.-smoothstep(.022-aa,.022+aa,abs(lane-floor(lane+.5))))*
                  step(.5,lane)*step(lane,count-.5);
           centre=(1.-smoothstep(.023-aa,.023+aa,abs(lane-reverse)))*step(.5,reverse);
           float markVisibility=1.-smoothstep(.18,.65,fwidth(lane));
@@ -855,7 +859,8 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
           centre*=markVisibility;
         }
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.48,.28),.56*centre*step(2.5,seed));
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.67,.65,.55),.66*dash*marker*step(3.5,seed));
+        vec3 lanePaint=seed>=100.?vec3(.73,.74,.68):vec3(.67,.65,.55);
+        diffuseColor.rgb=mix(diffuseColor.rgb,lanePaint,.66*dash*marker*step(3.5,seed));
         float pool=pow(.5+.5*cos(surfaceUV.y*.143),2.);
         float stripes=clamp(.65*centre*step(2.5,seed)+dash*marker*step(3.5,seed),0.,1.);
         accent=(vec3(.068,.047,.027)*(.28+.42*pool)
