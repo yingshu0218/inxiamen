@@ -21,15 +21,15 @@ for (const village of [xiaodongshan, andou, ...villages]) {
 }
 
 // undefined keeps the incoming ordinary body, an empty array removes a verified
-// duplicate, and replacement arrays keep a separate piece on each side of an alley.
+// duplicate or a cleared footprint. Replacements retain the observed roof gaps.
 export function islandResidencePieces(building) {
   if (building.base || building.lot || building.surveyedVolume ||
       building.reviewedDistrict || building.neicuoaoRoof || building.streetFrontage) return;
   const outer = building.rings[0];
   const local = footprintsByCorner.get(outer[firstCorner(outer)].join(','));
   const entry = local?.get(shapeKey(building.rings));
-  // Keep explicitly traced commercial parcels in Andou and Weili under
-  // their original use. Exclude unrelated non-residential buildings.
+  // Only an explicit, matching use may amend a non-residential parcel
+  // inside a traced block. Each piece keeps the original classification.
   if (!entry || (entry.use != null ? building.use !== entry.use
       : building.use && building.use !== 1)) return;
   if (entry.retire) return [];

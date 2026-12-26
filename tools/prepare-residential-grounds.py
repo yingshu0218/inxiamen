@@ -21,6 +21,8 @@ import numpy as np
 import shapely as s
 from shapely.ops import substring
 
+from residential_alleys import alley_index, load_villages
+
 ROOT = Path(__file__).resolve().parents[1]
 GEO = ROOT/'public/geo'
 SRC = ROOT/'src'
@@ -32,11 +34,16 @@ def read(path):
     return json.loads(Path(path).read_bytes())
 
 
-XIAODONGSHAN = read(SRC/'residential/xiaodongshan.json')
-TRACED = [read(SRC/'residential/andou.json'), *read(SRC/'residential/island-villages.json')]
-VILLAGES = {v['cell']: v for v in (XIAODONGSHAN, *TRACED)}
-if len(VILLAGES) != len(TRACED) + 1:
-    raise ValueError('Multiple village patches in one cell require a shared clipping region')
+TRACED = load_villages()
+VILLAGE_PATHS = alley_index(TRACED)
+# One street can cross a ground tile boundary. Register its clip in each
+# affected cell but emit its lanes and building setbacks only once.
+VILLAGES = {}
+for record in TRACED:
+    for cell in record.get('groundCells', [record['cell']]):
+        if cell in VILLAGES:
+            raise ValueError('Multiple village patches in one cell require a shared clipping region')
+        VILLAGES[cell] = record
 
 
 def polygon(rings):
@@ -432,41 +439,35 @@ def doorstep(front):
     return strip, strip, landing
 
 
-def village_paths(record):
-    if 'lanes' in record:
-        lanes = record['lanes']
-    else:
-        sample = next(row for row in read(SRC/'residential/island-profile-sources.json')
-                      if row['id'] == record['sample'])
-        lanes = sample['lanes'] + record['additionalLanes']
-    return [s.LineString(row['line']).buffer(row['halfWidth'], quad_segs=3,
-            join_style='mitre', mitre_limit=1.6) for row in lanes]
-
-
-VILLAGE_PATHS = {cell: s.STRtree(village_paths(v)) for cell, v in VILLAGES.items()}
-
-
 def village_access(routes, blocks):
-    """Replace only the inferred drives of the reviewed parcel, keeping its street entry."""
-    record = XIAODONGSHAN
-    gate = record['replacesInferredDrives']
-    block = next(b for b in blocks if b['id'] == gate['block'])
-    indices = range(block['first'], block['first'] + block['count'])
-    if (block['centre'] != gate['centre'] or block.get('frontage')
-            or any(routes[i][0] != 'drive' for i in indices)
-            or routes[block['first']][2][:2] != gate['gate'][:2]):
-        raise ValueError('Recheck the inferred routes and street entry in Xiaodongshan')
-    paths = [path for tree in VILLAGE_PATHS.values() for path in tree.geometries]
-    entry = s.LineString(gate['gate']).buffer(routes[block['first']][1]/2, quad_segs=3)
-    return indices, entry, paths
+    """Replace inferred drives and retain only explicitly confirmed street entries."""
+    replaced, retained, entries = set(), set(), []
+    for record in TRACED:
+        spec = record.get('replacesInferredDrives')
+        if not spec:
+            continue
+        block = next(b for b in blocks if b['id'] == spec['block'])
+        start, count = block['first'], block['count']
+        indices = range(start, start + count)
+        gate = spec.get('gate')
+        if (block['centre'] != spec['centre'] or block.get('frontage')
+                or start != spec.get('first', start) or count != spec.get('count', count)
+                or any(routes[i][0] != 'drive' for i in indices)
+                or (gate and routes[start][2][:2] != gate[:2])):
+            raise ValueError('Recheck inferred drives in ' + record['sample'])
+        replaced.update(indices)
+        if gate:
+            retained.add(start)
+            entries.append(s.LineString(gate).buffer(routes[start][1]/2, quad_segs=3))
+    return replaced, replaced - retained, entries
 
 
 def lane_index(routes, no_pad, links, entries=(), blocks=(), fronts=(), sites=()):
     asphalt, paths, aprons, heads = [], [], [], []
-    replaced = ()
+    replaced = removed_entries = ()
     if blocks:
-        replaced, entry, paths = village_access(routes, blocks)
-        asphalt.append(entry)
+        replaced, removed_entries, asphalt = village_access(routes, blocks)
+        paths.extend(VILLAGE_PATHS.geometries)
     for i,(kind,width,points) in enumerate(routes):
         if i in replaced:
             continue
@@ -489,7 +490,7 @@ def lane_index(routes, no_pad, links, entries=(), blocks=(), fronts=(), sites=()
         aprons.append(pad.buffer(width/2+1.4,quad_segs=2))
     # Keep entry flares in the asphalt sheet, not on top of it. Add them
     # after classifying dead ends so they cannot suppress a landing.
-    asphalt.extend(s.Polygon(points) for _,points in entries)
+    asphalt.extend(s.Polygon(points) for route,points in entries if route not in removed_entries)
     ties = [s.LineString(points).buffer(.9,quad_segs=2) for points in links]
     courts,bays,joints = street_frontages(routes,blocks)
     plots,walks,landings,court_paths = [],[],[],[]
@@ -535,6 +536,10 @@ def build(tile, size, data, access):
     traced = union(clipped(special,window))
     courts = union([plots.intersection(around(group,36)), hoods.intersection(around(group,11)),
                     clusters,traced,around(corridors,2.1),ties,setbacks])
+    patch = VILLAGES.get(tile['id'], {})
+    clearing = s.Polygon(patch['openGround']) if 'openGround' in patch else EMPTY
+    if not clearing.is_empty:
+        courts = courts.union(clearing)
     if not courts.intersects(box) and not fronts.intersects(box):
         return None
     roads = union(clipped(street,window))
@@ -543,11 +548,11 @@ def build(tile, size, data, access):
     protection = s.union_all(clipped(fixed,window),grid_size=.005).buffer(0)
     footprints = union(clipped(building,window))
     # Keep 2 cm ground quantisation inside the newly surveyed wall edges.
-    for village in VILLAGES.values():
+    for village in TRACED:
         if not box.intersects(s.box(*village['reviewBounds'])):
             continue
         walls = [around(polygon(rings), .03) for row in village['corrections']
-                 for rings in row['replacement']]
+                 for rings in row.get('replacement', [])]
         footprints = footprints.union(union(walls))
     network = union([roads,lanes,footways]).buffer(0)
     # Carry the sidewalk across the gap between a set-back lot and the kerb.
@@ -594,6 +599,13 @@ def build(tile, size, data, access):
         plazas = plazas.union(landings)
         garden = garden.union(extra_beds).difference(steps).difference(court_paths)
         available = available.union(extension)
+    # Grass and scattered trees replace the earlier housing court. Reserve
+    # the observed paths and skip the inferred ornamental rims on this land.
+    planted = garden
+    if not clearing.is_empty:
+        planted = garden.difference(clearing)
+        grass = available.intersection(clearing)
+        garden = planted.union(grass)
     path = available.difference(garden)
     # Cut the apron out of the other finishes. A separate coplanar ribbon
     # or a decal on the street would shimmer at oblique camera angles.
@@ -618,6 +630,11 @@ def build(tile, size, data, access):
         promenade = union([footways,inner.buffer(0).intersection(walks)])
         inner = inner.difference(walks)
     border_planting = around(network,7.8).union(around(footprints,5.6))
+    if not clearing.is_empty:
+        # Shade the grass around the visible stands of trees.
+        pockets = s.union_all(s.buffer(s.points(patch['treePockets']), 7.5, quad_segs=3))
+        shade = pockets.buffer(3, quad_segs=2).buffer(-3, quad_segs=2).simplify(.4)
+        border_planting = border_planting.difference(clearing).union(shade.intersection(clearing))
     garden_front = garden.intersection(border_planting)
     garden_back = garden.difference(border_planting)
     outlines = [inner,sidewalk,garden_back,garden_front,lanes,terracotta,promenade,stops]
@@ -629,13 +646,28 @@ def build(tile, size, data, access):
     if not any(indices for coords,indices in layers):
         return None
     keep_clear = union([bays,steps,court_paths]) if not fronts.is_empty else bays
-    trees,edges = planting(garden,around(network,8.5),origin,size,clearance,keep_clear)
-    if edges and tile['id'] in VILLAGE_PATHS:
+    trees,edges = planting(planted,around(network,8.5),origin,size,clearance,keep_clear)
+    if not clearing.is_empty:
+        inset = grass.buffer(-1.35)
+        seen = [np.asarray(p) * STEP + origin for p in trees]
+        for xy in patch['treePockets']:
+            point = s.Point(xy)
+            if not inset.contains(point) or not box.contains(point):
+                continue
+            if clearance.query(point, predicate='dwithin', distance=.57).size:
+                continue
+            if seen and np.min(np.linalg.norm(np.asarray(seen) - xy, axis=1)) < 4.3:
+                continue
+            seen.append(np.asarray(xy))
+            trees.append(np.rint((np.asarray(xy)-origin)/STEP).astype(int).tolist())
+    if edges and patch:
         # The rendered stone extends 13.5 cm to either side of the line.
         # Check the quantised packet, with 1.5 cm for grid rounding.
         coords = np.reshape(edges, (-1, 2, 2))
         runs = s.linestrings(coords * STEP + origin)
-        hits, _ = VILLAGE_PATHS[tile['id']].query(runs, predicate='dwithin', distance=.15)
+        hits, _ = VILLAGE_PATHS.query(runs, predicate='dwithin', distance=.15)
+        if not clearing.is_empty:
+            hits = np.union1d(hits, np.flatnonzero(s.dwithin(runs, clearing, .15)))
         edges = np.delete(coords, np.unique(hits), axis=0).ravel().tolist()
     return tile['id'],layers,trees,edges,round(available.intersection(box).area),round(garden.intersection(box).area)
 
@@ -759,14 +791,18 @@ def main():
     if args.village_base:
         tiles = {t['id']: t for t in manifest['tiles']}
         size = manifest['cellMeters']
-        for base in args.village_base:
-            cell = json.loads(gzip.decompress(base.read_bytes()))[0]
+        # Match the full export's tree spacing across the Gaoqi seam, even
+        # when the two input packets are passed in reverse order.
+        boundary_trees = defaultdict(list)
+        packets = {json.loads(gzip.decompress(base.read_bytes()))[0]: base
+                   for base in args.village_base}
+        for cell, base in sorted(packets.items(), key=lambda pair: tiles[pair[0]]['grid']):
             if cell not in VILLAGES:
                 raise ValueError(f'No reviewed village for ground packet {cell}')
             tile = tiles[cell]
             current = build(tile, size, data, access)
             patch = village_patch(base, current, np.multiply(tile['grid'], size))
-            key, name, _ = save(patch, size, defaultdict(list), args.dest)
+            key, name, _ = save(patch, size, boundary_trees, args.dest)
             print(key, name, flush=True)
         return
     index,metrics,extents = {},[],{}

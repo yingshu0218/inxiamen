@@ -32,7 +32,7 @@ def key(p):
     return p.normalize().wkb
 
 
-def check_paving(cell, footprint, corridor, axis, streets):
+def cell_paving(cell, footprint, corridor):
     name = read(SRC/'grounds-index.json')[cell]
     ident, layers, trees, edges = read(GEO/'residential-grounds'/name)
     assert ident == cell
@@ -58,10 +58,20 @@ def check_paving(cell, footprint, corridor, axis, streets):
         assert s.area(s.intersection(local, footprint)).sum() < .001, layer
         if layer in (4, 6):  # street entry and pedestrian paving
             paved.extend(local)
-    # At a street entrance the existing road mesh takes over from the paving.
-    surface = s.union_all(paved).union(streets)
+    return s.union_all(paved), s.points(world(trees))
+
+
+def check_paving(source, footprint, corridor, axis, streets):
+    # Test the whole axis against the union, including crossings of tile seams.
+    cells = source.get('groundCells', [source['cell']])
+    paved, trees = zip(*(cell_paving(cell, footprint, corridor) for cell in cells))
+    for i, points in enumerate(trees):
+        for other in trees[:i]:
+            a, b = s.STRtree(points).query(other, predicate='dwithin', distance=4.25)
+            assert (s.distance(other[a], points[b]) >= 4.25).all(), cells
+    surface = s.union_all([streets, *paved])
     missing = axis.difference(surface.buffer(.03))
-    assert missing.is_empty, (cell, missing.length, missing.bounds)
+    assert missing.is_empty, (cells, missing.length, missing.bounds)
     coverage = corridor.intersection(surface).area / corridor.area
     assert coverage > .99, coverage
     return coverage
@@ -86,6 +96,10 @@ REVIEWED = {
     'xinglong-west': ('2025-03-20', 2, 15, {1: 80}),
     'weili': ('2025-02-11', 5, 27, {1: 59, 2: 29}),
     'jinhu': ('2025-01-19', 14, 34, {1: 187}),
+    'jiahe-west': ('2025-03-20', 14, 81, {1: 134, 3: 43}),
+    'fanghu-north': ('2025-02-11', 6, 39, {1: 96}),
+    'gaoqi-north': ('2025-03-20', 5, 19, {1: 51}),
+    'huandao-east': ('2025-01-19', 9, 9, {1: 2}),
 }
 
 
@@ -124,10 +138,15 @@ def check(source):
         raw = key(shape(correction['rings']))
         assert raw not in originals
         originals.add(raw)
+        if correction.get('retire'):
+            assert 'replacement' not in correction and 'roofTones' not in correction
+            continue
         for rings, tone in zip(correction['replacement'], correction['roofTones'], strict=True):
             p = shape(rings)
             assert p.is_valid and p.area > 35 and key(p) not in homes
             homes[key(p)] = p, tone, correction.get('use', 1)
+    retired = sum(bool(c.get('retire')) for c in source['corrections'])
+    assert retired == (7 if name == 'huandao-east' else 0)
     assert Counter(row[2] for row in homes.values()) == expected
     footprint = s.union_all([row[0] for row in homes.values()])
     assert len(footprint.geoms) == len(homes)
@@ -155,7 +174,7 @@ def check(source):
                 elif not body.get('base'):
                     assert not p.intersects(footprint), (name, level, p.bounds)
         assert seen == Counter(homes.keys()), level
-    coverage = check_paving(source['cell'], footprint, corridor, axis, streets)
+    coverage = check_paving(source, footprint, corridor, axis, streets)
     print(json.dumps(dict(sample=name, revision=manifest['revision'], originalInputs=len(originals),
           buildings=len(homes), laneTraces=len(lanes), lengthM=round(axis.length, 1),
           pavedPercent=round(100*coverage, 2)), indent=2))

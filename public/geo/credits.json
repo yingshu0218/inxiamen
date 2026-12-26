@@ -3,6 +3,19 @@
   "area": "以北纬 24.48°、东经 118.125° 为原点。核心场景覆盖 38 × 32 千米，客机进场的远景覆盖 84 × 67.5 千米。",
   "sources": [
     {
+      "layer": "嘉禾路西侧、枋湖北二路南侧、高崎北侧街坊及环岛东路辅路东侧的楼脚和步行通道",
+      "credit": "Esri World Imagery · Vantor Vivid Advanced 影像对照",
+      "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0",
+      "coverage": "项目原点东经 118.125°、北纬 24.48°，坐标单位为米。复核框按西、北、东、南排列，向东和向南为正。",
+      "areas": [
+        {"name":"嘉禾路西侧","bounds":[-1478,-3595,-1075,-3301],"scene":"LG04","imageryOriginalDate":"2025-03-20"},
+        {"name":"枋湖北二路南侧","bounds":[1860,-4767,2157,-4515],"scene":"LG01","imageryOriginalDate":"2025-02-11"},
+        {"name":"高崎北侧街坊","bounds":[-914,-7680,-721,-7477],"scene":"LG04","imageryOriginalDate":"2025-03-20"},
+        {"name":"环岛东路辅路东侧","bounds":[5775,-4305,6040,-4075],"scene":"LG02","imageryOriginalDate":"2025-01-19"}
+      ],
+      "edits": "三处街坊按屋顶与巷口估绘。嘉禾路西侧三处夹在住宅之间的地块沿用原分类 3。环岛东路辅路旁按影像可见的空地、植被、便道和局部屋顶修订旧轮廓。楼高与用途沿用旧记录，未核实遮挡处、通行权及拍摄后的拆建。未附原始影像。"
+    },
+    {
       "layer": "曾厝垵、湖里大道西段以南、围里社及金湖路南侧局部楼栋与巷道",
       "credit": "Esri World Imagery · Vantor Vivid Advanced 影像对照",
       "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0",

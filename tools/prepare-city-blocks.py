@@ -15,6 +15,8 @@ from pathlib import Path
 from shapely import STRtree, difference
 from shapely.geometry import Polygon, box
 
+from residential_alleys import alley_index, load_villages
+
 ROOT = Path(__file__).resolve().parents[1]
 CELL = 1080
 LEVELS = {"near": 0, "mid": .62, "far": 2.35}
@@ -80,7 +82,13 @@ def bake(args):
     water_tree = STRtree(water)
     args.output.mkdir(parents=True,exist_ok=True)
     source_hash = hashlib.sha256(args.source.read_bytes()).hexdigest()
-    revision = hashlib.sha256(source_hash.encode()+Path(__file__).read_bytes()).hexdigest()[:12]
+    # A changed alley width can invalidate a distant neighbour even with
+    # identical source volumes. Include the clearances in the asset key.
+    alleys = alley_index(load_villages())
+    digest = hashlib.sha256(source_hash.encode() + Path(__file__).read_bytes())
+    for corridor in alleys.geometries:
+        digest.update(corridor.wkb)
+    revision = digest.hexdigest()[:12]
     urls = args.output/"cells"
     urls.mkdir(exist_ok=True)
     for i,record in enumerate(supply):
@@ -107,6 +115,9 @@ def bake(args):
             return None
         q=rings_polygon(encode_rings(q))
         if not q.is_valid or abs(q.area/p.area-1)>.12 or p.hausdorff_distance(q)>tolerance+.02:
+            return None
+        # A simplified wall can cut across a bend without touching a house.
+        if alleys.query(q, predicate="intersects").size:
             return None
         outward=difference(q,p,grid_size=.01)
         # Retain mapped lane and neighbour separation. Do not add contact with
