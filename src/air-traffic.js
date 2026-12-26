@@ -4,7 +4,7 @@ import { aircraftLightPhase, trafficLightProfile } from './aircraft-lights.js';
 import { primaryRunwayWindow, clearanceDecision } from './air-traffic-clearance.js';
 import { getAirline } from './airlines.js';
 import { airportMovementWindow, sampleAirportMovement } from './airport-flight-motion.js';
-import { createTrafficModels, trafficTypes } from './air-traffic-model.js';
+import { createTrafficModels, setTrafficGear, trafficTypes } from './air-traffic-model.js';
 
 const cycleSeconds = 180;
 const cyclesPerDay = 86400 / cycleSeconds;
@@ -180,8 +180,7 @@ export function createAirTraffic(scene) {
       if (delay) state.status += ' · 顺延至 ' + formatTrafficTime(row.scheduledSeconds + delay);
       body.position.set(state.x, state.altitude, state.z);
       body.rotation.set(state.pitch, -state.heading, -state.bank, 'YXZ');
-      gear.visible = state.gear > .01;
-      gear.position.y = trafficTypes[row.type].clearance * (1 - state.gear);
+      setTrafficGear(gear, state.gear);
     }
     for (const [id, plane] of active) {
       if (plane.revision === revision) continue;

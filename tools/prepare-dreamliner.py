@@ -40,8 +40,10 @@ class Glb:
         views, accessors = self.doc["bufferViews"], self.doc["accessors"]
         views.append({"buffer":0, "byteOffset":len(self.bin), "byteLength":arr.nbytes})
         self.bin.extend(arr.tobytes())
-        component = {"f":5126, "H":5123, "I":5125}[arr.dtype.char]
+        component = {"B":5121, "f":5126, "H":5123, "I":5125}[arr.dtype.char]
         a = {"bufferView":len(views)-1,"componentType":component,"type":kind,"count":len(arr)}
+        if component == 5121:
+            a["normalized"] = True
         if kind == "VEC3":
             a.update(min=arr.min(axis=0).tolist(), max=arr.max(axis=0).tolist())
         accessors.append(a)
@@ -138,12 +140,153 @@ def rotate(points, axis, degrees):
     return points*np.cos(a) + np.cross(axis,points)*np.sin(a) + np.outer(points@axis,axis)*(1-np.cos(a))
 
 
+def unit(v):
+    return v/np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-10)
+
+
+def glazing_seal(xyz, normal, faces):
+    """Weld the texture seams, then sweep a raised seal along the four pane edges."""
+    points, weld = np.unique(xyz.round(5), axis=0, return_inverse=True)
+    weld = weld.ravel()
+    up = np.zeros_like(points)
+    np.add.at(up, weld, normal)
+    up = unit(up)
+    edges = {(a,b) for tri in weld[faces] for a,b in zip(tri, np.roll(tri,-1))}
+    border = {a:b for a,b in sorted(edges) if (b,a) not in edges}
+    index = {a:i for i,a in enumerate(border)}
+    start = np.array(list(border))
+    end = np.array(list(border.values()))
+    along = unit(points[end]-points[start])
+    tangent = np.zeros_like(points)
+    tangent[start] = along
+    tangent[end] += along
+    across = unit(np.cross(tangent, up))[start]
+    out = up[start]
+    sections = [
+        (-.016, -.004, -1.), (-.012, .011, -.6),
+        (.010, .012, .6), (.017, -.003, 1.),
+    ]
+    rings = [points[start] + w*across + h*out for w,h,_ in sections]
+    normals = [unit(out+tilt*across) for _,_,tilt in sections]
+    indices = []
+    for i in range(len(sections)-1):
+        for a,b in border.items():
+            x, y = i*len(border)+index[a], i*len(border)+index[b]
+            indices.extend(((x,x+len(border),y), (y,x+len(border),y+len(border))))
+    pos = np.vstack(rings)
+    return pos, np.vstack(normals), np.zeros((len(pos),2)), np.array(indices), {}
+
+
+def fan_frame(engines, world, scale):
+    # The source gets three different scale factors to match the airframe.
+    # Undo the transverse stretch at each inlet so the rotor stays circular
+    # as it spins. GE specifies a 111.1 inch fan on the GEnx-1B.
+    frames = []
+    for name, _, _, pos, *_ in engines:
+        if name in ("eng1fan", "eng2fan"):
+            xyz = world(basis(pos))
+            center = (xyz.min(0)+xyz.max(0))/2
+            radius = np.linalg.norm((xyz-center)[:,:2]/scale[:2],axis=1).max()
+            factors = (111.1*.0254/2)/(radius*scale[:2])
+            frames.append((center, factors))
+    return frames
+
+
+def round_inlet(xyz, normal, frames):
+    for center, factors in frames:
+        delta = xyz[:,:2]-center[:2]
+        r = np.linalg.norm(delta, axis=1)
+        # Blend back into the untouched outer cowl and pylon.
+        blend = np.clip((1.79-r)/.3,0,1)*np.clip((center[2]+1.5-xyz[:,2])/.9,0,1)
+        correction = 1 + blend[:,None]*(factors-1)
+        xyz[:,:2] += delta*(correction-1)
+        normal[:,:2] /= correction
+    return unit(normal)
+
+
+def duct_colors(xyz, frames):
+    # Baked occlusion inside the fan case and stators. Keep the paint on
+    # the outside and the spinner itself independent of the inlet shadow.
+    shade = np.ones(len(xyz))
+    for center, _ in frames:
+        radius = np.linalg.norm(xyz[:,:2]-center[:2],axis=1)
+        depth = xyz[:,2]-center[2]
+        shade -= .96*np.clip((1.57-radius)/.14,0,1)*np.clip((depth+.82)/1.0,0,1)*np.clip(4-depth,0,1)
+    return np.repeat(shade[:,None],3,axis=1)
+
+
+
+def duct(rings):
+    """Stitch successive circular sections. Winding is also used by the APU lip."""
+    count = len(rings[0])
+    faces = []
+    for j in range(len(rings)-1):
+        for i in range(count):
+            a, b = j*count+i, j*count+(i+1)%count
+            faces.extend(((a, b, a+count), (a+count, b, b+count)))
+    xyz = np.vstack(rings)
+    faces = np.array(faces)
+    a,b,c = xyz[faces].transpose(1,0,2)
+    normals = np.zeros_like(xyz)
+    for column in faces.T:
+        np.add.at(normals, column, unit(np.cross(b-a,c-a)))
+    return xyz, unit(normals), np.zeros((len(xyz),2)), faces, {}
+
+
+def exhaust(rim):
+    """Return the metal edge into a recessed, dark APU outlet."""
+    center = (rim.min(0)+rim.max(0))/2
+    angle = np.arctan2(rim[:,1]-center[1], rim[:,0]-center[0])
+    offsets = rim[np.argsort(angle)]-center
+
+    def ring(scale, depth):
+        return center + offsets*scale + [0,0,depth]
+
+    return (duct([ring(1,0), ring(.981,.014), ring(.896,.014), ring(.874,-.026)]),
+            duct([ring(.874,-.026), ring(.84,-.26), ring(.001,-.31)]))
+
+
+def outlet_guide(center):
+    # Shadowed annular bypass behind the stator row. The rotor remains open.
+    theta = np.arange(64)*np.pi/32
+    circle = np.column_stack((np.cos(theta),np.sin(theta),np.zeros_like(theta)))
+    return duct([center+circle*r+[0,0,z] for r,z in [(.57,1.41),(1.25,1.45),(1.44,1.32)]])
+
+
+def flap_tracks(xyz, flex, movement):
+    """Paired rails between the fixed wing and the moving flap-track fairing."""
+    front = xyz[:,2].argsort()[:5]
+    anchor = xyz[front].mean(0)
+    pieces = []
+    for side in (-1,1):
+        for k in range(4):
+            section = [(-.04,-.08),(.04,-.08),(.04,.08),(-.04,.08)]
+            a,b = section[k],section[(k+1)%4]
+            pieces.extend([[x+.10*side,y,z] for (x,y),z in
+                           [(a,-.31),(b,-.31),(b,.24),(a,.24)]])
+    points = np.array(pieces)+anchor
+    faces = np.array([[i,i+1,i+2,i,i+2,i+3] for i in range(0,len(points),4)]).reshape(-1,3)
+    def normals(p):
+        a,b,c = p[faces[::2]].transpose(1,0,2)
+        return unit(np.cross(b-a,c-a)).repeat(4,axis=0)
+    n = normals(points)
+    travel = np.zeros_like(points)
+    travel[points[:,2] > anchor[2]] = movement[front].mean(0)
+    targets = {"flex":(np.tile(flex[front].mean(0),(len(points),1)),np.zeros_like(n)),
+               "flaps":(travel,normals(points+travel)-n)}
+    return points, n, np.zeros((len(points),2)), faces, targets
+
+
+
 def build(cache, fonts):
     body = import_meshes(cache,"787-9.ac")
     engines = import_meshes(cache,"GEnx.ac")
     # Omit alternate emissive skins and hidden rows of internal compressor blades.
     # The visible first-stage blades, stators, spinners, exhaust and cascade stay.
     skip = {"windows-bright","windows-dim","winglts","wings_lightmap","lhfans","rhfans","wing"}
+    # FlightGear switches to these opaque disks at speed. They are mutually
+    # exclusive with the 18 swept blades and spiral spinner (GEnx.xml).
+    skip.update(("eng1fan1", "eng2fan1"))
     extents = {name:basis(pos) for name, _, _, pos, *_ in body}
     nose = extents["fuselage"][:,2].min()
     tail = max(extents[k][:,2].max() for k in ("lstab","lhelevator","rudder"))
@@ -154,6 +297,7 @@ def build(cache, fonts):
     offset = np.array([0,-5.36-bottom*scale[1],-(tail+nose)*scale[2]/2])
     def world(p):
         return p*scale+offset
+    frames = fan_frame(engines, world, scale)
     flap_poses = rotations(cache,"flap-pos-norm",lambda n:True)
     spoiler_poses = rotations(cache,"speedbrake-pos-norm",lambda n:True)
     gear_poses = rotations(cache,"position-norm",lambda n:"door" in n or n in ("LeftGear","RightGear","NoseGear"))
@@ -166,8 +310,8 @@ def build(cache, fonts):
         "detail":glb.material("Flap tracks",(1,1,1),.43,.21,"wing-hardware.jpg"),
         "metal":glb.material("Machined aluminium",(.61,.69,.75),.25,.78),
         "paint":glb.material("Antenna fairing",(.88,.93,.97),.31,.15),
-        "glass":glb.material("Flight deck glazing",(.033,.071,.098),.115,.48),
-        "black":glb.material("Wiper and seals",(.028,.037,.042),.52,.23),
+        "glass":glb.material("Flight deck glazing",(.014,.022,.037),.118,.34),
+        "black":glb.material("Wiper and seals",(.019,.024,.03),.48,.19),
         "red":glb.material("Port navigation",(.75,.025,.012),.24,.16,emission=[1,.025,.008]),
         "green":glb.material("Starboard navigation",(.012,.57,.20),.24,.16,emission=[.01,1,.34]),
         "beacon":glb.material("Anti-collision",(.49,.012,.008),.25,.14,emission=[1,.012,.006]),
@@ -184,6 +328,8 @@ def build(cache, fonts):
         pivot, axis, stops = pose
         return group(name, world(pivot), kind="hinge", axis=axis.tolist(), stops=stops, **extras)
 
+    for center, _ in frames:
+        groups[(structure, "black")].append(outlet_guide(center))
     for dataset, is_engine in [(body,False),(engines,True)]:
         for name, parents, texture, pos, normal, uv, faces in dataset:
             if name in skip:
@@ -191,6 +337,14 @@ def build(cache, fonts):
             xyz = world(basis(pos))
             normal = basis(normal)/scale
             normal /= np.maximum(np.linalg.norm(normal,axis=1,keepdims=True),1e-10)
+            if is_engine:
+                normal = round_inlet(xyz, normal, frames)
+            if name == "chrome":
+                lip, bore = exhaust(xyz[xyz[:,2] == xyz[:,2].max()])
+                groups[(structure,"metal")].append(lip)
+                groups[(structure,"black")].append(bore)
+            if name == "Window":
+                groups[(structure, "black")].append(glazing_seal(xyz, normal, faces))
             key = structure
             mat = {"787-9.png":"skin", "GEnx.png":"engine", "landing-gears.png":"gear",
                    "wings.png":"detail","787-10.png":"paint","Window.png":"glass","BOE-8.png":"black"}.get(texture,"metal")
@@ -200,6 +354,8 @@ def build(cache, fonts):
                 mat = "beacon"
             if name in ("llandlt","rlandlt","lhturnofflt","rhturnofflt"):
                 mat = "lamp"
+            if is_engine and name == "front":
+                mat = "metal"
             targets = {}
             leg = next((p for p in parents if p in ("LeftGear","RightGear","NoseGear")),None)
             if leg:
@@ -248,9 +404,11 @@ def build(cache, fonts):
                     if "slat" in name:
                         move += [0,-.12,-.32]
                     targets[label] = (move,rotate(normal,axis,angle)-normal)
+                if name.endswith("fairing") and name in flap_poses:
+                    groups[(wing,"metal")].append(flap_tracks(xyz, delta, targets["flaps"][0]))
             if not is_engine and mat=="skin" and (name.startswith("fuselage") or name in
-                    {"fin","rudder","bodyfairing","aftcargodoor","bulkcargodoor","fwdcargodoor","cac","gearbay"} or
-                    ("door" in name and name in gear_poses)):
+                    {"lwinga","lwingb","rwinga","rwingb","fin","rudder","bodyfairing","aftcargodoor","bulkcargodoor","fwdcargodoor","cac","gearbay"} or
+                    name.endswith(("gearibdoor", "nosedoor"))):
                 paint_parts.append((name,xyz,uv,faces))
             groups[(key,mat)].append((xyz-nodes[key][0],normal,uv,faces,targets))
 
@@ -272,6 +430,10 @@ def build(cache, fonts):
             return glb.accessor(np.vstack(arrays).astype("<f4"),fmt)
         attrs = {field:attribute([p[i] for p in pieces], fmt) for i,field,fmt in
                  [(0,"POSITION","VEC3"),(1,"NORMAL","VEC3"),(2,"TEXCOORD_0","VEC2")]}
+        if key == structure and mat == "engine":
+            colors = duct_colors(np.vstack([p[0] for p in pieces]), frames)
+            rgba = np.column_stack((colors, np.ones(len(colors))))
+            attrs["COLOR_0"] = glb.accessor(np.rint(rgba*255).astype("u1"), "VEC4")
         offsets = np.cumsum([0]+[len(p[0]) for p in pieces[:-1]])
         indices = np.concatenate([p[3].ravel()+base for p,base in zip(pieces,offsets)])
         triangles += len(indices)//3
@@ -289,6 +451,11 @@ def build(cache, fonts):
                                    ("landing-gears.png","undercarriage.png",512)]:
         im = Image.open(cache/"Models"/source).convert("RGB")
         im.thumbnail((limit,limit),Image.Resampling.LANCZOS)
+        # PNG encoders can emit different bytes for the same landing gear.
+        if target.endswith(".png") and (OUTPUT/target).exists():
+            with Image.open(OUTPUT/target) as current:
+                if current.mode == im.mode and current.size == im.size and current.tobytes() == im.tobytes():
+                    continue
         im.save(OUTPUT/target,quality=94,subsampling=0,optimize=True)
     glb.write(OUTPUT/"dreamliner.glb")
     print(f"{triangles:,} exterior triangles; {len(groups)} primitives")
@@ -298,15 +465,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", required=True, type=Path)
     parser.add_argument("--fonts", type=Path, default=Path("/System/Library/Fonts/Supplemental"))
+    parser.add_argument("--exterior-only", action="store_true",
+                        help="Rebuild the GLB and XiamenAir paint offline from the unpacked source archive")
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    with ThreadPoolExecutor(6) as pool:
-        list(pool.map(lambda f:download(args.cache,f), FILES))
+    if not args.exterior_only:
+        with ThreadPoolExecutor(6) as pool:
+            list(pool.map(lambda f:download(args.cache,f), FILES))
     build(args.cache, args.fonts)
-    sound_dir = OUTPUT/"sounds"
-    sound_dir.mkdir(exist_ok=True)
-    for name in SOUNDS:
-        shutil.copyfile(args.cache/"Sounds"/(name+".wav"),sound_dir/(name+".wav"))
+    if not args.exterior_only:
+        sound_dir = OUTPUT/"sounds"
+        sound_dir.mkdir(exist_ok=True)
+        for name in SOUNDS:
+            shutil.copyfile(args.cache/"Sounds"/(name+".wav"),sound_dir/(name+".wav"))
     for name in ("LICENSE","Authors.md"):
         shutil.copyfile(args.cache/name,OUTPUT/name)
     # The editable source and exact conversion scripts are available with the build.
@@ -314,5 +485,6 @@ if __name__ == "__main__":
     with tarfile.open(OUTPUT/"model-source.tar.xz","w:xz",preset=4) as archive:
         for name in ["LICENSE","Authors.md",*MODEL_FILES]:
             archive.add(args.cache/name,arcname=name)
-        for name in ("prepare-dreamliner.py","dreamliner_paint.py","prepare-airline-liveries.py"):
+        for name in ("prepare-dreamliner.py","dreamliner_paint.py","prepare-airline-liveries.py",
+                     "prepare-traffic-paint.py"):
             archive.add(Path(__file__).with_name(name),arcname="tools/"+name)

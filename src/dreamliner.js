@@ -77,24 +77,23 @@ export async function createDreamliner(airlineId = 'xiamenair') {
       if (failed && version === revision) throw failed.reason;
       return;
     }
+    // The shadow pass can retain a reference to the original texture after
+    // a material swap. Keep its binding and sampler, replace the decoded data
+    // once per shared GLTF texture, then release the previous bitmap.
     const replaced = new Set();
     for (const [index, slot] of slots.entries()) {
-      const map = results[index].value;
-      for (const material of materials[slot]) {
-        const old = material.map;
-        map.flipY = old.flipY;
-        map.colorSpace = old.colorSpace;
-        map.wrapS = old.wrapS;
-        map.wrapT = old.wrapT;
-        map.anisotropy = old.anisotropy;
-        replaced.add(old);
-        material.map = map;
+      const staged = results[index].value;
+      const maps = new Set([...materials[slot]].map(material => material.map));
+      for (const map of maps) {
+        const image = map.image;
+        if (image.width !== staged.image.width || image.height !== staged.image.height) map.dispose();
+        replaced.add(image);
+        map.image = staged.image;
+        map.needsUpdate = true;
       }
+      staged.dispose();
     }
-    for (const old of replaced) {
-      old.dispose();
-      old.image?.close?.();
-    }
+    for (const image of replaced) image.close?.();
     airline = next;
     identify();
   }

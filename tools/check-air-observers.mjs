@@ -9,7 +9,9 @@ try{
   const models=createTrafficModels(),sizes={};
   for(const [type,jet] of Object.entries(trafficTypes)){
     const {body,gear}=models.create('xiamenair',type);
-    const box=new Box3().setFromObject(body),size=box.getSize(new Vector3());
+    // Measure deployed vertices. The default bounding box also includes
+    // the independent sine/cosine morph deltas for retraction.
+    const box=new Box3().setFromObject(body,true),size=box.getSize(new Vector3());
     assert(Math.abs(size.x-jet.span)<.001 && Math.abs(size.z-jet.length)<.001);
     assert(Math.abs(box.min.y+jet.clearance)<.001);
     const lights=trafficLightProfile(jet);
