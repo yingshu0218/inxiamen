@@ -72,7 +72,7 @@ def audit(args):
     # The road survey comes after the housing profiles. Require the complete
     # new frontage and test its residential attributes below, just as before.
     trims = {key(old): parts
-             for name in ("road", "neighbour")
+             for name in ("road", "neighbour", "alley")
              for _, old, use, parts in read(ROOT / f"src/island-{name}-reviews.json")
              if use == 1 and parts}
     # Vantor LG04, 2025-03-20. The former w403664738 footprint is parking.

@@ -1,3 +1,4 @@
+import laneAlignments from './island-lane-alignments.json' with {type:'json'};
 import divided from './island-divided-sections.json' with { type: 'json' };
 import repairs from './island-street-repairs.json' with { type: 'json' };
 
@@ -17,6 +18,15 @@ for (const {source, points, width, lanes, taper} of Object.values(repairs).flat(
     const nose = taper > 0 ? points[0] : taper < 0 ? points.at(-1) : null;
     sections.set(row.join(','), {width, lanes, nose, taper: Math.abs(taper ?? 0)});
   }
+}
+
+// Reviewed display-only lanes. Retain the source width, endpoint topology
+// and layer. In particular these are not two-lane carriageways.
+for (const {source, points} of laneAlignments) {
+  const key = source.join(',');
+  if (replacements.has(key)) throw new Error('重复登记支巷');
+  starts.add(source[3]);
+  replacements.set(key, [...source.slice(0,3), ...points.flat()]);
 }
 
 // Opposing traces from the anonymous tiles were both given a full road

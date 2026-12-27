@@ -1,0 +1,63 @@
+// Capture the actual streamed display streets, separate from the fixed road base.
+// Usage: node tools/export-island-alleys.mjs /tmp/alleys.bin [checkout]
+import {openWorld} from './streaming-headless-world.mjs';
+import {closeSync, openSync, writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {endianness} from 'node:os';
+import assert from 'node:assert/strict';
+
+const output = resolve(process.argv[2]);
+const root = resolve(process.argv[3] ?? '.');
+assert.equal(endianness(), 'LE');
+const world = await openWorld(root, false, {packed:true});
+const {three, geo, runway, load} = world;
+const totals = {near:0, mid:0};
+let fd;
+try {
+  const {airportFrame} = await load('src/airport-layout.js');
+  const {LampBatch, ObstacleIndex} = await load('src/scenery-mesh.js');
+  const {buildLandmarks} = await load('src/scenery-landmarks.js');
+  const {createStreetProvider, readStreetManifest} = await load('src/streaming/streets.js');
+  const material = new three.MeshBasicMaterial();
+  const roads = buildLandmarks(new three.Group(), geo, material, new LampBatch(), new ObstacleIndex(), [], material, []);
+  const packed = await readStreetManifest(false);
+  const {provider} = await createStreetProvider({
+    group:new three.Group(), geo, frame:airportFrame(runway), material, lamps:new LampBatch(), roads,
+    darkness:0, climate:{}
+  }, packed);
+  const context = {signal:new AbortController().signal, checkpoint:async () => {}};
+  fd = openSync(output, 'wx');
+  for (const tile of provider.tiles) {
+    for (const level of ['near', 'mid']) {
+      if (!tile[level]) continue;
+      const asset = await provider.load(tile, level, context);
+      try {
+        for (const mesh of asset.group.children) {
+          if (!mesh.isMesh || mesh.name.includes('防撞墙') || mesh.material !== material) continue;
+          const {attributes, index} = mesh.geometry;
+          const p = attributes.position;
+          assert.equal(index.count % 3, 0);
+          // Each block is float32: level, triangle count, then XYZ for each vertex.
+          const block = new Float32Array(2 + index.count * 3);
+          block[0] = Number(level === 'mid');
+          block[1] = index.count / 3;
+          let offset = 2;
+          for (const i of index.array) {
+            block[offset++] = p.getX(i);
+            block[offset++] = p.getY(i);
+            block[offset++] = p.getZ(i);
+          }
+          writeFileSync(fd, block);
+          totals[level] += block[1];
+        }
+      } finally {
+        asset.dispose();
+      }
+    }
+  }
+  assert.ok(totals.near && totals.mid);
+  console.log('Streamed street triangles', totals);
+} finally {
+  if (fd !== undefined) closeSync(fd);
+  await world.close();
+}

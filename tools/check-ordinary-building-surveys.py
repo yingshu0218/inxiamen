@@ -162,6 +162,11 @@ def audit(args):
                 assert set(successor.get("requires", [])) <= by_id.keys()
                 assert clip not in after_keys
                 superseded.add(clip)
+    # A retained piece can itself be the input to a later alley review.
+    # Follow only exact ground rings. Require every successor, or an explicit
+    # withdrawal, and also check that the earlier clip is gone from all tiers.
+    alley_reviews = {(0, outline(rings)): (rings, parts)
+                     for _, rings, _, parts in load(ROOT / "src/island-alley-reviews.json")}
     retirement_keys, survey_shapes, retained_shapes = set(), set(), set()
     sources = {}
     for f, source in documents.items():
@@ -190,6 +195,13 @@ def audit(args):
         assert retired <= before_keys | superseded | excluded.keys(), f"Unmatched retirements in {f.name}"
         assert all(set(row.get("requires", [])) <= by_id.keys() for row in prior)
         keep -= superseded | reserved_clips
+        for key in keep.intersection(alley_reviews):
+            rings, parts = alley_reviews[key]
+            assert any(rings in row.get("keep", []) for row in prior)
+            assert key not in after_keys, f"Superseded clip still drawn in {f.name}"
+            retirement_keys.add(key)
+            keep.remove(key)
+            keep.update((0, outline(p)) for p in parts)
         assert not ((retired - new_keys) & after_keys.keys()), f"Retirement still drawn in {f.name}"
         assert keep <= after_keys.keys(), f"Clipped pieces missing from {f.name}"
         retirement_keys.update((retired - new_keys) - keep)

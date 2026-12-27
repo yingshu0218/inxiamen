@@ -140,15 +140,28 @@ def footprint_digest(homes, ids):
     return h.hexdigest()
 
 
+def retired_alley_fronts():
+    # A surveyed opening may only disappear with its entire inferred house.
+    # Match the specific alley review, not a spatial catchment or new index.
+    rows = read(ROOT/'tools/data/residential-retired-fronts.json')
+    removed = {case for case, _, use, parts in read(ROOT/'src/island-alley-reviews.json')
+               if use == 1 and not parts}
+    fronts = {r['front']:r['alley'] for r in rows}
+    if len(fronts) != len(rows) or not set(fronts.values()) <= removed:
+        raise ValueError('Unverified retirement in alley survey')
+    return fronts
+
+
 def revised_fronts(fronts):
     # The source file uses immutable survey IDs. Dongdu's 8846 was an
     # inferred building over both carriageways. At the curved building, keep
     # the curb link and centre of 1063 on the shorter wall.
+    withdrawn = retired_alley_fronts()
     result = []
     for row in fronts:
         # 6566 was the inferred residence beneath Guomao's north wing.
         # 242 was on the driveway and planted strip north of the Gaoqi Dao roof.
-        if row[0] in (8846, 6566, 242):
+        if row[0] in (8846, 6566, 242) or row[0] in withdrawn:
             continue
         if row[0] == 1063:
             row = [1063, [-3048.53, -5868.39], [-3047.47, -5872.11], *row[3:]]

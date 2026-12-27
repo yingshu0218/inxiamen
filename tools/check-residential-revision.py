@@ -38,17 +38,27 @@ def verified_frontages(config, old, new):
     }
     # Resolve the next set of exact, post-survey rings as well. These changes
     # keep the two original frontage segments on the revised street wall.
+    alley_sources = {}
     for file in ['island-road-reviews', 'island-site-reviews', 'island-image-reviews',
-                 'island-neighbour-reviews']:
-        for _, rings, use, parts in read(root / ('src/' + file + '.json')):
+                 'island-neighbour-reviews', 'island-alley-reviews']:
+        for case, rings, use, parts in read(root / ('src/' + file + '.json')):
             if use != 1:
                 continue
             source = ground['polygon'](rings).normalize().wkb
             images = [ground['polygon'](p).normalize().wkb for p in parts]
+            # Entrance IDs refer to the first survey. Cases 177 and 697
+            # already had a single, verified street trim before this review.
+            if file == 'island-alley-reviews' and not images:
+                alley_sources[case] = {source} | {k for k, prior in changes.items() if prior == [source]}
             for key, prior in changes.items():
                 if prior == [source]:
                     changes[key] = images
             changes[source] = images
+    for i, case in ground['retired_alley_fronts']().items():
+        former = old[i].normalize().wkb
+        sources = alley_sources[case]
+        if changes.get(former) != [] or former not in sources or not sources.isdisjoint(by_shape):
+            raise ValueError(f'Unverified alley {case} retirement of entrance {i}')
     for i, name in [(8846, 'Dongdu'), (6566, 'Guomao'), (242, 'Gaoqi Dao')]:
         retired = old[i].normalize().wkb
         if changes.get(retired) != [] or retired in by_shape:
