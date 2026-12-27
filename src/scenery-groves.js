@@ -1,3 +1,4 @@
+import bayRoad from './streaming/bay-road.json' with { type: 'json' };
 import { coastalGroves } from './coast/groves.js';
 import { replacesLaneCanopy } from './gulangyu-lane-edges.js';
 import { wetlandPlantingGap, hubianPlantingGap } from './parks/east/layout.js';
@@ -17,6 +18,9 @@ import { landmarkReserved } from './scenery-landmarks.js';
 import { oldTownReserved } from './old-town-layout.js';
 import { cloudShadowGLSL } from './clouds.js';
 import { hubinTrees, plan as hubin } from './hubin-layout.js';
+
+// Original canopy coordinates are signed 16-bit metre pairs.
+const bayTreeGaps = new Set(bayRoad.canopyGaps?.map(([x,z]) => x*65536+z));
 
 // These positions were sampled from the optical tree cover and cleared of streets and footprints.
 // Distant individual crowns use a depth-tested cutout; nearby palms and large banyans remain meshes.
@@ -42,6 +46,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       bits = locations[i + 2],
       size = (bits & 255) / 8;
     const island = locations === islandCover;
+    if (locations === packed && bayTreeGaps.has(x*65536+z)) continue;
     // Two optical canopy samples fall on the station carriageway in the
     // 2025-03-20 orthophoto. Keep the median-edge sample at -1313,1219.
     if (locations === packed && ((x === -1311 && z === 1213) || (x === -1284 && z === 1191))) continue;

@@ -13,12 +13,13 @@
       -920
     ],
     "imagery": "Esri World Imagery / Vantor LG04 5297376, 0.34 m, 8.47 m nominal accuracy",
-    "limits": "按可辨轮廓、墙脚、街道及相邻楼排回投。仅复刻可辨体量，外观、楼高和基底为估绘。编号非楼号，未据此推定小区名、用途、开放、交付或改建状态。"
+    "limits": "按可辨轮廓、墙脚、街道及相邻楼排回投。仅复刻可辨体量，外观、楼高和基底为估绘。编号非楼号，未据此推定小区名、用途、开放、交付或改建状态。",
+    "heightReview": "2026-12-28 · 海沧-05。按 2023-01-30 与 2025-03-20 视差、相邻楼排和现场远影估算，未实测。"
   },
   "buildings": [
     {
       "id": "xm-028-bay-02",
-      "height": 53,
+      "height": 88,
       "heightSource": 1,
       "use": 1,
       "roofTone": 0,
@@ -48,14 +49,15 @@
       "facade": {
         "kind": "residential",
         "profile": {
-          "type": "slab"
+          "type": "tower",
+          "floorCount": 29
         }
       },
       "evidence": "2025-03-20 原拍可辨楼排，依据外墙投影与相邻楼群估计体量。"
     },
     {
       "id": "xm-028-bay-03",
-      "height": 48,
+      "height": 88,
       "heightSource": 1,
       "use": 1,
       "roofTone": 0,
@@ -85,14 +87,15 @@
       "facade": {
         "kind": "residential",
         "profile": {
-          "type": "slab"
+          "type": "tower",
+          "floorCount": 29
         }
       },
       "evidence": "2025-03-20 原拍可辨楼排，依据外墙投影与相邻楼群估计体量。"
     },
     {
       "id": "xm-028-bay-04",
-      "height": 54,
+      "height": 88,
       "heightSource": 1,
       "use": 1,
       "roofTone": 0,
@@ -130,14 +133,15 @@
       "facade": {
         "kind": "residential",
         "profile": {
-          "type": "slab"
+          "type": "tower",
+          "floorCount": 29
         }
       },
       "evidence": "2025-03-20 原拍可辨楼排，依据外墙投影与相邻楼群估计体量。"
     },
     {
       "id": "xm-028-bay-05",
-      "height": 51,
+      "height": 70,
       "heightSource": 1,
       "use": 1,
       "roofTone": 0,
@@ -179,14 +183,15 @@
       "facade": {
         "kind": "residential",
         "profile": {
-          "type": "slab"
+          "type": "tower",
+          "floorCount": 23
         }
       },
       "evidence": "2025-03-20 原拍可辨楼排，依据外墙投影与相邻楼群估计体量。"
     },
     {
       "id": "xm-028-bay-07",
-      "height": 46,
+      "height": 88,
       "heightSource": 1,
       "use": 1,
       "roofTone": 0,
@@ -216,14 +221,15 @@
       "facade": {
         "kind": "residential",
         "profile": {
-          "type": "slab"
+          "type": "tower",
+          "floorCount": 29
         }
       },
       "evidence": "2025-03-20 原拍可辨楼排，依据外墙投影与相邻楼群估计体量。"
     },
     {
       "id": "xm-028-bay-08",
-      "height": 48,
+      "height": 88,
       "heightSource": 1,
       "use": 1,
       "roofTone": 0,
@@ -261,7 +267,8 @@
       "facade": {
         "kind": "residential",
         "profile": {
-          "type": "slab"
+          "type": "tower",
+          "floorCount": 29
         }
       },
       "evidence": "2025-03-20 原拍可辨楼排，依据外墙投影与相邻楼群估计体量。"

@@ -180,6 +180,9 @@ def main(root):
     later = read(SURVEY.with_name('xm-023-haicang-links.json'))
     obsolete = set(later['source']['supersedes'])
     assert obsolete.issubset(b['id'] for b in buildings)
+    avenue = read(SURVEY.with_name('xm-024-haicang-avenue.json'))
+    # The avenue supersedes records from both earlier surveys.
+    obsolete.update(avenue['source']['supersedes'])
     buildings = [b for b in buildings if b['id'] not in obsolete]
     write(SURVEY,dict(version=1,district='海沧',label='海湾进近沿线',source=edits['source'],
                       retire=edits['retire'],buildings=buildings))

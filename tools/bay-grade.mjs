@@ -11,7 +11,7 @@ try{
     root.traverse(o=>{
       const g=o.geometry;
       if(!o.isMesh||o.isInstancedMesh||!g?.index||!g.attributes.position)return;
-      if(!land&&(!g.attributes.surfaceData||o.name.startsWith('海沧进近街网')||o.name.startsWith('海沧港区查验棚')||o.name.startsWith('海沧码头')||o.name.startsWith('海沧港区箱列')||o.name.startsWith('海沧滨水栈道')||o.name.startsWith('海沧沉淀池')))return;
+      if(!land&&(!g.attributes.surfaceData||o.name.startsWith('海沧大道 · ')||o.name.startsWith('海沧进近街网')||o.name.startsWith('海沧港区查验棚')||o.name.startsWith('海沧码头')||o.name.startsWith('海沧港区箱列')||o.name.startsWith('海沧滨水栈道')||o.name.startsWith('海沧沉淀池')))return;
       const pos=g.attributes.position.array,idx=g.index.array;
       const stop=Math.min(idx.length,g.drawRange.count);
       for(let i=0;i<stop;i+=3){

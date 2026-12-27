@@ -46,6 +46,7 @@ def geometry():
     counts = np.zeros(4,int)
     groups = [[],[],[],[]]
     landing_heights = {}
+    courtyard, plaza = [], []
     landings = sh.points(read('tools/data/bay-approach/links.json')['landings'])
     for x,z,layers in cells:
         assert 0<=x<4 and 0<=z<4 and len(layers)==4
@@ -57,7 +58,13 @@ def geometry():
             assert (np.cross(edge[:,0],edge[:,1])[:,1]>0).all()
             polygons = sh.polygons(triangles[:,:,[0,2]]*.001)
             groups[layer].append(polygons)
+            if layer==1 and (count:=spec['avenuePlaza'].get(f'{x},{z}')):
+                plaza.extend(polygons[-count[1]//3:])
             if layer==2:
+                count = spec['avenueWalks'].get(f'{x},{z}')
+                if count:
+                    assert len(points)>=count[0] and len(indices)>=count[1]>0
+                    courtyard.extend(polygons[-count[1]//3:])
                 # Test inside the actual triangles. Per-vertex checks missed
                 # a patch of pavement that dipped below the slab at a join.
                 norm = np.cross(edge[:,0],edge[:,1])
@@ -72,6 +79,19 @@ def geometry():
             counts[layer] += len(indices)//3
     assert len(landing_heights)==len(landings)==6
     assert counts.tolist()==spec['triangles']
+    # Include the hotel return east of the old cut and both tree sources.
+    walks = sh.union_all(courtyard)
+    assert walks.bounds[2]>-7000 and 41435<walks.area<41445
+    forecourt = sh.union_all(plaza)
+    assert forecourt.bounds[2]>-7000 and 14730<forecourt.area<14740
+    assert not forecourt.intersects(walks)
+    old = np.fromfile(ROOT/'public/scenery/canopies.bin','<i2').reshape(-1,3)[:,:2]
+    near = sh.STRtree(courtyard).query(sh.points(old),predicate='dwithin',distance=2.798)[0]
+    assert set(map(tuple,old[near])) <= set(map(tuple,spec['canopyGaps']))
+    planted = set(map(tuple,old))-set(map(tuple,spec['canopyGaps']))
+    assert not sh.intersects_xy(forecourt,*np.array(list(planted)).T).any()
+    print('hotel forecourt',len(plaza),round(forecourt.area),'m²')
+    print('avenue walks',len(courtyard),round(walks.area),'m²')
     print('road triangles',counts)
     return [sh.STRtree(np.concatenate(g)) for g in groups]
 
@@ -135,8 +155,19 @@ def check_approach():
     previous = {b['id'] for b in sources['buildings']}
     assert not previous.intersection(update['source']['supersedes'])
     records = sources['buildings']+update['buildings']
+    avenue = read('src/ordinary-surveys/xm-024-haicang-avenue.json')
+    assert not set(avenue['source']['supersedes']).intersection(b['id'] for b in records)
+    records.extend(avenue['buildings'])
     assert len({b['id'] for b in records})==len(records)
     buildings = np.array([sh.Polygon(r[0],r[1:]) for b in records if (r:=b['rings'])])
+    sites = read('src/haicang-avenue/survey.json')
+    ground = [sh.Polygon(b['ring']) for part in sites.values() for b in part if not b.get('low')]
+    assert len(ground)==228
+    assert not sh.STRtree(buildings).query(ground,predicate='intersects').shape[1]
+    houses = np.array(ground+[sh.Polygon(b['rings'][0]) for b in avenue['buildings']])
+    left,right = sh.STRtree(houses).query(houses,predicate='intersects')
+    assert np.all(left==right)
+    buildings = np.concatenate([buildings,ground])
     assert sh.is_valid(buildings).all()
     clear(roads,buildings)
     yards = read('src/coast/bay-yards.json')

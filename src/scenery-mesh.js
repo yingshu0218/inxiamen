@@ -15,6 +15,7 @@ const toColor = (value) => {
 
 export const TAU = 2 * Math.PI;
 export const litSurface = {
+  bayGlass: 99, bayFrame: 100, bayRim: 101,
   residentialRoof: 93,
   terminalRoof: 94, terminalPanels: 95, terminalGlass: 96, terminalTrim: 97, standID: 98,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
@@ -881,6 +882,36 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float openBay=smoothstep(.02+.49*shop,.51+.49*shop,streetClimate.x);
         float nightDuty=.09+.21*smoothstep(.78,.97,shop);
         accent*=mix(nightDuty,1.,mix(streetClimate.x,openBay,1.-smoothstep(2.,11.,fwidth(surfaceUV.x))));
+      }
+      // Storey-aligned curtain wall. The exposed edges on the shipping
+      // centre continue over the setbacks. Fade fine ribs before the slabs.
+      if(abs(kind-${litSurface.bayGlass}.)<.25){
+        bool cool=seed<1.;
+        vec2 grid=surfaceUV/vec2(1.57,4.);
+        float beam=lightLine(grid.y+.042,cool?.148:.053);
+        float rib=lightLine(grid.x,.035);
+        float fin=cool?0.:lightLine(grid.x/5.,.022);
+        float room=shash(vec2(floor(grid.x*.25)+seed*81.,floor(scenePos.y*.245)));
+        float angle=reflect(normalize(scenePos-cameraPosition),normalize(sceneNormal)).y;
+        float sky=smoothstep(-.21,.66,angle);
+        vec3 pane=mix(diffuseColor.rgb*.59,vec3(.34,.48,.55),.67*sky);
+        pane*=mix(.77,1.11,room)*(1.-.25*lightLine(grid.y-.19,.06));
+        float edge=max(beam,fin);
+        diffuseColor.rgb=mix(pane,vec3(.44,.54,.56),rib*.62);
+        diffuseColor.rgb=mix(diffuseColor.rgb,cool?vec3(.88,.90,.91):vec3(.66,.65,.59),edge);
+        glass=.85*(1.-edge)*(1.-rib);
+        vec3 tint=cool?vec3(.12,.66,1.18):vec3(1.1,.56,.19);
+        float line=cool?lightLine(grid.y+.045,.056):fin*.26+.51*beam;
+        vec3 interior=vec3(.78,.50,.28)*glass*smoothstep(.68,.92,room);
+        accent=(tint*line+interior*(cool?.17:.33))*sceneryDarkness*streetClimate.y;
+      }
+      if(abs(kind-${litSurface.bayRim}.)<.25)
+        accent=(seed<1.?vec3(.15,.69,1.26):vec3(1.16,.56,.14))*sceneryDarkness*streetClimate.y;
+      if(abs(kind-${litSurface.bayFrame}.)<.25){
+        vec2 cell=surfaceUV/vec2(6.,4.);
+        float post=max(lightLine(cell.x,.063),lightLine(cell.y,.083));
+        diffuseColor.rgb*=mix(.33,1.,post);
+        diffuseColor.rgb+=vec3(.01,.083,.059)*(1.-post)*lightLine(cell.x*7.,.12);
       }
       if(abs(kind-27.)<.25){
         float fin=lightLine(surfaceUV.x/(7.8+seed*4.),.046);

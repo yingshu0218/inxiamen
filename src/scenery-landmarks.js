@@ -37,6 +37,7 @@ import { buildIslandHeritage } from './gulangyu-heritage.js';
 import { buildSunlightTemple } from './landmark-sunlight-temple.js';
 import { buildIslandWharves } from './gulangyu-wharves.js';
 import { buildYanwu } from './landmark-yanwu.js';
+import { buildHaicangAvenue } from './haicang-avenue/scenery.js';
 import { buildHaicang, haicangReserved } from './landmark-haicang.js';
 import { buildXiangan, buildJimei, buildXiamenBridge, buildGaoji } from './landmark-north-crossings.js';
 import { buildNorthInscription } from './landmark-north-inscriptions.js';
@@ -147,6 +148,7 @@ const sites = [
   ['鼓浪屿 · 园路、岸边石阶与印斗石', buildGulangyuParkCoast],
   ['鼓浪屿 · 三丘田、钢琴与内厝澳码头', buildIslandWharves],
   ['海沧大桥与西港引桥', buildHaicang],
+  ['海沧大道 · 滨海楼群', buildHaicangAvenue],
   ['翔安大桥', buildXiangan],
   ['集美大桥与快速公交', buildJimei],
   ['厦门大桥', buildXiamenBridge],
@@ -212,7 +214,7 @@ const sites = [
 
 // Streamed pieces register collision, lamps and signs in their first build.
 const streamed = new Set([buildIslandRenewal, buildCommercialSites, buildIslandSignatures, ...islandMuseumSites.map(([,build])=>build), buildCultureCentre, buildExhibition, buildRailwayStation, buildExpo, buildYanwu, buildXiangan, buildJimei, buildXiamenBridge, buildGaoji,
-  buildHaicang, buildTowers, buildSeaWorld, buildHubinSports, buildWetland, buildWuyuanBusiness,
+  buildHaicang, buildHaicangAvenue, buildTowers, buildSeaWorld, buildHubinSports, buildWetland, buildWuyuanBusiness,
   buildNanputuo, buildShapoweiBank, buildShapoweiArtWest, buildSucculents, buildBinbeiSkyline, buildLinhai, buildYunhai,
   buildHuliCreativeDistrict, buildXianganExpo, buildJimeiCivicSquare, buildGardenExpoGround, buildNanhuDistrict, buildTalentCenter, buildLujiangBusiness]);
 
