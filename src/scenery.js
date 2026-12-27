@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildBayYards } from './coast/bay-yards.js';
 import { approachCityDarkness, updateStreetClimate } from './city-night-lighting.js';
 import { MeshBatch, LampBatch, ObstacleIndex, archMaterial } from './scenery-mesh.js';
 import { buildAirport } from './scenery-airport.js';
@@ -50,7 +51,12 @@ export function prepareScenery(bakeStreets, maxTextureSize) {
     readStreetManifest(bakeStreets),
     readBinary('/scenery/canopies.bin'),
     readBinary('/scenery/gulangyu-cover.bin'),
-    readBinary('/geo/lake-canopies.bin'),
+    Promise.all([readBinary('/geo/lake-canopies.bin'),readBinary('/geo/bay-canopies.bin')]).then(([lake,bay])=>{
+      const bank=new Int16Array((lake.byteLength+bay.byteLength)/2);
+      bank.set(new Int16Array(lake));
+      bank.set(new Int16Array(bay),lake.byteLength/2);
+      return bank;
+    }),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/city-occlusion.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/old-town-signs.webp'),
@@ -103,6 +109,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const venueSigns = addVenueSigns(group, signs, maxTextureSize);
   const brtSigns = buildBrtScenery(group, geo, material, lamps, obstacles);
   buildHuandao(group, geo, material, lamps, obstacles);
+  buildBayYards(group, geo, material, obstacles);
 
   const bridgeFootprint = bridgeCorridors(roads.filter((road) => road.carOffsets)
     .flatMap((road) => road.metro ? [road, road.metro, road.northernDeck] : [road]));
@@ -121,7 +128,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   if (rocks) rocks.castShadow = rocks.receiveShadow = true;
   const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) ||
     approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding);
-  context.groveMaterial = addGroves(group, geo, new Int16Array(trees), islandCover, new Int16Array(bankTrees), atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked);
+  context.groveMaterial = addGroves(group, geo, new Int16Array(trees), islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked);
   context.vegetationBlocked = vegetationBlocked;
   if(bakeCourts)await bakeCourts(context,cityProvider.tiles);
   vegetate(group, geo, frame, obstacles, material, vegetationBlocked);

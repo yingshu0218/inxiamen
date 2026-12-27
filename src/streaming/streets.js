@@ -1,4 +1,6 @@
 import {buildOuterStreets,outerPavement} from './outer-streets.js';
+import {addBayStreets} from './bay-streets.js';
+import bayRoad from './bay-road.json' with {type:'json'};
 import base from './street-base.json' with {type:'json'};
 import {unpackStreetBase} from './street-base.js';
 import { Group } from 'three';
@@ -33,8 +35,8 @@ export async function readStreetManifest(bake) {
   const manifest=await res.json();
   if(manifest.version!==1)throw new Error('道路目录版本不兼容');
   if(!bake && base.core===manifest.core && base.mask===manifest.mask){
-    const [bytes,mask]=await Promise.all([packet(base.file),packet(manifest.mask)]);
-    return {manifest,bytes,mask};
+    const [bytes,mask,bay]=await Promise.all([packet(base.file),packet(manifest.mask),packet(bayRoad.file)]);
+    return {manifest,bytes,mask,bay};
   }
   const [records, mask] = await Promise.all([packet(manifest.core), packet(manifest.mask)]);
   return {manifest,bake, core:JSON.parse(text.decode(records)), mask};
@@ -55,7 +57,7 @@ function clearanceCoordinates(data,count) {
   return values;
 }
 
-export async function createStreetProvider({group,geo,frame,material,lamps,roads,darkness,climate}, {manifest,core,mask,bytes,bake}) {
+export async function createStreetProvider({group,geo,frame,material,lamps,roads,darkness,climate}, {manifest,core,mask,bytes,bake,bay}) {
   const tiles=new Map(manifest.tiles.map(t=>[t.id,{...t,barriers:[]}]));
   const reserved=bridgeCorridors(roads);
   const packed=clearanceCoordinates(mask,manifest.coordinates);
@@ -99,6 +101,10 @@ export async function createStreetProvider({group,geo,frame,material,lamps,roads
     buildLocalLaneJoins(group,geo,material);
     await buildOuterStreets(group,geo,material);
     bake?.({meshes:group.children.slice(first),lamps,lightStart,corners,barriers,manifest,geo,material});
+  }
+  if(!bake){
+    const cells=JSON.parse(text.decode(bay ?? await packet(bayRoad.file)));
+    await addBayStreets(cells,group,geo,material,nextTask);
   }
   const provider={
     id:'streets',tiles:[...tiles.values()],

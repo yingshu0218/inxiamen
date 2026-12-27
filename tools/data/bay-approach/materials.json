@@ -1,0 +1,43 @@
+{
+  "extentXZ": [
+    -19000,
+    -16000,
+    19000,
+    16000
+  ],
+  "dimensions": [
+    4096,
+    3450
+  ],
+  "supersampling": 2,
+  "areaPolygons": {
+    "works": 780,
+    "public": 387,
+    "residence": 169,
+    "field": 689,
+    "lawn": 2265,
+    "grove": 137,
+    "forest": 1397,
+    "wet": 67,
+    "sand": 76,
+    "soil": 34
+  },
+  "footprints": 38137,
+  "materials": {
+    "city": 17093451,
+    "works": 2082698,
+    "public": 393006,
+    "residence": 2350267,
+    "forest": 11414285,
+    "grove": 17372710,
+    "lawn": 988239,
+    "field": 880826,
+    "soil": 778466,
+    "sand": 67097,
+    "wet": 500744,
+    "curb": 640190,
+    "apron": 877984,
+    "foot": 1084837
+  },
+  "sha256": "c8da0a8d53b9f1f82858dcb1536850cfc347f501e7e87546fad59c13072c8636"
+}

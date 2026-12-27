@@ -31,7 +31,7 @@ export function outerPavement(geo,x,z,padding=0) {
   if(!(x< -1130 && x> -8170 && z< -9640 && z> -13800 ||
        x>7290 && x<9760 && z< -7210 && z> -9900 ||
        x> -4250 && x< -4010 && z> -1590 && z< -1410 ||
-       x< -7210 && x> -9660 && z<480 && z> -2500))return false;
+       x< -7140 && x> -14620 && z<4620 && z> -3420))return false;
   const on=(x,z)=>pavementHeightAt(geo,x,z,0)!==null;
   const r=Math.min(3.2,padding);
   return on(x,z) || (r>0 && (on(x-r,z)||on(x+r,z)||on(x,z-r)||on(x,z+r)));

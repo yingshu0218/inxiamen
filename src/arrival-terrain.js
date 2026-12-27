@@ -1,3 +1,4 @@
+import { groundMaterials } from './ground-materials.js';
 import * as THREE from 'three';
 import { elevationField } from './geography.js';
 import { packedNormal } from './render-memory.js';
@@ -60,10 +61,10 @@ export function makeRegionalMesh(geo,map,buffer){
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   g.setIndex(indices);g.computeVertexNormals();
   g.setAttribute('normal',packedNormal(g.attributes.normal.array));
-  map.colorSpace=THREE.SRGBColorSpace;
+  map.colorSpace=THREE.NoColorSpace;
   const mat=new THREE.MeshStandardMaterial({map,alphaTest:.5,roughness:1});
   // Let the detailed distance field own the mask on the joint. Fade to
-  // the satellite alpha over the first strip of the coarse outer terrain.
+  // the regional sea mask over the first strip of the coarse outer terrain.
   mat.onBeforeCompile=shader=>{
     shader.uniforms.rimShore={value:geo.coastTexture};
     shader.uniforms.rimBounds={value:new THREE.Vector4(b.xmin,b.zmin,b.xmax-b.xmin,b.zmax-b.zmin)};
@@ -71,7 +72,14 @@ export function makeRegionalMesh(geo,map,buffer){
       .replace('#include <begin_vertex>','#include <begin_vertex>\nrimXZ=position.xz;');
     shader.fragmentShader=shader.fragmentShader
       .replace('#include <common>','#include <common>\nvarying vec2 rimXZ;uniform sampler2D rimShore;uniform vec4 rimBounds;')
+      .replace('#include <common>',`#include <common>
+${groundMaterials}`)
       .replace('#include <alphatest_fragment>',`
+        float grain,thicket;
+        vec3 plot=diffuseColor.rgb;
+        vec3 ground=shadeGround(plot,rimXZ,grain,thicket);
+        vec3 reservoir=vec3(.041,.105,.105)*(.92+.16*thicket);
+        diffuseColor.rgb=mix(reservoir,ground,smoothstep(.01,.12,plot.g));
         vec2 rimUV=(rimXZ-rimBounds.xy)/rimBounds.zw;
         vec2 edgeUV=clamp(rimUV,vec2(0.),vec2(1.));
         float outsideMetres=length((rimUV-edgeUV)*rimBounds.zw);
@@ -108,7 +116,7 @@ export function makeRegionalMesh(geo,map,buffer){
 
 export async function loadArrivalTerrain(geo){
   const [map,buffer]=await Promise.all([
-    new THREE.TextureLoader().loadAsync('/geo/arrival-coast.webp'),
+    new THREE.TextureLoader().loadAsync('/geo/arrival-materials.webp'),
     fetch('/geo/arrival-relief.bin').then(r=>{
       if(!r.ok)throw new Error('进场区域地形加载失败');
       return r.arrayBuffer();

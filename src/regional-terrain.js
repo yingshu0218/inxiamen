@@ -1,5 +1,5 @@
 // The 787 and free camera share one resource. Keep it across brief descents
-// and camera cuts, then release the satellite image, mesh and GPU bindings.
+// and camera cuts, then release the regional material map, mesh and GPU bindings.
 export function regionalTerrain(geo,scene,shade,load=async()=>{
   const {loadArrivalTerrain}=await import('./arrival-terrain.js');
   return loadArrivalTerrain(geo);

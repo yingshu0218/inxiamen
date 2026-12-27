@@ -1,3 +1,5 @@
+import { bayTracks } from './coast/bay-tracks.js';
+import { groundMaterials } from './ground-materials.js';
 import { lotSelection } from './coast/lot-sampling.js';
 import {readTerrainBase} from './streaming/terrain-base.js';
 import {packedNormal,redTexture,compactIndexed} from './render-memory.js';
@@ -73,7 +75,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     terrainBuffer,
     coverBuffer,
     islands,
-    ground,
+    ground, bayGround,
     coastSource, terrainMasks,
     nightMap,
     islandGround, relief, reliefBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround, coastalLots,
@@ -83,7 +85,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     resource('terrain.bin', 'arrayBuffer'),
     resource('landcover.bin', 'arrayBuffer'),
     resource('islands.json', 'json'),
-    textureLoader.loadAsync('/geo/ground.webp'),
+    textureLoader.loadAsync('/geo/ground-materials.webp'),
+    textureLoader.loadAsync('/geo/bay-materials.webp'),
     packed ? readTerrainBase().catch(error=>{
       console.warn('回退到原始高程网格',error);
       return textureLoader.loadAsync('/geo/coast-distance.png');
@@ -199,13 +202,13 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     const weight=gulangyuSportsGroundWeight(x,z);
     return weight ? renderedHeight(x,z)*(1-weight)+localHeight(x,z)*weight : renderedHeight(x,z);
   }
-  ground.colorSpace = THREE.SRGBColorSpace;
+  ground.colorSpace = THREE.NoColorSpace;
   ground.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   nightMap.anisotropy = islandGround.anisotropy = terrainMasks.anisotropy = urbanSurface.anisotropy = ground.anisotropy;
   coastalLots.colorSpace = bridgeCourtGround.colorSpace = hubinGround.colorSpace = wucunGround.colorSpace = THREE.SRGBColorSpace;
   coastalLots.anisotropy = bridgeCourtGround.anisotropy = hubinGround.anisotropy = wucunGround.anisotropy = ground.anisotropy;
-  const coverTexture = new THREE.DataTexture(cover, width, height, THREE.RedFormat);
-  coverTexture.needsUpdate = true;
+  bayGround.colorSpace = THREE.NoColorSpace;
+  bayGround.anisotropy = ground.anisotropy;
   // The emissive branch is not sampled in daylight. Reuse an existing
   // binding until twilight starts, including on direct night links.
   const lightTexture={value:coastTexture};
@@ -235,7 +238,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         detail.zmax - detail.zmin
       ),
     };
-    shader.uniforms.gCover = { value: coverTexture };
+    shader.uniforms.gBayGround = { value: bayGround };
     shader.uniforms.gCoast = { value: coastTexture };
     shader.uniforms.gTidalSite = { value: new THREE.Vector4(...tidalSite) };
     shader.uniforms.gBounds = { value: new THREE.Vector4(xmin, zmin, xmax - xmin, zmax - zmin) };
@@ -264,7 +267,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       .replace(
         '#include <common>',
         `#include <common>
-      varying vec2 gXZ; varying float gElevation; uniform sampler2D gCover; uniform sampler2D gCoast; uniform vec4 gBounds;
+      varying vec2 gXZ; varying float gElevation; uniform sampler2D gBayGround; uniform sampler2D gCoast; uniform vec4 gBounds;
       #ifdef EXPO_NATIVE_COAST
         varying float vNativeShore;
       #endif
@@ -282,8 +285,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         return distance>=0. ? 1.-tail : tail;
       }
       #endif
-      float geoHash(vec2 p){vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-      float geoNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(geoHash(i),geoHash(i+vec2(1,0)),f.x),mix(geoHash(i+vec2(0,1)),geoHash(i+vec2(1,1)),f.x),f.y);}
+      ${groundMaterials}
       `
       )
       .replace(
@@ -323,54 +325,30 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
           if(coastMetres<0.)discard;
         #endif
       }
-      float kind=texture2D(gCover,geoUV).r*255.;
-      float nearDetail=1.-smoothstep(.75,8.,max(fwidth(gXZ.x),fwidth(gXZ.y)));
       float footprint=max(length(dFdx(gXZ)),length(dFdy(gXZ)));
-      float grain=mix(geoNoise(gXZ*.31),.5,smoothstep(.45,1.6,footprint*.31));
-      float thicket=mix(geoNoise(gXZ*.084+grain*.55),.5,smoothstep(.45,1.6,footprint*.084));
-      if(kind>1.5 && kind<3.5){
-        vec3 shade=mix(vec3(.007,.021,.012),vec3(.060,.102,.044),thicket);
-        diffuseColor.rgb=mix(diffuseColor.rgb,shade,.36);
-        diffuseColor.rgb*=.81+.39*thicket+.13*(grain-.5)*nearDetail;
-      }else if(kind>3.5 && kind<4.5){
-        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.53,.43,.30),.20)*(.94+.11*grain);
-      }else{
-        diffuseColor.rgb=mix(diffuseColor.rgb,min(diffuseColor.rgb,vec3(.53,.52,.47)),.36);
-        diffuseColor.rgb*=.98+.075*(grain-.5)*nearDetail;
+      vec3 plot=diffuseColor.rgb;
+      vec2 bayUV=(gXZ-vec2(-14600.,-3400.))/vec2(7440.,8000.);
+      vec2 bayDx=dFdx(bayUV),bayDy=dFdy(bayUV);
+      vec2 edge=min(bayUV,1.-bayUV)*vec2(7440.,8000.);
+      float bay=smoothstep(0.,58.,min(edge.x,edge.y));
+      if(bay>0.){
+        vec3 local=textureGrad(gBayGround,vec2(bayUV.x,1.-bayUV.y),bayDx*vec2(1.,-1.),bayDy*vec2(1.,-1.)).rgb;
+        plot=mix(plot,local,bay);
       }
+      float grain,thicket;
+      diffuseColor.rgb=shadeGround(plot,gXZ,grain,thicket);
       if(cityArea){
         float green=smoothstep(.08,.85,urban.r);
-        vec3 woods=mix(vec3(.024,.058,.032),vec3(.092,.142,.069),.63*thicket+.37*grain);
+        vec3 woods=mix(vec3(.023,.055,.033),vec3(.073,.124,.061),.63*thicket+.37*grain);
         vec3 lawn=mix(vec3(.077,.132,.051),vec3(.143,.208,.083),.58*thicket+.42*grain);
         vec3 planting=mix(lawn,woods,smoothstep(.68,.91,urban.r));
-        // A single Sentinel texel spans about 9.3 m. Below that footprint,
-        // use it to choose a material instead of magnifying old roof pixels
-        // and their shadows. Leave the mapped shore, water and woods alone.
-        float resolve=1.-smoothstep(3.,11.,footprint);
-        float margin=min(min(cityUV.x,cityUV.y),min(1.-cityUV.x,1.-cityUV.y));
-        float inland=smoothstep(14.,50.,coastMetres)*smoothstep(.0,.016,margin);
-        if(!lakeDistrict && inland>0. && resolve>0. && kind<1.5 && urban.g<.12){
-          vec3 optical=diffuseColor.rgb;
-          float foliage=smoothstep(1.08,1.38,(optical.g+.016)/(optical.r+.016));
-          float unpaved=smoothstep(.095,.31,(optical.r-optical.b)/(.105+optical.r));
-          float aggregate=grain*.36+thicket*.64;
-          vec3 base=mix(vec3(.128,.132,.123),vec3(.218,.211,.19),aggregate);
-          vec3 soil=mix(vec3(.182,.148,.101),vec3(.302,.243,.178),aggregate);
-          base=mix(base,soil,.83*unpaved);
-          base=mix(base,mix(lawn,woods,.66),foliage);
-          // Bound the remaining large-scale variation even in the bright
-          // sandy/white parts of the source mosaic with no mapped plots.
-          vec3 tint=clamp(optical,base*.72,base*1.25);
-          diffuseColor.rgb=mix(optical,mix(base,tint,.36),resolve*inland);
-        }
         diffuseColor.rgb=mix(diffuseColor.rgb,planting,.92*green);
         float block=smoothstep(.045,.65,urban.b)*(1.-.94*green);
-        float plant=smoothstep(1.09,1.42,(diffuseColor.g+.026)/(diffuseColor.r+.026));
-        vec3 paving=mix(vec3(.13,.132,.123),vec3(.207,.201,.18),.32*grain+.68*thicket);
-        vec3 courtyard=mix(paving,woods,plant*.86);
-        diffuseColor.rgb=mix(diffuseColor.rgb,courtyard,.90*block);
-        if(lakeDistrict && urban.g<.245) diffuseColor.rgb=mix(diffuseColor.rgb,courtyard,.64*(1.-green));
+        vec3 court=mix(vec3(.148,.152,.141),vec3(.204,.198,.176),.52*grain+.48*thicket);
+        float paving=max(block*.65,lakeDistrict && urban.g<.245 ? .50*(1.-green) : 0.);
+        diffuseColor.rgb=mix(diffuseColor.rgb,court,paving*(1.-plot.r));
       }
+      ${bayTracks}
       vec2 maskDx=dFdx(gXZ)*vec2(1.,-1.);
       vec2 maskDy=dFdy(gXZ)*vec2(1.,-1.);
       // Metre-scale surveys share one texture binding. Sample in ground
@@ -487,7 +465,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
                          +neighborhood*lights.g*.26+vec3(.36,.20,.095)*lights.b*.26;
           float islandWeight=(1.-smoothstep(940.,1140.,abs(gXZ.x+6300.)))
                             *(1.-smoothstep(920.,1100.,abs(gXZ.y-3640.)));
-          float green=smoothstep(1.3,1.8,kind);
+          float green=plot.r;
           nightGround*=1.-islandWeight*(.34+.34*green);
           nightGround*=1.-.65*urban.r;
           nightGround*=1.-.77*hubinBlock.a;
