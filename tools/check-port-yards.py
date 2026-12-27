@@ -73,7 +73,15 @@ def yards():
                 for v in [4, 28]:
                     for offset in [-8.6, 8.6]:
                         put("crane feet", u+offset, v, 6.5, 2.6)
+        else:
+            for u in cranes:
+                for v in [6, 17]:
+                    for offset in [-4, 4]:
+                        put("grab feet", u+offset, v, 2.4, 4.5)
     print("Plan", dict(counts))
+    assert counts["crane feet"] == 220 and counts["grab feet"] == 52
+    assert counts["lamp posts"] == 47 and counts["stone"] == 541
+    assert counts["heaps"] == 19 and counts["halls"] == 7
     assert counts["rows"] == 3003 and counts["gantry rails"] == 94
     assert counts["cars"] == 1636 and counts["tractors"] == 45
     return np.asarray(footprints)
@@ -123,17 +131,27 @@ def main():
              for s in sites for r in s["roads"]]
     assert len(land) == 50 and len(roads) == 20 and sh.is_valid(land).all()
     clear(lots, lots, "yard overlap", True)
-    clear(lots, legacy(), "original Haicang stacks")
+    original = legacy()
+    clear(lots, original, "original Haicang stacks")
+    clear(land, original, "warehouses and original stacks")
+    clear(roads, original, "service lanes and original stacks")
     clear(lots, [sh.box(-8617.5,3470,-8497.5,3668)], "sports field")
     clear(land, land, "warehouse overlap", True)
     clear(land, lots, "warehouses and cargo")
-    clear(roads, land, "service lanes and warehouses")
+    # One dedicated footprint is now the open frame over the north gate.
+    # Check its piers and the long inspection canopy on the rendered meshes.
+    closed = [sh.Polygon(b["ring"]) for s in sites for b in s["buildings"] if b["kind"] != "portal"]
+    assert len(closed) == 49
+    clear(roads, closed, "service lanes and warehouses")
     clear(roads, lots, "service lanes and cargo")
     buildings = city()
+    roof = sh.Polygon(read("src/free-trade-survey.json")["xiangyu"]["inspectionRoof"])
+    clear([roof], buildings + land, "Xiangyu gate must replace the closed building")
+    clear(buildings, land, "ordinary buildings and warehouses")
     clear(buildings, lots, "buildings and cargo")
     clear(buildings, roads, "buildings and lanes")
-    print("Clear of", len(buildings), "city footprints,", len(land), "warehouses/offices and",
-          len(roads), "internal roads")
+    print("Clear of", len(buildings), "city footprints,", len(land), "FTZ structures,",
+          len(roads), "internal roads and", len(original), "existing stacks")
 
 
 if __name__ == "__main__":

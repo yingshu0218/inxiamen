@@ -1,7 +1,7 @@
 import {prism,litSurface,randomSource} from '../scenery-mesh.js';
 import {rect,up} from '../landmark-forms.js';
 import {pathTube} from '../landmark-haicang.js';
-import {cargoShed} from './terminal-surfaces.js';
+import {cargoShed,quaySlab,quayLight} from './terminal-surfaces.js';
 import {freight} from './cargo.js';
 import {yardCrane} from './port-cranes.js';
 import layout from './terminal-plan.json' with {type:'json'};
@@ -79,9 +79,29 @@ function eachSlot(rows,pitch,fn){
   }
 }
 
+// Store light falloff in the existing 8-bit vertex seed on the apron.
+// This works at night without allocating individual Three.js spotlights.
+function deckLighting({batch,point,cranes},plan){
+  const sources=[
+    ...plan.lights.map(([u,r])=>[...point(u,r),34]),
+    ...cranes.map(u=>[...point(u,16),21]),
+    ...(plan.gantries??[]).map(([u,r])=>[...point(u,r),18]),
+  ];
+  for(let i=0;i<batch.surfaces.length;i+=2){
+    if(batch.surfaces[i]!==quaySlab)continue;
+    const x=batch.positions[3*i/2],z=batch.positions[3*i/2+2];
+    let closest=7;
+    for(const [a,b,radius] of sources){
+      closest=Math.min(closest,((a-x)**2+(b-z)**2)/(radius*radius));
+    }
+    batch.surfaces[i+1]=Math.round(255*Math.exp(-closest*.5));
+  }
+}
+
 export function terminalYard(site) {
   const {batch,detail,point,height,index,lamps,obstacles}=site;
   const plan=layout[index],random=randomSource(index+758);
+  deckLighting(site,plan);
   for(const hall of plan.halls??[])shed(site,hall);
   for(const pileData of plan.heaps??[])pile(site,pileData);
   eachSlot(plan.rows,12.9,(s,r,levels)=>{
@@ -107,7 +127,7 @@ export function terminalYard(site) {
   for(const [s,r] of plan.lights){
     const y=height(s,r),p=point(s,r);
     pathTube(detail,[up(p,y-.48),up(p,y+24)],.41,'#81898a',5);
-    prism(detail,rect(point,s,r,4.2,3.1),y+23.65,y+24.7,'#babbad','#aaa998');
-    lamps.add(p[0],y+23.4,p[1],'#ffdfac',2.6);
+    prism(detail,rect(point,s,r,4.2,3.1),y+23.65,y+24.7,'#babbad','#aaa998',quayLight,0,0,quayLight);
+    lamps.add(p[0],y+24.93,p[1],'#ffdfac',2.6);
   }
 }

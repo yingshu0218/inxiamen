@@ -134,7 +134,7 @@ export function buildDongduPort(parent,geo,material,lamps,obstacles){
     const batch=new MeshBatch(),detail=new MeshBatch();
     const point=localFrame(start,Math.atan2(dz,dx));
     const height=apron(batch,section,geo,point);
-    const site={batch,detail,point,height,index,bay:index>=portSections.length,lamps,obstacles};
+    const site={batch,detail,point,height,index,cranes,bay:index>=portSections.length,lamps,obstacles};
     if(index===0)buildHaitian(batch,detail,geo,obstacles);
     terminalYard(site);
     for(const vessel of vessels[index])ship(site,...vessel);

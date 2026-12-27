@@ -2,6 +2,7 @@ import { BoxGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D } fro
 import { litSurface, MeshBatch, prism, ringRect, inRing, signedArea } from './scenery-mesh.js';
 import { paveFootprint } from './landmark-forms.js';
 import { cargoShed } from './coast/terminal-surfaces.js';
+import { buildXiangyuGates } from './coast/xiangyu-gates.js';
 import { tradeSites } from './free-trade-layout.js';
 
 function surfaceStrip(batch, geo, a, b, width) {
@@ -114,7 +115,9 @@ export function buildFreeTrade(parent,geo,material,obstacles) {
     for (const {points,width} of site.roads) {
       for (let i=1;i<points.length;i++) surfaceStrip(batch,geo,points[i-1],points[i],width);
     }
+    if (site.inspectionRoof) buildXiangyuGates(batch,geo,site,obstacles);
     for (const b of site.buildings) {
+      if (b.kind==='portal') continue;
       const levels=b.ring.map(p=>geo.roadTerrainAt(...p));
       const base=Math.max(...levels)+.18, y=base+b.height;
       const office=b.kind==='office'||b.kind==='shipping';

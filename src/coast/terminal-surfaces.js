@@ -1,7 +1,7 @@
 // MeshBatch surface IDs. UV units are metres on the quay, ISO container
 // widths / lengths and tiers on cargo. Share an exterior across adjoining
 // boxes, and filter away small ribs, bars and locks before they alias.
-export const quaySlab=101, cargoSide=102, cargoDoor=103, cargoTop=104, cargoShed=105;
+export const quaySlab=101, cargoSide=102, cargoDoor=103, cargoTop=104, cargoShed=105, quayLight=106, obstructionLight=107;
 export const terminalGLSL=`
   if(abs(kind-${quaySlab}.)<.25) {
     vec2 p=surfaceUV;
@@ -21,7 +21,15 @@ export const terminalGLSL=`
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.115,.13,.135),track);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,.59,.12),.86*max(paint,hazard));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.79,.67),.81*dash);
-    wetPaving=1.;
+    // Vertex lighting uses the surveyed deck coordinates and real lamp
+    // layout. Markings and rails receive the same falloff as the concrete.
+    float night=smoothstep(.15,.85,sceneryDarkness);
+    float light=seed/255.;
+    accent=diffuseColor.rgb*vec3(.52,.385,.224)*night*(.085+light*light);
+    wetPaving=streetClimate.w;
+  }
+  if(abs(kind-${quayLight}.)<.25 || abs(kind-${obstructionLight}.)<.25) {
+    accent=(kind>106.5?vec3(3.,.06,.015):vec3(2.3,1.84,1.19))*smoothstep(.15,.84,sceneryDarkness);
   }
   if(kind>${cargoSide-.5} && kind<${cargoTop+.5}) {
     vec2 q=surfaceUV, f=fract(q), w=fwidth(q);
@@ -40,6 +48,8 @@ export const terminalGLSL=`
       float badge=normBand(.08,.30,f.x,max(.01,w.x))*normBand(.58,.79,f.y,max(.01,w.y));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.87,.84,.74),detail*badge*.86);
     }
+    float spill=.7+.22*sin(scenePos.x*.045)*cos(scenePos.z*.039);
+    accent=diffuseColor.rgb*vec3(.126,.106,.077)*spill*(cover?1.:.64)*smoothstep(.19,.84,sceneryDarkness);
   }
   if(abs(kind-${cargoShed}.)<.25){
     vec2 p=surfaceUV;

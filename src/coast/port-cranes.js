@@ -1,3 +1,4 @@
+import {obstructionLight} from './terminal-surfaces.js';
 import {prism} from '../scenery-mesh.js';
 import {rect,up} from '../landmark-forms.js';
 import {pathTube} from '../landmark-haicang.js';
@@ -7,8 +8,8 @@ const ivory='#e3ddcb', cable='#485054', glass='#42606b', ochre='#dfa041';
 function machine({batch,detail,point},s,r,y) {
   const p=(u,v,h)=>up(point(s+u,r+v),y+h);
   const tube=(a,b,radius,color,mesh=batch)=>pathTube(mesh,[p(...a),p(...b)],radius,color,4);
-  const block=(u,v,h,w,d,t,color,mesh=batch)=>
-    prism(mesh,rect(point,s+u,r+v,w,d),y+h,y+h+t,color,color);
+  const block=(u,v,h,w,d,t,color,mesh=batch,style=0)=>
+    prism(mesh,rect(point,s+u,r+v,w,d),y+h,y+h+t,color,color,style,0,0,style);
   return {tube,block};
 }
 
@@ -64,9 +65,13 @@ export function shipCrane(site,s,parked,large,standby) {
     tube([u,v+1.6*sign,h-3],[u*1.87,v+sign,low+.8],.15,cable);
   }
   block(0,v,low,12.15,2.55,1.13,ochre);
-  block(0,8,mast+.8,.85,.85,1.22,'#bb3023',detail);
+  block(0,8,mast+.8,.85,.85,1.22,'#bb3023',detail,obstructionLight);
   const p=point(s,8);
-  lamps.add(p[0],y+mast+2,p[1],'#ff4b31',.79);
+  lamps.add(p[0],y+mast+2.32,p[1],'#ff4b31',1.42);
+  for(const r of [4,28]){
+    const light=point(s,r);
+    lamps.add(light[0],y+13.4,light[1],'#ffdeae',1.9);
+  }
   obstacles.add(rect(point,s,16,22,27),y+h);
 }
 
