@@ -17,7 +17,14 @@ function support(batch,geo,axis,u,v,top){
 }
 
 function roadPaint(batch,geo,axis,u,v,w,d,color='#e3dfce'){
-  batch.top(rect(axis,u,v,w,d).map(p=>up(p,geo.roadTerrainAt(...p)+.48)),color);
+  // Sample the length of each stripe. A straight chord over the 110 m
+  // parking row otherwise lifts its middle above the turning court.
+  const n=Math.ceil(Math.max(w,d)/2.8);
+  for(let i=0;i<n;i++){
+    const t=(i+.5)/n-.5;
+    const patch=w>d?rect(axis,u+w*t,v,w/n,d):rect(axis,u,v+d*t,w,d/n);
+    batch.top(patch.map(p=>up(p,geo.roadTerrainAt(...p)+.39)),color);
+  }
 }
 
 export function buildXiangyuGates(batch,geo,site,obstacles){
@@ -41,7 +48,15 @@ export function buildXiangyuGates(batch,geo,site,obstacles){
   // stops before the adjacent warehouse and the west-side service lane.
   const court=[[-78,-33],[-70,-41],[18,-41],[23,-18],[80,-18],[80,-12],
     [154,-12],[154,37],[96,41],[17,45],[-67,42],[-78,33]];
+  const first=batch.normals.length;
   paveFootprint(batch,court.map(p=>gate(...p)),(x,z)=>geo.roadTerrainAt(x,z)+.24,'#747779',4,0);
+  // The slab follows the surveyed slope. Use one normal for its finish
+  // to avoid streaks from the thin triangles beside the traffic islands.
+  for(let i=first;i<batch.normals.length;i+=3){
+    batch.normals[i]=0;
+    batch.normals[i+1]=1;
+    batch.normals[i+2]=0;
+  }
   for(const [start,count,v] of [[-68,14,28],[-66,11,-26],[23,38,26]]){
     for(const dv of [-9,0,9]){
       roadPaint(batch,geo,gate,start+count*1.45,v+dv,2.9*count,.15);
@@ -52,7 +67,7 @@ export function buildXiangyuGates(batch,geo,site,obstacles){
     for(const sign of [-1,1])for(let j=0;j<6;j++){
       const u=(15+1.8*j)*sign;
       batch.top([[u,v],[u+sign*.47,v],[u+sign*3,v+2.4],[u+sign*2.53,v+2.4]]
-        .map(([a,b])=>{const p=gate(a,b);return up(p,geo.roadTerrainAt(...p)+.48);}),'#dec882');
+        .map(([a,b])=>{const p=gate(a,b);return up(p,geo.roadTerrainAt(...p)+.39);}),'#dec882');
     }
   }
 
