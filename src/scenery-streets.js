@@ -8,6 +8,7 @@ import { replacesLinhaiFootway } from './parks/linhai/layout.js';
 import { replacesNanhuFootway } from './parks/nanhu/layout.js';
 import { replacesExpoStreet } from './parks/yuanbo-ground/layout.js';
 import emergencyAlignments from './emergency-road-alignments.json' with {type:'json'};
+import { StreetBatch } from './street-shoulders.js';
 import { streetSection, hubinSideLane, frontageSection, deckJoint, deckProfile } from './island-street-repairs.js';
 import { addAccessJoin, addStreetCrossings, streetCrossings } from './island-crossings.js';
 import { registerPavement } from './road-pavement.js';
@@ -203,7 +204,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     if (points.length < 2) continue;
     const m = points[Math.floor(points.length / 2)];
     const key = Math.floor(m[0] / 2900) + ',' + Math.floor(m[1] / 2900);
-    if (!sectors.has(key)) sectors.set(key, new MeshBatch());
+    if (!sectors.has(key)) sectors.set(key, new StreetBatch());
     let batch = sectors.get(key);
     const sidewalk = record.sidewalk;
     if (sidewalk && !sidewalkSectors.has(key)) sidewalkSectors.set(key, { batch:new MeshBatch(), ways:[] });
@@ -220,7 +221,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       if(options.cooperative && batch.indices.length>9000){
         const mesh=batch.finish(parent,material,'滨海街巷 '+key);
         mesh.receiveShadow=true;
-        batch=new MeshBatch();sectors.set(key,batch);
+        batch=new StreetBatch();sectors.set(key,batch);
         yield;
       }
       if(options.cooperative && (i%16)===0)yield;
@@ -482,7 +483,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     if(id===5319464645)continue; // Lüling has a continuous full-width bend here.
     if(!bank && ring.some(p=>mainlandRoadWater(geo,...p)))continue;
     const key=Math.floor(x/2900)+','+Math.floor(z/2900);
-    if(!sectors.has(key))sectors.set(key,new MeshBatch());
+    if(!sectors.has(key))sectors.set(key,new StreetBatch());
     const bankLevel=bank ? geo.roadTerrainAt(x,z)+.33 : null;
     const surface=([x,z])=>[x,bankLevel??geo.roadTerrainAt(x,z)+.29,z];
     const center=surface([x,z]);

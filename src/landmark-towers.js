@@ -3,12 +3,16 @@ import { groundY, litSurface, mix, prism, signedArea } from './scenery-mesh.js';
 
 // The survey fixes the orientation of each rounded triangular floor plate. The inclined
 // crown and the bowed outer faces follow Gensler's project views and Shimao's photographs.
+// Shimao describes the pair as 300 m. Use that nominal silhouette above
+// the common podium datum. The outer crest trim projects another 0.25 m.
+// Different published heights and the view references are in district-04.
+const crest = 300 - .25;
 const towers = [
   {
     x: -4224.5,
     z: 4576.3,
     yaw: 0.48,
-    crest: 296.5,
+    crest,
     shoulder: 248,
     pitch: 3.85,
     seed: 0.37,
@@ -38,7 +42,7 @@ const towers = [
     x: -4119.1,
     z: 4689.8,
     yaw: 0.69,
-    crest: 299.1,
+    crest,
     shoulder: 244.5,
     pitch: 4.2,
     seed: 0.78,

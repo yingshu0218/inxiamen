@@ -38,7 +38,7 @@ def verified_frontages(config, old, new):
     }
     # Resolve the next set of exact, post-survey rings as well. These changes
     # keep the two original frontage segments on the revised street wall.
-    for file in ['island-road-reviews', 'island-site-reviews']:
+    for file in ['island-road-reviews', 'island-site-reviews', 'island-image-reviews']:
         for _, rings, use, parts in read(root / ('src/' + file + '.json')):
             if use != 1:
                 continue

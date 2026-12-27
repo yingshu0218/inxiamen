@@ -5,8 +5,8 @@
 """Compare an exported city against installed blocks and drivable street triangles.
 
 Run check-island-footprints.mjs --city-block-source=/tmp/city.json first.
-This checks ordinary ground volumes. Authored landmarks, non-driving paths
-and the decorative road shoulder have different rules and are not counted.
+Default checks the driving surface. Use --surface shoulder or --surface
+service for non-driving street edges. Authored landmarks are not counted.
 """
 
 import argparse
@@ -31,8 +31,8 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def streets():
-    """Mirror registerStreetSurface in scenery-streets.js, in local metres."""
+def streets(surface):
+    """Select the actual packed triangles, in local metres."""
     data = read(ROOT / "src/streaming/street-base.json")
     packet = (GEO / "street-stream" / data["file"]).read_bytes()
     assert hashlib.sha256(packet).hexdigest()[:12] in data["file"]
@@ -55,7 +55,18 @@ def streets():
             continue
         attr = mesh["attributes"]
         triangles = array(mesh["index"]).reshape(-1, 3)
-        if road == "street":
+        if surface != "drive":
+            if not mesh["properties"]["name"].startswith("滨海街巷"):
+                continue
+            # The packed palette is linear RGB. Asphalt continuations at
+            # merges have a non-zero style and must keep their full width.
+            vertex = triangles[:, 0]
+            style = array(attr["surfaceData"][0]).reshape(-1, 2)[vertex]
+            rgb = array(attr["color"][0]).reshape(-1, 3)[vertex]
+            colors = [(108, 103, 81)] if surface == "shoulder" else [(47, 52, 44), (48, 50, 42)]
+            selected = np.logical_or.reduce([(rgb == c).all(axis=1) for c in colors])
+            triangles = triangles[selected & (style == 0).all(axis=1)]
+        elif road == "street":
             style, seed = array(attr["surfaceData"][0]).reshape(-1, 2)[triangles[:, 0]].T
             triangles = triangles[np.isin(style, [29, 49, 86]) | ((style == 0) & (seed == 172))]
         pieces.append(array(attr["position"][0]).reshape(-1, 3)[triangles])
@@ -110,7 +121,7 @@ def contacts(tree, elevations, shapes, low, top):
     return result
 
 
-def audit(source, ledger):
+def audit(source, ledger, surface):
     manifest = read(GEO / "city-blocks/manifest.json")
     assert hashlib.sha256(source.read_bytes()).hexdigest() == manifest["sourceSHA256"], "stale city export"
     island = footprint([read(GEO / "islands.json")["xiamen"]])
@@ -121,7 +132,7 @@ def audit(source, ledger):
         tile = f"{math.floor(v['x']/cell)}_{math.floor(v['z']/cell)}"
         groups[tile].append((i, item))
     assert set(groups) == {tile["id"] for tile in manifest["tiles"]}
-    tree, elevations = streets()
+    tree, elevations = streets(surface)
     rows = []
     count = np.zeros(len(LEVELS), dtype=int)
     for tile in manifest["tiles"]:
@@ -151,7 +162,7 @@ def audit(source, ledger):
             writer.writerow(["楼体序号", "分块", "质心经度", "质心纬度", "模型高度 m", "用途码",
                              "近景交叠 ㎡", "中景交叠 ㎡", "远景交叠 ㎡", "碰撞交叠 ㎡"])
             writer.writerows(sorted(rows))
-    print(manifest["revision"], len(rows), "ground volumes,", len(tree.geometries), "road faces,",
+    print(manifest["revision"], len(rows), "ground volumes,", len(tree.geometries), surface, "faces,",
           dict(zip(LEVELS, count.tolist())))
     if count.any():
         raise SystemExit("Street and building intersections found")
@@ -161,5 +172,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("source", type=Path)
     cli.add_argument("--ledger", type=Path)
+    cli.add_argument("--surface", choices=["drive", "shoulder", "service"], default="drive")
     args = cli.parse_args()
-    audit(args.source, args.ledger)
+    audit(args.source, args.ledger, args.surface)

@@ -234,6 +234,14 @@ function mainHall(batch, geo, lamps, index, hall) {
 function pagoda(batch, geo, lamps, index, center) {
   const xy = localFrame(center, angle),
     y = terrace(batch, geo, ellipse(xy, 0, 0, 7.6, 7.6, 8), 0.2);
+  // The surveyed square is the forecourt around the octagonal pagoda.
+  // The outer rim stays traversable and follows the slope to the pond.
+  const edge=localFrame(center,.475);
+  const plinth=rect(edge,0,0,15.7,16.55), p=rect(edge,0,0,13,13);
+  for (let j=0;j<4;j++){
+    const a=plinth[j], b=plinth[(j+1)%4];
+    batch.top([a,b,p[(j+1)%4],p[j]].map(q=>up(q,Math.min(y+.03,groundY(geo,...q)+.19))), '#c8beb1', litSurface.stone);
+  }
   cylinder(batch, ...center, y, y + 1.16, 5.6, 5.1, granite, 8, angle);
   for (let i = 0; i < 11; i++) {
     const base = y + 1.13 + i * 1.34,

@@ -30,11 +30,11 @@ function scene(batch, geo, obstacles, name, origin, angle, draw) {
   const xy=localFrame(origin,angle), y=groundY(geo,...origin);
   drawLandmarkPart(batch,name,(part,first)=>{
     const detail=landmarkTier(part)>0;
-    const block=(u,v,w,d,h,wall,roof,base=0,style=litSurface.paleStone)=>{
+    const block=(u,v,w,d,h,wall,roof,base=0,style=litSurface.paleStone,ceiling=h)=>{
       const ring=rect(xy,u,v,w,d);
       const bottom=base?y+base:Math.min(y,...ring.map(point=>groundY(geo,...point)))-.6;
       prism(part,ring,bottom,y+h,wall,roof,style);
-      if(first) obstacles.add(ring,y+h);
+      if(first) obstacles.add(ring,y+ceiling);
     };
     const roof=(u,v,w,d,eave,rise,color=tile,lift=.45)=>{
       tiledRoof(part,xy,u,v,w,d,y+eave,rise,color,lift);
@@ -53,6 +53,13 @@ export function buildOverseasMuseum(batch,geo,lamps,obstacles) {
       block(side*17,42,16,12,10.2,stone,'#b49579',0,litSurface.hallWindow);
       block(side*16,side<0?-24:24,18,24,7.8,'#ccc6b8','#c0b9a7',0,litSurface.hallWindow);
     }
+    // Separate side galleries around the two light courts. The rectangle
+    // in OSM includes the courts as well as the roofed museum.
+    block(17,-27,12,18,7.8,'#c9bfab','#beb7a7',0,litSurface.hallWindow);
+    block(-17.5,15,11.4,34,8.15,'#dcc6a8','#9f6652',0,litSurface.hallWindow,8.15+1.48+.15);
+    const sideGallery=(u,v)=>xy(-17.5+v,15+u);
+    pitchedRoof(p,sideGallery,0,0,34,11.4,y+8.15,1.48,'#a55d45');
+    block(-10.6,3,2.75,6.5,5.5,stone,'#b29477',0,litSurface.portico);
     block(0,3,13,83,12.2,stone,'#b99978',0,litSurface.hallWindow);
     const long=(u,v)=>xy(v,3+u);
     tiledRoof(p,long,0,0,82,13.2,y+12.3,2.35,'#b27d64',.25);

@@ -169,10 +169,18 @@ export function buildFude(batch,geo,lamps,obstacles,signs){
   hall(batch,0,-10,24,12,base,7.1,lamps);
   hall(batch,0,11.2,18.7,11.5,base,5.8,lamps);
   templeRoof(batch,0,10.3,12.8,7,base+8.1,1.18);
+  // The two orange roofs flank a lower, ribbed cover across the court.
+  // Preserve the open approaches between the steps and the side towers.
+  const cover=rect(fude,0,.65,23.4,8.6);
+  prism(batch,cover,base+4.72,base+4.96,'#637682','#8fa6af',litSurface.railGlass);
+  for(let j=-4;j<=4;j++)
+    prism(batch,rect(fude,0,.65+j,23.4,.095),base+4.95,base+5.07,stone,stone);
+  obstacles.add(cover,base+5.07);
   const sideFrame=(u,v)=>fude(v,u);
   for(const side of [-1,1]){
     const wing=rect(fude,side*15,0,6.6,35);
     prism(batch,wing,base,base+4.65,'#b18469','#a58568');
+    obstacles.add(wing,base+6.39);
     sweptRoof(batch,sideFrame,0,side*15,35.8,7.8,base+4.64,1.75,tile,'#ab7656',.52);
     const top=tower(batch,side*12.7,33.5,base-.4,side>0);
     obstacles.add(rect(fude,side*12.7,33.5,8.8,8.8),top);

@@ -1,4 +1,4 @@
-// OSM way numbers and World Imagery dates are listed in district-03.
+// OSM way numbers and imagery dates are listed in district-03 and district-04.
 // Park tree positions, roof plant and façade rhythms are illustrative.
 import { ShapeUtils, Vector2 } from 'three';
 import { cylinder, inRing, litSurface as mat, prism, randomSource } from './scenery-mesh.js';
@@ -50,6 +50,25 @@ function residence(b,r,y,t,lamps){
     if(tier===2)for(const v of [-4,2])
       cylinder(b,...frame(u,v),t,t+.074,2.28,2.28,'#9d9e96',14,0,'#666868');
   }
+}
+
+// Haiyun campus. The pitched northern wing is taller than the wide hall
+// behind it. Only roof outlines are surveyed, the eaves are estimates.
+function lab(b,r,y,t){
+  const frame=localFrame([-1681.55,5160.9],.128);
+  prism(b,r,y,t-5.5,'#ead6b7','#bdb39f',mat.hallWindow,.47);
+  const north=rect(frame,-.4,0,53.5,12.05);
+  prism(b,north,t-5.51,t-2.14,'#ded2ba','#ad6347',mat.hallWindow,.67,2.14,mat.pantile);
+  band(b,rect(frame,-.4,0,54.1,12.55),t-2.5,t-2.13,ivory);
+  const wing=rect(frame,-20.7,17.1,7.4,21.6);
+  prism(b,wing,t-5.51,t-3.85,ivory,'#ae674a',mat.paleStone,.3,1.27,mat.pantile);
+  band(b,rect(frame,1.3,16.9,32.7,15.7),t-5.52,t-5.26,'#b2a586',mat.railRoof);
+  if (landmarkTier(b)===0)return;
+  for(let k=0;k<4;k++)
+    band(b,rect(frame,.7,8.1+k*.98,37.7,.16),t-5.52,t-5.06,'#939691');
+  for(let k=-5;k<=5;k++)
+    band(b,rect(frame,k*4.7,-6.22,.29,.46),t-5.54,t-2.26,ivory);
+  for(let h=y+3.4;h<t-5.6;h+=3.35)band(b,scale(r,1.005),h,h+.2,ivory);
 }
 
 function halls(b,{kind,id,ring:r},y,t){
@@ -196,6 +215,8 @@ export function buildIslandRenewal(batch,geo,lamps,index,signs,plantings){
       if(kind==='ground'){
         prism(b,r,low,t,'#95978b',green,mat.paleStone);
         roofGarden(b,id,t,first?plantings:null);
+      }else if(kind==='lab'){
+        lab(b,r,low,t);
       }else if(kind==='dijing'){
         residence(b,r,low,t,first?lamps:null);
       }else halls(b,site,low,t);

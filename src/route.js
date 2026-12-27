@@ -257,6 +257,7 @@ export const stations = [
   {
     id: 'bridge',
     name: '演武大桥',
+    aliases: ['世茂海峡双子塔','世茂双塔','世茂海峡大厦','双子塔'],
     kind: '海上看双子塔',
     distance: atNode(bridge),
     ...project(118.0838, 24.4374),
@@ -615,6 +616,9 @@ export const venueViews = [
   { id:'pan-pacific', name:'厦门泛太平洋大酒店', kind:'筼筜湖畔 · 南北两组客房和屋顶机房',
     x:-4834,z:-141,groundRelative:true,focusHeight:47,fov:54,
     view:{x:-4750,y:135,z:-37},portraitView:{x:-4736,y:150,z:-19} },
+  { id:'haiyun-lab', name:'厦大海韵实验楼', aliases:['厦门大学海韵实验楼','海韵园实验楼'],kind:'厦门大学海韵园 · 坡屋顶和南侧实验厅',
+    x:-1685,z:5174,groundRelative:true,focusHeight:8,fov:52,
+    view:{x:-1631,y:95,z:5237},portraitView:{x:-1621,y:137,z:5260} },
   { id:'xmu-hospital', name:'厦大医院', aliases:['厦门大学医院'],kind:'大学路 · 主楼与东侧院楼',
     x:-3892,z:4661,groundRelative:true,focusHeight:9,fov:54,
     view:{x:-3852,y:104,z:4572},portraitView:{x:-3829,y:135,z:4550} },

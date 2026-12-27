@@ -73,6 +73,11 @@ def audit(args):
     # new frontage and test its residential attributes below, just as before.
     trims = {key(old): parts for _, old, use, parts in read(ROOT / "src/island-road-reviews.json")
              if use == 1 and parts}
+    # Vantor LG04, 2025-03-20. The former w403664738 footprint is parking.
+    # Require this exact survey removal and verify the site is actually clear.
+    parking, = [key(old) for case, old, use, parts in read(ROOT / "src/island-image-reviews.json")
+                if case == 15 and use == 1 and not parts]
+    parking_hits = 0
     # Three profiled towers now live in the landmark layer. Verify the exact
     # outline, OSM id and mapped height even if both ordinary exports omit it.
     towers = {key([b["ring"]]): b for b in read(ROOT / "src/island-renewal.json")
@@ -109,6 +114,15 @@ def audit(args):
             continue
         group = stats[item.get("sample","wider-island")]
         group["inputs"] += 1
+        if item.get("profile", {}).get("source") == "w403664738":
+            assert [key(r) for r in item["replacement"]] == [parking]
+            assert not drawn[raw] and not drawn[parking]
+            lot = shape(parking).buffer(-.05)
+            assert not len(new_index.query(lot, predicate="intersects"))
+            assert not len(authored_index.query(lot, predicate="intersects"))
+            parking_hits += 1
+            group["clearedParking"] += 1
+            continue
         if item.get("retire"):
             assert raw not in new_ground
             group["retired"] += 1
@@ -195,6 +209,7 @@ def audit(args):
         }
     assert detection["after"]["corridorOccupiedM2"] < 1, detection
     assert detection["after"]["centrelineOccupiedM"] < .1, detection
+    assert parking_hits == 1
     assert tower_hits == Counter(t["id"] for t in towers.values())
     report = {"landmarkReplacements":tower_hits,"byScope":stats, "surveySuccessors":successors,"unappliedSourceRecords":misses,
               "replacedInBothExports":already_replaced,
