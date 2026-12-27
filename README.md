@@ -15,6 +15,8 @@ npm run dev
 
 飞行时按 **M** 打开地图，**P** 切换自动驾驶，**C** 切换视角，**F** 进入或离开自由移动，**Esc** 暂停。自由移动使用 **WASD** 或方向键平移、**E / Q** 升降，拖动画面环顾。直达参数包括 `?tour=787`、`?tour=787-full`、`?tour=campus-overview` 和 `?tour=gulangyu`。
 
+点击时间打开「时间与天气」。选择「无云」可清空所有云层。「随机天气」每次抽取另一种手动天气，结果会保持到下次选择。需要随飞行时间变化时，选择「自然演变」。直达链接可加 `&weather=cloudless`、`&weather=cumulus` 或 `&weather=random`，随机结果会写回当前链接，方便分享同一机位。
+
 ## 地图、模型和音频来源
 
 - 地形使用 Copernicus GLO-30，包含经过修改的 Sentinel 数据。道路、岸线和建筑轮廓包含 © OpenStreetMap contributors、OpenMapTiles 与 OpenFreeMap 数据，建筑还参考 CMAB 和 Overture。[地理来源与许可](public/geo/credits.json) · [场景和地标来源](public/scenery/credits.json)

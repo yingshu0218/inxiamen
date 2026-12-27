@@ -6,7 +6,7 @@ import { northInscriptionViews } from './north-inscription-layout.js';
 import { summitLevel } from './sunlight-layout.js';
 import { arrivalStops } from './airliner-arrival.js';
 import { brtDetailViews, brtViews } from './brt-layout.js';
-import { weatherModes } from './weather-presets.js';
+import { weatherModes, randomWeather, readViewWeather } from './weather-presets.js';
 import { cameraNames } from './view.js';
 import { FlightSound } from './sound.js';
 import { AIRLINES, getAirline } from './airlines.js';
@@ -96,12 +96,17 @@ function mapWeatherClient() {
 }
 function applySelectedWeather(pick) {
   appliedWeatherPoint = pick?.point ?? xiamenWeatherPoint;
-  game.atmosphere.state.mode = 'live';
+  game.setWeather('live');
+  writeViewWeather();
   if (!sceneWeatherService) {
     sceneWeatherService = createWeatherService();
     sceneWeatherService.subscribe(snapshot => {
+      const changed = snapshot.weather !== game.atmosphere.state.weatherSnapshot?.weather;
       game.atmosphere.setWeatherSnapshot(snapshot);
-      if (activePanel === 'environment') syncEnvironment();
+      if (activePanel === 'environment') {
+        if (changed && snapshot.status !== 'loading') game.preview();
+        syncEnvironment();
+      }
     });
   }
   sceneWeatherService.selectPoint(appliedWeatherPoint);
@@ -462,7 +467,13 @@ let lastPose, lastPoseWrite = 0, flightURL, pendingNavigation;
 function viewURL() {
   const free = game.rig.free;
   const place = free.name && allStops.find(s => s.name === free.name)?.id;
-  return cameraLink(location.href, free, place);
+  const url = cameraLink(location.href, free, place);
+  // A panoramic or passenger view can have a different default to the
+  // free camera. Encode the resolved sky, without sharing live locations.
+  const mode = game.atmosphere.state.mode;
+  if (mode !== 'live') url.searchParams.set('weather', mode);
+  else url.searchParams.delete('weather');
+  return url;
 }
 function rememberView(push = false) {
   const url = viewURL();
@@ -526,6 +537,12 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
         status.textContent = '厦门今天没有可选的' + celestialEvents[celestialEvent] + '。';
         return;
       }
+    }
+    if (!inFlight) {
+      const params = new URLSearchParams(location.search);
+      const selection = readViewWeather(params);
+      sim.setWeather(selection);
+      if (params.has('weather')) writeViewWeather(selection);
     }
     const trafficDemo = !inFlight && station.id === 'gaoqi-runway';
     const departure = trafficDemo ? stations.find(stop => stop.id === 'wuyuan') :
@@ -620,7 +637,7 @@ function toLobby(clearURL = true, retarget = false) {
   if (sheet.open) sheet.close();
   clearInput();
   game?.stop({retarget});
-  if (appliedWeatherPoint) game.atmosphere.state.mode = 'natural';
+  if (appliedWeatherPoint) game.setWeather();
   stopSceneWeather();
   gameRoot.classList.remove('airliner', 'free-mode', 'touch-mode');
   hiddenHud = false;
@@ -1012,19 +1029,29 @@ makeChoices(
     syncEnvironment();
   }
 );
-makeChoices(
-  'weathers',
-  Object.entries(weatherModes),
-  (v) => {
-    if (v === 'live') applySelectedWeather(appliedWeatherPoint ? { point:appliedWeatherPoint } : null);
-    else {
-      stopSceneWeather();
-      game.atmosphere.state.mode = v;
-    }
-    syncEnvironment();
-    game.preview();
+function writeViewWeather(mode) {
+  const update = href => {
+    const url = new URL(href);
+    if (mode) url.searchParams.set('weather', mode);
+    else url.searchParams.delete('weather');
+    return url.href;
+  };
+  const url = update(location.href);
+  if (url !== location.href) history.replaceState(null, '', url);
+  if (flightURL) flightURL = update(flightURL);
+}
+function chooseWeather(mode) {
+  if (mode === 'live') applySelectedWeather(appliedWeatherPoint ? { point:appliedWeatherPoint } : null);
+  else {
+    stopSceneWeather();
+    game.setWeather(mode);
+    writeViewWeather(mode);
   }
-);
+  game.preview();
+  syncEnvironment();
+}
+makeChoices('weathers', Object.entries(weatherModes), chooseWeather);
+byId('random-weather').onclick = () => chooseWeather(randomWeather(game.atmosphere.state.mode));
 makeChoices('commute-times', [['quiet','今天 14:45'], ['peak','今天 18:30'], ['demo','工作日示范 18:30']], key=>{
   const weekday=key==='demo';
   const date=weekday?new Date(commuteDemoDate+'T12:00:00+08:00'):new Date();
@@ -1075,6 +1102,7 @@ function syncEnvironment() {
   }
   for (const b of byId('rates').children)
     b.setAttribute('aria-pressed', String(Number(b.dataset.value) === w.rate));
+  byId('weather-selection').textContent = weatherModes[w.mode];
   for (const b of byId('weathers').children)
     b.setAttribute('aria-pressed', String(b.dataset.value === w.mode));
 }
@@ -1240,6 +1268,12 @@ async function restoreNavigation() {
   if (inFlight && pose && !game.flight) {
     closePanel();
     clearInput();
+    const selection = readViewWeather(params);
+    if (selection || !appliedWeatherPoint) {
+      stopSceneWeather();
+      game.setWeather(selection);
+      if (params.has('weather')) writeViewWeather(selection);
+    }
     lastPose = params.get('cam');
     game.visit({pose, station: allStops.find(s => s.id === params.get('place') && !s.airliner)});
     return;

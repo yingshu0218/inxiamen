@@ -4,6 +4,7 @@ import { brtChartLines, brtViews } from './brt-layout.js';
 import { drawExpoChart } from './parks/yuanbo-ground/chart.js';
 
 const symbols = {
+  shuffle: '<path d="M3 6h2.3c5.6 0 7.2 12 13 12H21m-3-3 3 3-3 3M3 18h2.3c2 0 3.3-1.6 4.8-3.7m3.7-5C15.2 7.5 16.6 6 18.3 6H21m-3-3 3 3-3 3"/>',
   sound:
     '<path d="M3 9h4l5-4v14l-5-4H3z"/><path d="M15.5 8.5a5 5 0 0 1 0 7m2.7-10a9.4 9.4 0 0 1 0 13"/>',
   muted: '<path d="M3 9h4l5-4v14l-5-4H3z"/><path d="m16.5 9 5 6m0-6-5 6"/>',

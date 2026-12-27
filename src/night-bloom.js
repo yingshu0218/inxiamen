@@ -77,11 +77,12 @@ export function createNightBloom(renderer, mobile) {
     }
     full.resolveDepthBuffer = depthClouds;
     renderer.setRenderTarget(full);
+    const showClouds = clouds.screen.visible;
     if (depthClouds) clouds.screen.visible = false;
     try {
       renderer.render(scene, camera);
     } finally {
-      clouds.screen.visible = true;
+      clouds.screen.visible = showClouds;
     }
     let frame = full;
     if (depthClouds) {

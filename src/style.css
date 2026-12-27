@@ -811,6 +811,32 @@ legend {
   font-size: 15px;
   margin-bottom: 9px;
 }
+.weather-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 0;
+}
+#weather-selection {
+  font-size: 13px;
+  color: #b3c2b9;
+}
+#random-weather {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  padding: 7px 11px;
+  font-size: 13px;
+  border-radius: 6px;
+  color: #ffdfa1;
+  background: #eac68014;
+  border: 1px solid #eac68057;
+}
+#random-weather:hover { background: #eac68029; }
+#random-weather svg { display: block; width: 17px; height: 17px; }
 .choices {
   display: flex;
   gap: 5px;
@@ -830,7 +856,7 @@ legend {
   border-color: #f1dfb8;
 }
 @media (pointer: coarse) {
-  #weathers button { min-height: 44px; }
+  #weathers button, #random-weather { min-height: 44px; }
 }
 .light-presets { margin-top: 13px; }
 .primary,

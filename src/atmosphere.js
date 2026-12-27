@@ -6,6 +6,7 @@ import { Reflector } from 'three/addons/objects/Reflector.js';
 import { clamp, damp } from './flight.js';
 import { createClouds, cloudShadowGLSL, cloudViewGLSL } from './clouds.js';
 import { astronomyDay, advanceCelestialClock, sampleCelestialTime } from './celestial-clock.js';
+import { clearAirGLSL, skyFillTexture } from './sky-radiance.js';
 import { celestialDiscsGLSL } from './celestial-discs.js';
 import { lakeGeometry } from './inland-water.js';
 
@@ -28,11 +29,9 @@ export function solarDay(date = new Date()) {
   } };
 }
 
-const skyModel = `
-uniform sampler2D tDay; uniform sampler2D tDusk; uniform sampler2D tCloud;
+const skyModel = clearAirGLSL + `
 uniform vec3 sunDir; uniform vec3 moonDir; uniform float skyTime; uniform float cloudiness; uniform float mist; uniform float night;
 uniform float dusk; uniform vec3 mistColor;
-uniform bool manualCloudSky;
 const float PI=3.14159265;
 float hash21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float cityDome(vec3 d,vec2 center,float radius){
@@ -41,77 +40,30 @@ float cityDome(vec3 d,vec2 center,float radius){
   float facing=mix(.24,1.,smoothstep(-.36,.91,toward));
   return facing*exp(-dist/(radius*3.))*exp(-max(d.y,0.)*(8.+dist/radius));
 }
-float starField(vec2 uv,vec2 grid){
-  vec2 p=uv*grid,cell=mod(floor(p),grid);
-  float brightness=hash21(cell+9.54);
-  vec2 center=.2+.6*vec2(hash21(cell+31.7),hash21(cell-21.3));
-  float radius=mix(.049,.114,smoothstep(.97,1.,brightness));
-  vec2 delta=fract(p)-center;
-  float pixel=min(.3,max(fwidth(p.x),fwidth(p.y)));
-  float area=radius*radius+pixel*pixel*.23;
-  return smoothstep(.950,.997,brightness)*exp(-dot(delta,delta)/area)*(radius*radius/area);
-}
-vec3 harborSky(vec3 d,float az,float v,float shift,bool showStars){
-  float city=min(1.3,cityDome(d,vec2(-3500.,1900.),3900.)+.65*cityDome(d,vec2(-10900.,-3200.),3600.));
-  vec2 uv=vec2(fract(az/(2.*PI)+.28+shift),max(.505,v));
-  float cloudLuma=manualCloudSky ? 0. : dot(texture2D(tCloud,uv).rgb,vec3(.23,.62,.15));
-  float cloudMask=clamp((.22+.95*smoothstep(.11,.62,cloudLuma))*cloudiness+mist*.40,0.,1.);
-  cloudMask=mix(cloudMask,.985,smoothstep(.65,.94,cloudiness));
-  vec3 sky=mix(vec3(.027,.043,.084),vec3(.003,.009,.028),smoothstep(-.02,.62,d.y));
-  sky+=vec3(.10,.039,.020)*city*(.57+cloudiness);
-  sky+=mix(vec3(.016,.023,.039),vec3(.085,.054,.049),min(city,1.))*cloudMask;
-  if(showStars){
-    float stars=starField(vec2(fract(az/(2.*PI)+.5),v),vec2(508.,228.));
-    sky+=vec3(.72,.84,1.)*stars*smoothstep(.035,.39,d.y)*pow(1.-cloudMask,2.)*(1.-.47*min(1.,city));
-  }
-  return sky;
+// Small isotropic cells in direction space keep the stars round straight up.
+float starField(vec3 d){
+  vec3 p=d*96., cell=floor(p);
+  vec3 h=fract(cell*vec3(.1031,.1030,.0973));
+  h+=dot(h,h.yxz+33.33);
+  vec3 center=.19+.62*fract((h.xxy+h.yzz)*h.zyx);
+  float brightness=fract((h.x+h.z)*h.x);
+  float radius=mix(.053,.115,smoothstep(.966,1.,brightness));
+  vec3 delta=fract(p)-center;
+  float pixel=min(.34,length(fwidth(p))*.58);
+  float area=radius*radius+pixel*pixel*.20;
+  return smoothstep(.88,.998,brightness)*exp(-dot(delta,delta)/area)*(radius*radius/area);
 }
 vec3 skyRadiance(vec3 d,bool showStars){
-  float az=atan(d.z,d.x), v=asin(clamp(d.y,-1.0,1.0))/PI+.5;
-  float shift=skyTime*.000024, horizon=exp(-6.5*max(0.,d.y));
-  float haze=mist*(.20+.68*horizon);
-  vec3 nightSky=vec3(0.);
-  if(night>.001) nightSky=harborSky(d,az,v,shift,showStars);
-  if(night>=.9999) return mix(nightSky,mistColor,haze);
-  float u=fract((az-atan(sunDir.z,sunDir.x))/(2.0*PI)+.600);
-  vec2 dayUV=vec2(fract(u+shift),clamp(v,.502,.999));
-  vec3 evening=texture2D(tDay,dayUV).rgb;
-  float bakedDisk=1.-smoothstep(.004,.017,length((dayUV-vec2(.60,.512))*vec2(1.8,1.)));
-  evening=mix(evening,texture2D(tDay,dayUV+vec2(.022,0.)).rgb,bakedDisk);
-  vec3 twilight=texture2D(tDusk,vec2(fract(u+shift*.65),max(.505,v))).rgb;
-  vec3 cumulus=texture2D(tCloud,vec2(fract(u+shift+.16),max(.506,v))).rgb;
-  float sunSide=max(0.,dot(d,sunDir));
-  float warm=(1.-smoothstep(.12,.52,sunDir.y))*(1.-night);
-  evening*=mix(vec3(1.),vec3(1.32,.84,.64),.58*warm);
-  evening+=vec3(.36,.092,.012)*pow(sunSide,5.)*horizon*warm;
-  vec3 daylight=mix(evening,cumulus*mix(vec3(1.),vec3(1.25,.83,.63),warm),cloudiness*(.47+.22*smoothstep(.15,.55,sunDir.y)));
-  daylight=mix(daylight,cumulus,.65*smoothstep(.20,.55,sunDir.y));
-  daylight=mix(daylight,twilight,dusk*.88);
-  float bluePhase=(sunDir.y+.081)/.071;
-  float blueHour=exp(-bluePhase*bluePhase);
-  daylight=mix(daylight,mix(vec3(.23,.24,.38),vec3(.029,.069,.19),smoothstep(.0,.52,d.y))
-             +vec3(.22,.078,.023)*pow(sunSide,4.)*horizon,.71*blueHour);
-  // Above the marine layer the nearby cumulus belongs to the volume below.
-  // Keep a clear sky gradient behind its silhouettes and the high ice wisps.
-  float aloft=smoothstep(950.,2900.,cameraPosition.y);
-  vec3 upper=mix(vec3(.075,.25,.57),vec3(.20,.27,.46),warm);
-  vec3 skyline=mix(vec3(.52,.69,.86),vec3(.85,.57,.40),warm*(.48+.52*sunSide));
-  vec3 clearSky=mix(upper,skyline,exp(-7.5*max(0.,d.y)));
-  float clearAir=max(.60*(1.-smoothstep(.14,.44,cloudiness)),.94*aloft);
-  daylight=mix(daylight,clearSky,clearAir*(1.-dusk*.94)*(1.-mist*.72));
-  if(manualCloudSky){
-    // The volume supplies the visible banks. Keep the sky in the gaps clear
-    // at ground level as well as aloft, including through blue hour.
-    vec3 twilightSky=mix(vec3(.25,.23,.33),vec3(.05,.085,.20),smoothstep(.0,.56,d.y));
-    daylight=mix(clearSky,twilightSky,dusk*.84);
-    daylight+=vec3(.34,.10,.018)*horizon*pow(sunSide,5.)*warm*(1.-dusk);
+  vec3 sky=clearAir(d,sunDir,cloudiness,mist,dusk,night,mistColor);
+  if(night>.001){
+    float city=min(1.3,cityDome(d,vec2(-3500.,1900.),3900.)+.65*cityDome(d,vec2(-10900.,-3200.),3600.));
+    float mask=clamp(.52*cloudiness+mist*.40,0.,1.);
+    mask=mix(mask,.985,smoothstep(.65,.94,cloudiness));
+    sky+=vec3(.10,.039,.020)*night*city*(.57+cloudiness);
+    if(showStars)sky+=vec3(.72,.84,1.)*night*starField(d)*smoothstep(.035,.39,d.y)
+                       *pow(1.-mask,2.)*(1.-.47*min(1.,city));
   }
-  vec3 sky=mix(daylight,nightSky,night);
-  float theta=acos(clamp(dot(d,sunDir),-1.,1.));
-  float visible=smoothstep(-.021,.015,sunDir.y)*(1.-.76*mist);
-  vec3 sunlight=mix(vec3(1.2,.32,.07),vec3(1.36,1.12,.76),smoothstep(-.005,.28,sunDir.y));
-  sky+=sunlight*.60*exp(-theta*17.)*visible;
-  return mix(sky,mistColor,haze);
+  return sky;
 }`;
 
 // A repeatable directional wave spectrum. Interpolated, mipmapped slopes keep the
@@ -197,29 +149,18 @@ function splitWaterPlane(geo) {
 }
 
 export function prepareAtmosphere(scene, renderer) {
-  const loader = new THREE.TextureLoader();
-  return Promise.all([createClouds(scene, renderer), Promise.all(
-    ['marine-gold', 'marine-dusk', 'marine-cloud'].map((name) =>
-      loader.loadAsync('/art/' + name + '.webp')
-    )
-  )]);
+  return createClouds(scene, renderer);
 }
 export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmosphere(scene,renderer)) {
-  const [clouds,tex]=await assets;
-  for (const t of tex) {
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = THREE.RepeatWrapping;
-    t.generateMipmaps = false;
-    t.minFilter = THREE.LinearFilter;
-  }
-  tex[0].mapping = THREE.EquirectangularReflectionMapping;
+  const clouds = await assets;
+  const fill = skyFillTexture();
   // Generate before any material binds samplers. Lazy PMREM would run a
   // nested draw inside the first terrain draw, leaving its three slots in use.
   let environment;
   function refreshEnvironment(){
     const generator = new THREE.PMREMGenerator(renderer);
     try {
-      environment = generator.fromEquirectangular(tex[0]);
+      environment = generator.fromEquirectangular(fill);
       scene.environment = environment.texture;
     } finally { generator.dispose(); }
   }
@@ -228,9 +169,6 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
   scene.fog = fog;
   const uniforms = {
     ...clouds.view,
-    tDay: { value: tex[0] },
-    tDusk: { value: tex[1] },
-    tCloud: { value: tex[2] },
     sunDir: { value: new THREE.Vector3() },
     moonDir: { value: new THREE.Vector3() },
     discRadii: { value: new THREE.Vector2() },
@@ -239,21 +177,24 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     moonIllumination: { value: 1 },
     skyTime: { value: 0 },
     cloudiness: { value: 0.36 },
-    manualCloudSky: { value: false },
     mist: { value: 0.12 },
     night: { value: 0 },
     dusk: { value: 0 },
     mistColor: { value: new THREE.Color() },
   };
   const sky = new THREE.Mesh(
-    new THREE.SphereGeometry(67000, 48, 24),
+    new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
-      side: THREE.BackSide,
+      name: '海天散射',
       depthWrite: false,
       depthTest: false,
       uniforms,
       vertexShader:
-        'varying vec3 d; void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        `uniform mat3 eyeRotation; uniform mat4 inverseProjection; varying vec3 d;
+        void main(){
+          d=eyeRotation*(inverseProjection*vec4(position.xy,1.,1.)).xyz;
+          gl_Position=vec4(position.xy,1.,1.);
+        }`,
       fragmentShader:
         skyModel + cloudViewGLSL + celestialDiscsGLSL +
         `varying vec3 d;void main(){
@@ -285,7 +226,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
   const waterSky = `
     vec3 reflectedSky(vec3 point, vec3 ray, float slopeVariance) {
       ray.y=max(.009,ray.y);
-      if(manualCloudSky && cloudiness<=0.)return skyRadiance(ray,false);
+      if(cloudiness<=0.)return skyRadiance(ray,false);
       float range=min(46000.,(airBase+airHeight*.32-point.y)/max(.012,ray.y));
       vec3 hit=point+ray*range-cloudEye, look=normalize(hit);
       vec2 uv=airUV(look);
@@ -627,7 +568,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
   function setWeatherSnapshot(snapshot) {
     state.weatherSnapshot = snapshot;
   }
-  let lastWeatherMode, weatherStart = 0;
+  let lastWeatherMode, lastForecast, weatherStart = 0;
   function update(dt, camera, aircraft, viewer, overview,region=geo) {
     state.time += dt;
     const celestial = advanceCelestialClock(state, dt);
@@ -637,22 +578,30 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     const forecast = mode === 'live' ? state.weatherSnapshot?.weather : null;
     const weather = preset ?? forecast;
     const switchedMode = mode !== lastWeatherMode;
+    const newForecast = forecast !== lastForecast;
+    // A paused viewer must see the new choice (including an asynchronous
+    // forecast) on this frame. Keep damping rolling forecasts in flight.
+    const applyNow = (switchedMode && (lastWeatherMode !== undefined || mode === 'live')) ||
+      (newForecast && dt === 0 && mode === 'live');
     if (switchedMode || m < weatherStart) weatherStart = m;
+    if (switchedMode || newForecast) lastMirror = -1;
     lastWeatherMode = mode;
+    lastForecast = forecast;
     const naturalRain = mode === 'live' ? 0 : smooth(.77, .99, weatherWave) * .8;
     const { rain:rainAmt, flash } = precipitationAt(mode, weather, m - weatherStart, naturalRain);
     const cloud = weather?.cloud ?? (mode === 'live' ? .49 : .21 + weatherWave * .69);
     let mist = weather?.mist ?? (mode === 'live' ? .12 : .052 + weatherWave ** 2 * .52);
     if (mode === 'rain' || mode === 'thunderstorm') mist += .23 * rainAmt;
     const regionalClouds = preset?.lowCloud != null || !!forecast;
-    const cloudBoundary = !!forecast && (cloud === 0 || state.cloud === 0);
+    const cloudBoundary = !!forecast && (cloud === 0) !== (state.cloud === 0);
+    const applyClouds = preset || applyNow || cloudBoundary;
     for (const field of weatherRenderFields) {
       const target = weather?.[field] ?? null;
-      state[field] = preset || switchedMode || cloudBoundary || target === null || state[field] === null ? target : damp(state[field], target, .35, dt);
+      state[field] = applyClouds || target === null || state[field] === null ? target : damp(state[field], target, .35, dt);
     }
-    state.cloud = preset || cloudBoundary || (forecast && switchedMode) ? cloud : damp(state.cloud, cloud, 0.22, dt);
-    state.mist = preset ? mist : damp(state.mist, mist, 0.17, dt);
-    state.rain = preset || forecast ? rainAmt : damp(state.rain, rainAmt, 0.2, dt);
+    state.cloud = applyClouds ? cloud : damp(state.cloud, cloud, 0.22, dt);
+    state.mist = preset || applyNow ? mist : damp(state.mist, mist, 0.17, dt);
+    state.rain = preset || forecast || applyNow ? rainAmt : damp(state.rain, rainAmt, 0.2, dt);
     state.weather = (preset ? weatherModes[mode] : weather?.label) ?? (state.mode === 'live' ? '演示 · 晴间多云' :
       state.rain > 0.25
         ? '海上阵雨'
@@ -683,7 +632,6 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     clouds.update(dt, camera, state, sd, md, night, aircraft?.airliner);
     Object.assign(uniforms.skyTime, { value: m });
     uniforms.cloudiness.value = state.cloud;
-    uniforms.manualCloudSky.value = regionalClouds;
     uniforms.mist.value = state.mist;
     uniforms.night.value = night;
     uniforms.dusk.value = dusk;
@@ -730,7 +678,6 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       shadowMinute = state.minute;
     }
     scene.environmentIntensity = (0.63 - night * 0.56) * (1 - state.rain * 0.3);
-    sky.position.copy(camera.position);
     geo.setNight(state.darkness);
 
   }
@@ -751,14 +698,14 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     clouds,
     update,
     facadeSky: {
-      facadeDay: uniforms.tDay, facadeBlue: uniforms.tDusk, facadeCloud: uniforms.tCloud,
-      facadeSun: uniforms.sunDir, facadeHaze: uniforms.mistColor, facadeTime: uniforms.skyTime,
+      ...clouds.view,
+      facadeSun: uniforms.sunDir, facadeHaze: uniforms.mistColor,
       facadeCover: uniforms.cloudiness, facadeMist: uniforms.mist, facadeDusk: uniforms.dusk, facadeNight: uniforms.night,
     },
     shadeSurfaces: clouds.shadeSurfaces,
     reset() {
       weatherStart = 0;
-      lastWeatherMode = undefined;
+      lastWeatherMode = lastForecast = undefined;
       state.day = day;
       state.minute = day.sunset - 45;
       state.time = 0;

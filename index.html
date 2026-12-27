@@ -283,7 +283,11 @@
           </div>
           <div id="light-presets" class="choices light-presets" role="group" aria-label="快速选择时段"></div>
           <fieldset>
-            <legend id="scene-weather-title">场景天气</legend>
+            <legend id="scene-weather-title" class="weather-title">
+              <span>场景天气</span>
+              <output id="weather-selection" aria-live="polite"></output>
+              <button type="button" id="random-weather" title="随机切换到另一种天气"><span data-icon="shuffle"></span>随机天气</button>
+            </legend>
             <div id="weathers" class="choices" role="group" aria-labelledby="scene-weather-title"></div>
             <p id="live-weather-info" class="sheet-note" role="status" hidden></p>
           </fieldset>

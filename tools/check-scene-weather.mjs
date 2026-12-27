@@ -2,20 +2,36 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { createServer } from 'vite';
-import { weatherModes } from '../src/weather-presets.js';
+import { weatherModes, randomWeather, readViewWeather } from '../src/weather-presets.js';
 import { manualWeather } from '../src/weather-patterns.js';
+
+// Every manual preset (including clear sky) must be reachable in a single
+// draw. Do not repeat the current choice or enable networking implicitly.
+const ids = Object.keys(manualWeather);
+for (const current of Object.keys(weatherModes)) {
+  const eligible = ids.filter(id => id !== current);
+  const draws = eligible.map((_, i) => randomWeather(current, () => (i + .5) / eligible.length));
+  assert.deepEqual(draws, eligible);
+}
+for (const mode of [...ids, 'natural'])
+  assert.equal(readViewWeather(new URLSearchParams({ weather: mode })), mode);
+assert(ids.includes(readViewWeather(new URLSearchParams('weather=random'))));
+for (const query of ['', 'weather=live', 'weather=constructor', 'weather=rain&weather=cloudless'])
+  assert.equal(readViewWeather(new URLSearchParams(query)), undefined);
 
 const server = await createServer({ configFile:false, logLevel:'error', optimizeDeps:{noDiscovery:true},
   server:{middlewareMode:true, ws:false, hmr:false, watch:null} });
 const originals = {fetch:globalThis.fetch, matchMedia:globalThis.matchMedia, load:THREE.TextureLoader.prototype.loadAsync};
 try {
   THREE.TextureLoader.prototype.loadAsync = async url => {
+    assert.doesNotMatch(url, /marine-(gold|dusk|cloud)/);
     const bytes=readFileSync(new URL('../public'+url,import.meta.url));
     assert.equal(bytes.toString('ascii',8,12),'WEBP');
     return new THREE.Texture({width:256,height:128});
   };
   globalThis.fetch = async path => new Response(readFileSync(new URL('../public' + path, import.meta.url)));
   globalThis.matchMedia = () => ({matches:false});
+  const {createNightBloom} = await server.ssrLoadModule('/src/night-bloom.js');
   const {createAtmosphere} = await server.ssrLoadModule('/src/atmosphere.js');
   const geo = {bounds:{xmin:-19000,xmax:19000,zmin:-16000,zmax:16000}, urbanBounds:new THREE.Vector4(),
     setNight(value){this.uniforms.night.value=value;}, coastTexture:new THREE.Texture(), urbanSurface:new THREE.Texture(), heightAt:()=>0, lakes:[], uniforms:{night:{value:0}}};
@@ -23,12 +39,17 @@ try {
   camera.position.set(-3550, 245, 4550);
   let draws = 0, target = null;
   const renderer = {extensions:{has:()=>true}, shadowMap:{enabled:false}, domElement:{height:540},
+    capabilities:{maxSamples:4}, getSize:v=>v.set(960,540), getPixelRatio:()=>1,
     coordinateSystem:THREE.WebGLCoordinateSystem, xr:{enabled:false},
     getActiveCubeFace:()=>0, getActiveMipmapLevel:()=>0,
     getRenderTarget:()=>target, setRenderTarget:value=>{target=value;}, render:()=>{draws++;}};
   const atmosphere = await createAtmosphere(scene, geo, renderer);
   assert(scene.environment?.isPMREMTexture);
   const { state, clouds } = atmosphere;
+  const sky = scene.children.find(o => o.material?.name === '海天散射');
+  assert(sky.geometry.type === 'PlaneGeometry' && !sky.frustumCulled && !sky.material.depthWrite);
+  assert.equal(sky.material.uniforms.cloudDepth, clouds.view.cloudDepth);
+  assert.equal(atmosphere.facadeSky.cloudLight, clouds.view.cloudLight);
   const rain = scene.getObjectByName('近场降雨'), bolt = scene.getObjectByName('雷雨放电');
   const rows = [];
   function sample(mode, seconds = 0, aircraft = null) {
@@ -77,12 +98,23 @@ try {
   const clear = sample('cloudless');
   assert.deepEqual(clear.layers,[0,0,0]);
   assert(clear.empty && !clear.visible && !clear.bolt && clear.drops === 0 && clear.marchSubmissions === 0);
+  const nightRender = createNightBloom(renderer, false);
+  nightRender(scene, camera, 1, .04, clouds);
+  assert(!clouds.screen.visible && clouds.view.cloudDepth.value.isDataTexture);
   const next = sample('scattered');
   assert(next.visible && !next.empty && next.historyMix === 1 && next.marchSubmissions === 1);
   function forecast(weather) {
     atmosphere.setWeatherSnapshot(weather ? {status:'live',weather} : {status:'loading'});
     return sample('live');
   }
+  sample('natural');
+  const local = {cloud:state.cloud, lowCloud:.37, midCloud:.25, highCloud:.2, cloudBaseM:840, cloudThicknessM:1650};
+  assert.equal(forecast(local).marchSubmissions,1);
+  assert.equal(sample('live').marchSubmissions,0);
+  const revised = forecast({...local, lowCloud:.29, midCloud:.31, highCloud:.34});
+  assert.deepEqual(revised.layers,[.29,.31,.34]);
+  assert.equal(revised.marchSubmissions,1);
+  assert.equal(sample('natural').marchSubmissions,1);
   assert.deepEqual(forecast({cloud:0}).layers,[0,0,0]);
   assert.deepEqual(forecast({cloud:.6}).layers,[.6,.6*.42,.6*.55]);
   assert.deepEqual(forecast({cloud:.68,lowCloud:0,midCloud:.4,highCloud:.63}).layers,[0,.4,.63]);
@@ -95,6 +127,29 @@ try {
   forecast({cloud:.9,rain:.82, symbol:'heavyrainshowersandthunder'});
   assert(sample('live',1.9).bolt);
   assert.equal(sample('live',19).drops,0);
+  sample('heavy-rain');
+  assert.equal(sample('natural').rain,0);
+  sample('cloudless');
+  assert(sample('natural').layers[0] > 0);
+  // Check both the current and the history transform at the zenith,
+  // including roll. The camera's forward ray must map to the atlas centre.
+  for (const [pitch, yaw, roll] of [[90,0,0],[88,180,25],[-90,47,90],[15,95,12]]) {
+    camera.rotation.set(...[pitch,yaw,roll].map(THREE.MathUtils.degToRad), 'YXZ');
+    for (let frame=0; frame<7; frame++) {
+      sample('cumulus',.1);
+      const u=clouds.screen.material.uniforms;
+      for (const [basis, focus] of [[u.cloudFrame, u.cloudFocus], [u.lastFrame, u.lastFocus]]) {
+        const centre = new THREE.Vector3(0,0,-1).applyMatrix3(basis.value);
+        assert(centre.distanceTo(focus.value)<1e-6);
+      }
+    }
+    assert(clouds.view.cloudFrame.value.equals(new THREE.Matrix3().setFromMatrix4(camera.matrixWorld)));
+  }
+  camera.position.y = 5200; // Inside the 5037–5397 m ice band of the scattered preset.
+  sample('scattered');
+  assert(clouds.inLayer);
+  assert(sample('cloudless').empty && !clouds.inLayer);
+  camera.position.y = 245;
   sample('natural',1);
   assert(sample('cumulus',1,{airliner:true}).baseM > 1600);
   console.log(JSON.stringify(rows,null,2));

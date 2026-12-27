@@ -1,11 +1,14 @@
+import { clearAirGLSL } from './sky-radiance.js';
+import { cloudViewGLSL } from './clouds.js';
+
 export const curtainStorey=3.73, curtainDatum=41.05;
 
-// A reflection probe for the lake-facing curtain wall. Its transparent sky is
-// replaced by the same weather panoramas, sun bearing and clock as the sky dome.
-export const facadeSkyGLSL = `
-uniform sampler2D facadeView, facadeDay, facadeBlue, facadeCloud;
+// Transparent portions of the probe show the same air and live volume as
+// the main view. The terrain panorama below contains only local landmarks.
+export const facadeSkyGLSL = clearAirGLSL + cloudViewGLSL + `
+uniform sampler2D facadeView;
 uniform vec3 facadeSun, facadeHaze;
-uniform float facadeTime, facadeCover, facadeMist, facadeDusk, facadeNight;
+uniform float facadeCover, facadeMist, facadeDusk, facadeNight;
 
 vec4 vistaLayer(vec2 uv, float layer) {
   vec2 gradX=dFdx(uv), gradY=dFdy(uv);
@@ -17,17 +20,10 @@ vec4 vistaLayer(vec2 uv, float layer) {
 }
 vec3 facadeRadiance(vec3 ray, float height) {
   float az=atan(ray.z,ray.x), el=asin(clamp(ray.y,-1.,1.));
-  float u=fract((az-atan(facadeSun.z,facadeSun.x))/6.2831853+.600);
-  float drift=facadeTime*.000024, v=clamp(el/3.14159265+.5,.507,.999);
-  vec3 gold=texture2D(facadeDay,vec2(fract(u+drift),v),.85).rgb;
-  vec3 cloud=texture2D(facadeCloud,vec2(fract(u+drift+.16),v),.85).rgb;
-  vec3 blue=texture2D(facadeBlue,vec2(fract(u+drift*.65),v),.85).rgb;
   float warm=(1.-smoothstep(.12,.48,facadeSun.y))*(1.-facadeNight);
-  gold*=mix(vec3(1.),vec3(1.26,.85,.68),warm*.60);
-  vec3 air=mix(gold,cloud,clamp(.57*facadeCover+.46*smoothstep(.16,.55,facadeSun.y),0.,1.));
-  air=mix(air,blue,.88*facadeDusk);
-  air=mix(air,vec3(.028,.044,.078)*mix(1.,.62,smoothstep(.01,.82,ray.y)),facadeNight);
-  air=mix(air,facadeHaze,.52*facadeMist);
+  vec3 air=clearAir(ray,facadeSun,facadeCover,facadeMist,facadeDusk,facadeNight,facadeHaze);
+  vec4 bank=textureLod(cloudLight,airUV(ray),1.6);
+  air=air*(1.-bank.a)+3.*bank.rgb+stormGlow(cameraPosition,ray);
 
   vec2 uv=vec2(fract(az/6.2831853+.5),(degrees(el)+86.)/148.);
   float slice=clamp((height-14.)/42.,0.,1.9999), k=floor(slice), t=fract(slice);

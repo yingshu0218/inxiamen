@@ -618,9 +618,7 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         day=mix(day,diffuseColor.rgb*.56,.25)*(.78+.26*variation);
         if(greenGlass){
           float horizon=smoothstep(-.45,.24,reflected.y);
-          float cloud=.5+.5*cos(reflected.z*12.5+2.1*sin(reflected.x*9.));
-          day=mix(diffuseColor.rgb*.61,vec3(.23,.44,.41),
-                  (.16+.61*horizon)*(.77+.23*cloud))*(.88+.17*variation);
+          day=mix(diffuseColor.rgb*.61,vec3(.23,.44,.41),.14+.54*horizon)*(.88+.17*variation);
         }
         vec3 frame=greenGlass?vec3(.074,.151,.136):vec3(.35,.41,.41);
         diffuseColor.rgb=mix(mix(day,vec3(.032,.072,.080),sceneryDarkness*.73),frame,joint*.74);

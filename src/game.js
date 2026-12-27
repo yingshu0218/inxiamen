@@ -124,7 +124,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   for (const mode of ['metro', 'brt']) transport.register(mode, scenery.railTraffic[mode]);
   const rig = new FlightCamera(camera, aircraft, geo, canvas, scenery.obstacleHeight),
     input = { roll: 0, pitch: 0, throttle: 0, brake: false };
-  let touring, arrival, touringWeather;
+  let touring, arrival;
   async function selectAircraft(airliner, airline) {
     if (airliner && !arrival) {
       loading('正在准备波音 787 与进场区域地形…');
@@ -145,12 +145,6 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       arrival.airline = airline;
     }
     if (airliner) arrival.flight.airline = airline;
-    if (airliner && !flight?.airliner) {
-      touringWeather = atmosphere.state.mode;
-      atmosphere.state.mode = 'cumulus';
-    } else if (!airliner && flight?.airliner) {
-      atmosphere.state.mode = touringWeather;
-    }
     if (aircraft) scene.remove(aircraft.group);
     const selected = airliner ? arrival : touring;
     aircraft = selected.plane;
@@ -168,11 +162,13 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   let flybyEnd=0, flybyRate=1, departureStation=null;
   let approachViewsReady = false;
   const panorama = createIslandPanorama(geo.islands.xiamen, geo.bounds);
-  let orbiting = false, orbitTime = 0, orbitHeading = 0, overviewWeather = false, previousOverviewMode;
-  function restoreOverviewWeather() {
-    if (previousOverviewMode !== undefined && atmosphere.state.mode === 'clear')
-      atmosphere.state.mode = previousOverviewMode;
-    previousOverviewMode = undefined;
+  let orbiting = false, orbitTime = 0, orbitHeading = 0, overviewWeather = false;
+  // Arrival and panorama have different defaults. An explicit selection
+  // (including a random draw) follows the viewer across route changes.
+  let chosenWeather;
+  function setWeather(mode) {
+    chosenWeather = mode;
+    atmosphere.state.mode = mode ?? (overviewWeather ? 'clear' : flight?.airliner ? 'cumulus' : 'natural');
   }
   function placePanorama(initial = false) {
     const free = rig.free;
@@ -525,9 +521,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   }
   function launchFree(point, preset, panoramaStart) {
     beginEntry();
-    restoreOverviewWeather();
     if (aircraft) scene.remove(aircraft.group);
-    if (flight?.airliner) atmosphere.state.mode = touringWeather;
     aircraft = flight = rig.aircraft = returnView = null;
     departureStation = null;
     flybyEnd = 0;
@@ -547,14 +541,13 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     rig.free.rate = 1;
     resize();
     running = true;
-    if (panoramaStart === undefined) visit(point);
+    overviewWeather = panoramaStart !== undefined;
+    setWeather(chosenWeather);
+    if (!overviewWeather) visit(point);
     else {
       startFreeCamera();
       orbiting = panoramaStart.play;
       orbitTime = panoramaStart.seconds;
-      overviewWeather = true;
-      previousOverviewMode = atmosphere.state.mode;
-      Object.assign(atmosphere.state, { mode:'clear', cloud:.12, mist:.045, rain:0 });
       placePanorama(true);
       preview();
     }
@@ -568,8 +561,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     watchMode = watchId = watched = null;
     mapOpen = false;
     orbiting = overviewWeather = false;
-    restoreOverviewWeather();
     await selectAircraft(station.airliner, airline);
+    setWeather(chosenWeather);
     if (fresh) {
       rig.free.rate = 1;
       atmosphere.reset();
@@ -577,9 +570,6 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       traffic.resetClearances();
     }
     if (fresh && !lightPreset && (station.airliner || trafficDemo)) atmosphere.state.minute = trafficStartMinute;
-    if (fresh && station.airliner) {
-      if (atmosphere.state.mode === 'cumulus') atmosphere.state.cloud = .49;
-    }
     if (lightPreset) {
       const minute = lightPresetMinute(atmosphere.state.day, lightPreset);
       if (fresh) atmosphere.state.minute = minute;
@@ -681,6 +671,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       preview();
     },
     setMapOpen,
+    setWeather,
     setMinute,
     setCityDay(day,minute){
       clockDay=0;
@@ -706,7 +697,6 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       canvas.remove();
     },
     stop({retarget=false}={}) {
-      restoreOverviewWeather();
       orbiting = overviewWeather = false;
       running = false;
       renderer.setAnimationLoop(null);
