@@ -1,3 +1,4 @@
+import { drawPorch } from './haicang-avenue/porch.js';
 import { drawSiliHome } from './sili-community.js';
 import { litSurface, prism, signedArea, inRing, ringRect, supportsHipRoof } from './scenery-mesh.js';
 import { inIslandBounds } from './gulangyu-layout.js';
@@ -117,7 +118,11 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
       index.add(ring,deck,holes);
       return;
     }
-    prism(batch,ring,bottom,eaves,wall,rise?null:roof,style,seed,0,22,holes,0,wallUvHeight);
+    if (level==='near' && rise && b.facade?.porch) {
+      drawPorch(batch,b,bottom,base,eaves,roof,seed,style,wallUvHeight);
+    } else {
+      prism(batch,ring,bottom,eaves,wall,rise?null:roof,style,seed,0,22,holes,0,wallUvHeight);
+    }
     if (rise) {
       const polygon=signedArea(ring)<0?ring.toReversed():ring;
       const angle=axisDeg*Math.PI/180;

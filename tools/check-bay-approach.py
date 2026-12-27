@@ -38,11 +38,60 @@ def check_map():
         print('control',name,size)
 
 
+def check_court(cells,spec):
+    # Court indices precede the avenue and hotel additions. Recover their
+    # true faces from the shipped packet, not the survey buffers.
+    layout = read('tools/data/bay-approach/future-coast.json')
+    layers, = [group for i,j,group in cells if (i,j)==(2,2)]
+    street,edge,lanes = [],[],[]
+    for n,dest in enumerate((street,edge,lanes)):
+        pts,idx = layers[n]
+        after = [0,spec['avenuePlaza'].get('2,2',[0,0])[1],spec['avenueWalks']['2,2'][1]][n]
+        end = len(idx)-after
+        packed = np.asarray(idx[end-spec['futureCoast'][n][1]:end]).reshape(-1,3)
+        dest.extend(sh.polygons(np.asarray(pts)[:,[0,2]][packed]*.001))
+    road = sh.union_all(street+edge)
+    paths = sh.union_all(lanes)
+    footprint = sh.union_all(street+edge+lanes)
+    buildings = read('src/ordinary-surveys/xm-024-haicang-avenue.json')['buildings']
+    houses = {int(b['id'].split('-')[-1]):sh.Polygon(b['rings'][0])
+              for b in buildings if b.get('facade',{}).get('porch')}
+    restored = {55,60,64,74,79,80,117,120,123,143,145,146,148,151,152}
+    assert set(layout['recovered'])==restored and restored<=set(houses)
+    assert len(layout['rows'])==72 and len(houses)==141
+    assert sorted(k for row in layout['rows'] for k in row)==sorted(houses)
+    assert 3958<road.area<3961 and 17714<paths.area<17716
+    assert min(p.distance(footprint) for p in houses.values())>.6
+    assert max(houses[j].distance(paths) for j in restored)<11.5
+    assert len([p for p in sh.get_parts(paths) if p.area>100])==3
+    # Within the cut, a path and kerb have a 6 mm separation against
+    # z-fighting. Test the five exits against the original avenue too.
+    court = sh.Polygon(layout['pathCut'])
+    pieces = [paths]
+    for xyz,faces in layers[:2]:
+        dr = sh.polygons(np.asarray(xyz)[:,[0,2]][np.asarray(faces).reshape(-1,3)]*.001)
+        pieces.append(sh.union_all(dr[sh.intersects(dr,court.buffer(5))]))
+    network = sh.union_all(pieces)
+    lines = [sh.LineString(v) for _,v in layout['paths']]
+    assert len(lines)==64
+    probes = sh.points(sh.get_coordinates(sh.segmentize(lines,.5)))
+    sh.prepare(network)
+    gaps = probes[~sh.intersects(network,probes)]
+    assert sh.dwithin(network,gaps,.015).all()
+    for line in lines[-5:]:
+        assert paths.intersection(line).length>25 and line.intersects(pieces[1])
+    stems = np.fromfile(ROOT/'public/geo/bay-canopies.bin','<i2').reshape(-1,3)[:,:2]
+    near = sh.points(stems[sh.contains_xy(court,*stems.T)])
+    assert not sh.dwithin(paths,near,2.18).any()
+    print('Future Coast',len(houses),'units',len(probes),'walk samples',len(near),'trees')
+
+
 def geometry():
     spec = read('src/streaming/bay-road.json')
     blob = (ROOT/'public/geo/street-stream'/spec['file']).read_bytes()
     assert len(blob)==spec['bytes'] and hashlib.sha256(blob).hexdigest()[:12] in spec['file']
     cells = json.loads(gzip.decompress(blob))
+    check_court(cells,spec)
     counts = np.zeros(4,int)
     groups = [[],[],[],[]]
     landing_heights = {}

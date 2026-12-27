@@ -2,6 +2,7 @@
 // integrated, streamed collision surface. A podium must not inherit a tower.
 import assert from 'node:assert/strict';
 import { openWorld } from './streaming-headless-world.mjs';
+import court from '../src/ordinary-surveys/xm-024-haicang-avenue.json' with { type:'json' };
 import plans from '../src/haicang-avenue/survey.json' with { type:'json' };
 
 const world = await openWorld(process.cwd(), true, {packed:true});
@@ -10,6 +11,24 @@ try {
   const {MeshBatch, ObstacleIndex, inRing} = await load('src/scenery-mesh.js');
   const {buildHaicangAvenue} = await load('src/haicang-avenue/scenery.js');
   const {tourStops} = await load('src/route.js');
+  const {drawPorch} = await load('src/haicang-avenue/porch.js');
+  const porches = court.buildings.filter(b=>b.facade?.porch);
+  assert.equal(porches.length,141);
+  // Clipping the transverse hip at a repeated corner used to drop a face.
+  for (const b of porches) {
+    const batch = new MeshBatch(), eaves = b.height-b.roof.rise;
+    drawPorch(batch,b,-.65,0,eaves,'#ad7559',.5,89,9.6);
+    let slopes = 0;
+    for (let i=0; i<batch.indices.length; i+=3) {
+      const points = batch.indices.slice(i,i+3).map(j=>batch.positions.slice(3*j,3*j+3));
+      if (!points.some(p=>p[1]>eaves)) continue;
+      const [[x,,z],[u,,v],[s,,t]] = points;
+      assert((v-z)*(s-x)-(u-x)*(t-z)>1e-5,b.id);
+      assert(points.every(([a,y,c])=>y<b.height && inRing(a,c,b.rings[0])),b.id);
+      slopes++;
+    }
+    assert.equal(slopes,6,b.id);
+  }
   const buildings = Object.values(plans).flat();
   const expected = buildings.reduce((count,b) => count + (b.steps?.length ?? 1), 0);
   const index = new ObstacleIndex();
@@ -72,7 +91,7 @@ try {
   const stops = tourStops.filter(t => t.id.startsWith('haicang-') && t.parent==='haicang');
   assert(stops.length>=5);
   for (const {view:{x,y,z},id} of stops) assert(y>scenery.obstacleHeight(x,z)+5,id);
-  console.log({groups:Object.keys(plans).length, ground:buildings.length-upper, upper,
+  console.log({porches:porches.length, groups:Object.keys(plans).length, ground:buildings.length-upper, upper,
     plates:expected, samples, triangles, stops:stops.map(t=>t.id)});
 } finally {
   await world.close();

@@ -2,7 +2,7 @@
 
 python tools/prepare-haicang-avenue.py work
 work holds city.json, grade.json, lines.json, water.wkb and prior.wkb.
-Roads keep their original triangles. Append courtyard walks and the hotel forecourt only on open ground.
+Keep streets outside the Future Coast estate. Extend walks and hotel frontage on open ground.
 """
 from pathlib import Path
 import gzip
@@ -17,6 +17,7 @@ import rasterio.features
 import shapely as sh
 from scipy.spatial import cKDTree
 
+import future_coast
 from bay_survey import BAY, ROOT, layer, parts, read, write
 
 FILES = ROOT / 'public/geo'
@@ -38,7 +39,7 @@ def outlines(root):
     return sh.union_all(polygons)
 
 
-def read_base(root):
+def read_base(root,houses,surface):
     spec = read(INDEX)
     packet = json.loads(gzip.decompress((PACKETS/spec['file']).read_bytes()))
     roads = [layer(root,'prior').intersection(EXTENT)]
@@ -52,13 +53,15 @@ def read_base(root):
                 pts,idx = layers[n]
                 del pts[-count[0]:]
                 del idx[-count[1]:]
+        if (i,j)==(2,2):
+            court = future_coast.replace(layers, spec.get('futureCoast'), surface, houses)
         for pts,idx in layers[:3]:
             if not idx:
                 continue
             faces = np.asarray(pts)[:,[0,2]][np.asarray(idx).reshape(-1,3)]*.001
             polys = sh.polygons(faces)
             roads.append(sh.union_all(polys[sh.intersects(polys,EXTENT)]))
-    return packet,sh.union_all(roads)
+    return packet,sh.union_all(roads),court
 
 
 def walks(blocked,roads):
@@ -83,8 +86,7 @@ def hotel_front(blocked,roads,paths):
     return sh.union_all([q for q in parts(front) if q.area>15])
 
 
-def pack(root,packet,paths,front):
-    surface = runpy.run_path(str(ROOT/'tools/prepare-bay-streets.py'))['surface'](root)
+def pack(packet,paths,front,surface,court):
     counts = np.zeros(4,dtype=int)
     extra,plaza = {},{}
     for i,j,layers in packet:
@@ -112,17 +114,17 @@ def pack(root,packet,paths,front):
     old = old[sh.contains_xy(EXTENT,*old.T)]
     gaps = old[sh.dwithin(paths,sh.points(old),2.8)]
     write(INDEX,dict(file=name,bytes=len(blob),triangles=counts.tolist(),
-                     avenueWalks=extra,avenuePlaza=plaza,canopyGaps=gaps.tolist()))
+                     futureCoast=court,avenueWalks=extra,avenuePlaza=plaza,canopyGaps=gaps.tolist()))
     print(name,extra)
 
 
-def plants(turf,clear,paths,plots):
+def plants(turf,clear,paths,plots,houses,roads):
     path = FILES/'bay-canopies.bin'
     old = np.fromfile(path,'<i2').reshape(-1,3)
     near = sh.points(old[:,:2])
     # Regenerate inside the gardens only. Keep all other valid samples,
     # including the earlier container-stack and customs-canopy clearances.
-    obstructed = sh.union_all([plots,clear.buffer(5),paths.buffer(2.8)])
+    obstructed = sh.union_all([plots,future_coast.GARDEN,clear.buffer(5),paths.buffer(2.8)])
     keep = old[~sh.intersects(obstructed,near)]
     rng = np.random.default_rng(4813)
     x,z = np.mgrid[-10005:-6990:14,-2250:2500:14].reshape(2,-1)
@@ -132,7 +134,12 @@ def plants(turf,clear,paths,plots):
     v = v[sh.contains_xy(space,*v.T)]
     v = v[cKDTree(keep[:,:2]).query(v)[0]>8]
     size = rng.integers(50,86,len(v))+256*rng.integers(0,4,len(v))
-    np.vstack([keep,np.column_stack([v,size])]).astype('<i2').tofile(path)
+    # Reuse mature trees where the same seed location remains clear.
+    sizes = {(x,z):h for x,z,h in old}
+    size = [sizes.get(tuple(point),h) for point,h in zip(v,size)]
+    planted = np.vstack([keep,np.column_stack([v,size])])
+    fill = future_coast.infill(houses,roads.union(paths),planted)
+    np.vstack([planted,fill]).astype('<i2').tofile(path)
     print('trees',len(old),len(keep),len(v))
 
 
@@ -163,20 +170,27 @@ def material(houses,roads,wet,paths):
     drive = roads.intersection(plots.buffer(1))
     draw(drive.buffer(1.5),(0,161,0))
     draw(drive,(0,98,0))
+    # The narrow yards have planting up to the small entry apron.
+    # The avenue's six-metre tower setback would pave the entire court.
+    court = future_coast.GARDEN.difference(wet)
+    draw(court,(255,149,0))
+    draw(front.buffer(1.1).intersection(court),(0,116,0))
+    draw(roads.intersection(court),(0,130,0))
     Image.fromarray(data).save(path,lossless=True,method=4)
-    plants(turf,sh.union_all([houses,wet,roads]),paths,plots)
+    plants(turf,sh.union_all([houses,wet,roads]),paths,plots,houses.union(wet),roads)
 
 
 def main(root):
-    packet,roads = read_base(root)
     houses = outlines(root)
+    surface = runpy.run_path(str(ROOT/'tools/prepare-bay-streets.py'))['surface'](root)
+    packet,roads,court = read_base(root,houses,surface)
     wet = layer(root,'water').intersection(EXTENT)
     paths = walks(houses.union(wet),roads)
     print('footpaths',round(paths.area),'m²',len(list(parts(paths))),'pieces')
     (root/'avenue.wkb').write_bytes(paths.wkb)
     front = hotel_front(houses.union(wet),roads,paths)
     print('hotel forecourt',round(front.area),'m²')
-    pack(root,packet,paths,front)
+    pack(packet,paths,front,surface,court)
     material(houses,roads,wet,paths)
 
 
