@@ -1,3 +1,4 @@
+import clearanceGaps from './island-canopy-gaps.json' with { type:'json' };
 import bayRoad from './streaming/bay-road.json' with { type: 'json' };
 import { coastalGroves } from './coast/groves.js';
 import { replacesLaneCanopy } from './gulangyu-lane-edges.js';
@@ -19,6 +20,14 @@ import { oldTownReserved } from './old-town-layout.js';
 import { cloudShadowGLSL } from './clouds.js';
 import { hubinTrees, plan as hubin } from './hubin-layout.js';
 
+// The static and streamed sets use different quantization. Compare their
+// final Float32 centres on the same one-metre grid, before writing a cell.
+const stemKey=(x,z)=>Math.round(Math.fround(x))*65536+Math.round(Math.fround(z));
+const clearedStems=new Set(clearanceGaps.map(([x,z])=>stemKey(x,z)));
+export function clearedIslandStem(x,z) {
+  return clearedStems.has(stemKey(x,z));
+}
+
 // Original canopy coordinates are signed 16-bit metre pairs.
 const bayTreeGaps = new Set(bayRoad.canopyGaps?.map(([x,z]) => x*65536+z));
 
@@ -30,6 +39,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
   const tileSize = 2050,
     cells = new Map();
   function place(x,y,z,size,form,shade) {
+    if(clearedIslandStem(x,z))return;
     const cell=Math.floor(x/tileSize)+','+Math.floor(z/tileSize);
     if(!cells.has(cell)) cells.set(cell,{p:[],v:[]});
     const n=cells.get(cell);
@@ -90,16 +100,31 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       ${cloudShadowGLSL}
       attribute vec3 treeCenter;attribute vec3 form;
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
+      varying vec2 crownPosition;varying vec3 crownLight;
       void main(){
         vec3 cam=normalize(cameraPosition-treeCenter);
         above=clamp(cam.y,0.,1.);
         float shrub=step(7.5,form.y);
-        vec3 center=treeCenter+vec3(0.,mix(.42,.23,shrub)*form.x,0.);
-        vec4 mvPosition=modelViewMatrix*vec4(center,1.);
+        // Viewed from above, project the crown around its centre. Looking
+        // across the street, let the existing trunk meet the planting point.
+        float cap=smoothstep(.27,.91,above);
         float width=form.x*(.97+.19*fract(form.y*.373)+step(3.5,form.y)*.22+.16*shrub);
-        float height=form.x*mix(1.04,.88,above)*mix(1.,.60,shrub);
-        mvPosition.xy+=vec2(position.x*width,(position.y-.40)*height);
-        sampleUV=vec2((uv.x+mod(form.y,4.))*.25,mix(uv.y,.32+.68*uv.y,shrub));
+        float height=mix(form.x*mix(1.04,.60,shrub),width*.93,cap);
+        float lift=mix(mix(.42,.23,shrub),mix(.64,.31,shrub),cap);
+        vec3 center=treeCenter+vec3(0.,lift*form.x,0.);
+        vec4 mvPosition=modelViewMatrix*vec4(center,1.);
+        // Camera roll should not rotate the tree off its foot. At the
+        // zenith up is undefined, so use a stable screen-space tangent.
+        vec2 axis=viewMatrix[1].xy;
+        float angle=dot(axis,axis)>.0001?atan(-axis.x,axis.y):0.;
+        angle*=1.-smoothstep(.80,1.,above);
+        vec2 right=vec2(cos(angle),sin(angle)), up=vec2(-right.y,right.x);
+        mvPosition.xy+=right*position.x*width+up*(position.y-.40-.10*cap)*height;
+        float clip=mix(.32*shrub,.365,cap);
+        sampleUV=vec2((uv.x+mod(form.y,4.))*.25,clip+(1.-clip)*uv.y);
+        crownPosition=vec2(position.x*2.,(position.y-.5)*mix(2.95,2.,cap)-.56*(1.-cap)*(1.-shrub));
+        vec3 sun=mat3(viewMatrix)*airSun;
+        crownLight=vec3(dot(sun.xy,right),dot(sun.xy,up),sun.z)*smoothstep(.0,.18,airSun.y);
         shade=form.z*mix(.76,1.19,directSunAt(treeCenter+vec3(0.,form.x*.65,0.)));eyeDistance=-mvPosition.z;gl_Position=projectionMatrix*mvPosition;
         #include <logdepthbuf_vertex>
         #include <fog_vertex>
@@ -110,17 +135,28 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       #include <logdepthbuf_pars_fragment>
       uniform sampler2D uLeaf;uniform float uDark;uniform bool coverageSamples;
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
+      varying vec2 crownPosition;varying vec3 crownLight;
       void main(){
         #include <logdepthbuf_fragment>
         vec4 tree=texture2D(uLeaf,sampleUV);
-        float alpha=tree.a*smoothstep(-.06,.03+.21*above*above,sampleUV.y);
+        float r2=dot(crownPosition,crownPosition);
+        float cap=smoothstep(.38,.92,above);
+        float edge=1.-smoothstep(.81,1.08,r2);
+        float alpha=tree.a*mix(smoothstep(-.06,.035,sampleUV.y),edge,cap);
         float width=max(fwidth(alpha),.001);
         float coverage=coverageSamples?smoothstep(.36-width*.65,.36+width*.65,alpha):step(.36,alpha);
         if(coverage<.01)discard;
         vec3 sky=mix(vec3(.88,1.015,.92),vec3(.14,.21,.23),uDark);
         float farCrown=smoothstep(420.,1800.,eyeDistance);
-        vec3 softLeaf=mix(tree.rgb,vec3(.096,.137,.079),.77*farCrown);
-        gl_FragColor=vec4(softLeaf*shade*sky,coverage);
+        vec3 normal=vec3(crownPosition,sqrt(max(0.,1.-r2)));
+        float key=max(0.,dot(crownLight,normal))*(1.-smoothstep(.77,1.14,r2));
+        // Keep the broad wooded slopes connected as the crown texture
+        // minifies. Darken the underside, retaining the sun-facing edge.
+        vec3 softLeaf=mix(tree.rgb,vec3(.081,.119,.069),.67*farCrown);
+        float topLight=1.-.34*smoothstep(155.,710.,eyeDistance)*cap;
+        softLeaf*=topLight;
+        vec3 lighting=mix(vec3(.82,.87,.89),vec3(1.37,1.26,1.05),key);
+        gl_FragColor=vec4(softLeaf*shade*sky*lighting,coverage);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

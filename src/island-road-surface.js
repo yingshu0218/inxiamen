@@ -1,5 +1,6 @@
 // Physical carriageway metadata shared by the street renderer and routed traffic.
 import survey from './island-road-survey.json' with { type: 'json' };
+import hillsideLanes from './south-hillside-lanes.json' with { type: 'json' };
 import { correctedStreet } from './island-street-repairs.js';
 import crossingEdits from './island-crossing-edits.json' with { type: 'json' };
 import { survey as coast } from './coast/layout.js';
@@ -76,6 +77,10 @@ export function islandStreetRecords(records) {
     }
     for (const flat of edit.fragments) append([...record.slice(0,3),...flat]);
   }
+  // Surveyed walking passages and local drives, rendered at ground level.
+  // Keep them out of the through-traffic network.
+  // An empty input rebuilds only the always-loaded arterial mesh.
+  if (records.length) result.push(...hillsideLanes);
   for (const way of [...islandWays.map(withNeighborhoodJoins), ...neighborhoodWays]) {
     if (coastalWayIds.has(way.id) || frontages.has(way.id) || way.name==='五缘大桥') continue;
     const record=[way.kind,way.flags,way.layer,...way.points.flat()];

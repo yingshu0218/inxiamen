@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Mesh } from 'three';
 import { readCityPacket } from '../city-blocks.js';
-import { addGroveCell } from '../scenery-groves.js';
+import { addGroveCell, clearedIslandStem } from '../scenery-groves.js';
 import files from './grounds-index.json';
 
 // One indexed, opaque surface per near tile. The pre-clipped layers meet
@@ -105,7 +105,7 @@ export async function addResidentialGround(tile,group,context,signal,checkpoint)
   for(let i=0;i<trees.length;i+=2){
     if((i&255)===0 && performance.now()-begin>1.65)await pause();
     const x=west+trees[i]*.02,z=north+trees[i+1]*.02;
-    if(vegetationBlocked?.(x,z,1.3) || geo.waterAt(x,z))continue;
+    if(clearedIslandStem(x,z) || vegetationBlocked?.(x,z,1.3) || geo.waterAt(x,z))continue;
     const seed=(Math.imul(trees[i],73856093)^Math.imul(trees[i+1],19349663))>>>0;
     const shrub=seed%5===0;
     const scale=shrub?2.55+(seed%13)*.11:5.5+(seed%17)*.18;

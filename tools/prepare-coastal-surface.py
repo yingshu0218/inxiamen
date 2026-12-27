@@ -1,7 +1,7 @@
 """Bake georeferenced land-use polygons, not aerial pixels, into a ground atlas.
 
 Local metres (east, south), at one texel per metre. World Imagery acquisition
-dates and survey limits are in docs/acceptance/{coast-01,lots-02}.md.
+dates and survey limits are in docs/acceptance/{coast-01,lots-02,district-07}.md.
 Tracks within work sites are visual only and never feed the street network.
 """
 import json
@@ -459,6 +459,50 @@ class Parcel(Site):
             self.plot('dark', ring)
 
 
+def south_terraces():
+    # Village and tree belts beside the uphill road to the reservoir.
+    # Follow the two carriageways separately across the wide bend.
+    site = Site(*layout['south-terraces'][:4], 7207)
+    site.trace("""
+    woods -959,3970 -447,3970 -447,4828 -959,4828
+    compound -959,4208 -909,4168 -794,4120 -683,4136 -642,4194 -549,4264 -486,4325 -461,4465 -556,4588 -633,4679 -631,4828 -959,4828
+    grove -812,4077 -755,4068 -740,4138 -763,4144 -801,4132
+    apron -959,4091 -916,4068 -880,4119 -820,4127 -837,4199 -938,4233
+    grove -919,4257 -864,4243 -824,4257 -797,4227 -738,4250 -783,4304 -845,4283 -904,4289
+    grove -958,4359 -927,4361 -919,4490 -921,4540 -959,4551
+    concrete -827,4364 -784,4320 -751,4333 -756,4405 -718,4437 -771,4478 -794,4506 -832,4516
+    gravel -794,4397 -733,4439 -758,4471 -803,4461
+    concrete -934,4524 -858,4528 -847,4613 -945,4617
+    grove -958,4619 -916,4617 -897,4668 -941,4680
+    grove -772,4711 -714,4703 -663,4722 -711,4732 -746,4732
+    grove -634,4373 -566,4367 -556,4423 -590,4440 -586,4412 -625,4418
+    grass -543,4384 -495,4373 -462,4391 -506,4444 -530,4425
+    grove -498,4472 -466,4465 -453,4577 -543,4622 -600,4603 -592,4574
+    apron/17 -817,4684 -815,4635 -810,4510 -805,4430 -798,4384 -786,4355 -751,4290 -678,4212 -652,4179
+    dark/20 -819,4732 -841,4665 -847,4595 -849,4544 -839,4502 -831,4435 -829,4397 -821,4367 -809,4345 -760,4293 -683,4219 -665,4199 -622,4114 -571,4061
+    grove/9 -757,4283 -701,4231 -658,4184 -632,4124
+    apron -854,4496 -817,4474 -800,4491 -797,4528 -839,4537
+    """)
+    # Colour the planting beds below the canopy samples, preserving access
+    # to each row. Do not instantiate another set of trees here.
+    stems = np.fromfile(GEO/'hill-canopies-1ca2d4b7e10d.bin', '<i2').reshape(-1,3)
+    for x,z,bits in stems.tolist():
+        if site.x <= x < site.x+512 and site.z <= z < site.z+858:
+            r = (bits & 255)/16
+            site.draw.ellipse((x-site.x-r,z-site.z-r,x-site.x+r,z-site.z+r), fill=colors['grove'])
+    homes = json.loads((ROOT/'src/ordinary-surveys/xm-030-slope.json').read_text())['buildings']
+    for b in homes:
+        ring = b['rings'][0]
+        site.plot('concrete', ring + ring[:1], 5)
+        site.plot('shade', ring + ring[:1], 2)
+        site.plot('dark', ring)
+    for kind, _, _, *xy in json.loads((ROOT/'src/south-hillside-lanes.json').read_text()):
+        path = list(zip(xy[::2], xy[1::2]))
+        site.plot('apron' if kind < 0 else 'kerb', path, 3 if kind < 0 else 5)
+        site.plot('concrete' if kind < 0 else 'tar', path, 2 if kind < 0 else 4)
+    return site.finish(fade=40, soften_canopy=True)
+
+
 def parcels():
     out = {}
     for row in (ROOT/'tools/data/lots-02.txt').read_text().splitlines():
@@ -471,7 +515,7 @@ def parcels():
             site = out[name] = Parcel(name, 7100+len(out))
         else:
             site.detail(line)
-    assert set(out) == (set(layout) - {'haitian','wutong'}) | {'wutong-north'}
+    assert set(out) == (set(layout) - {'haitian','wutong','south-terraces'}) | {'wutong-north'}
     for site in out.values():
         site.courtyards()
     return out
@@ -482,7 +526,7 @@ def bake(atlas_file=GEO/'coast-lots-v2.webp', belts_file=ROOT/'src/coast/lot-bel
     # before mipmapping so the two fades never open a gap in Wutong.
     east = Image.new('RGBA', tuple(layout['wutong'][2:4]))
     east.paste(wutong(), (0,512))
-    panels = {'wutong': east, 'haitian': haitian()}
+    panels = {'wutong': east, 'haitian': haitian(), 'south-terraces': south_terraces()}
     fields = parcels()
     paths = [json.dumps(belt, separators=(',',':'))
              for site in fields.values() for belt in site.belts]

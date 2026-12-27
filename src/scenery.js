@@ -44,21 +44,24 @@ async function readBinary(path) {
   return response.arrayBuffer();
 }
 
+async function readGroves(first, second) {
+  const [a,b]=await Promise.all([readBinary(first),readBinary(second)]);
+  const stems=new Int16Array((a.byteLength+b.byteLength)/2);
+  stems.set(new Int16Array(a));
+  stems.set(new Int16Array(b),a.byteLength/2);
+  return stems;
+}
+
 export function prepareScenery(bakeStreets, maxTextureSize) {
   return Promise.all([
     readCityBase(),
     readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
-    readBinary('/scenery/canopies.bin'),
+    readGroves('/scenery/canopies.bin','/geo/hill-canopies-1ca2d4b7e10d.bin'),
     readBinary('/scenery/gulangyu-cover.bin'),
-    Promise.all([readBinary('/geo/lake-canopies.bin'),readBinary('/geo/bay-canopies.bin')]).then(([lake,bay])=>{
-      const bank=new Int16Array((lake.byteLength+bay.byteLength)/2);
-      bank.set(new Int16Array(lake));
-      bank.set(new Int16Array(bay),lake.byteLength/2);
-      return bank;
-    }),
+    readGroves('/geo/lake-canopies.bin','/geo/bay-canopies.bin'),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),
-    new THREE.TextureLoader().loadAsync('/scenery/city-occlusion.webp'),
+    new THREE.TextureLoader().loadAsync('/scenery/island-shade.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/old-town-signs.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/hubin-reflection.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/sunlight-inscriptions.png'),
@@ -79,7 +82,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   graniteDetail.wrapS = graniteDetail.wrapT = THREE.RepeatWrapping;
   graniteDetail.anisotropy = 4;
   const roofRelief = roofAtlas?.supports(cityBase.manifest,maxTextureSize) ? roofAtlas : null;
-  const material = applyGulangyuMaterials(archMaterial(darkness, minute, undefined, climate, roofRelief?.texture), inscriptionMask, graniteDetail);
+  const material = applyGulangyuMaterials(archMaterial(darkness, minute, undefined, climate, roofRelief?.texture, occlusion), inscriptionMask, graniteDetail);
   reflection.colorSpace = THREE.SRGBColorSpace;
   reflection.wrapS = THREE.RepeatWrapping;
   reflection.anisotropy = 4;
@@ -94,7 +97,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
       if (!mat?.isMeshStandardMaterial || groundMaterials.has(mat)) return;
       groundMaterials.set(mat, [mat.aoMap, mat.aoMapIntensity]);
       mat.aoMap = occlusion;
-      mat.aoMapIntensity = 0.62;
+      mat.aoMapIntensity = 0.79;
       mat.needsUpdate = true;
     });
   prepareMaterials?.(material,broadcastMaterial,facade);
@@ -128,7 +131,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   if (rocks) rocks.castShadow = rocks.receiveShadow = true;
   const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) ||
     approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding);
-  context.groveMaterial = addGroves(group, geo, new Int16Array(trees), islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked);
+  context.groveMaterial = addGroves(group, geo, trees, islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked);
   context.vegetationBlocked = vegetationBlocked;
   if(bakeCourts)await bakeCourts(context,cityProvider.tiles);
   vegetate(group, geo, frame, obstacles, material, vegetationBlocked);

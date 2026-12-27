@@ -1,4 +1,5 @@
 import { terminalGLSL } from './coast/terminal-surfaces.js';
+import { islandShadeGLSL } from './island-shade.js';
 import { roofGLSL } from './residential/roof-shader.js';
 import {packedNormal,surfaceAttribute} from './render-memory.js';
 import { facadeSkyGLSL, curtainWallGLSL } from './broadcast-glass.js';
@@ -16,7 +17,7 @@ const toColor = (value) => {
 export const TAU = 2 * Math.PI;
 export const litSurface = {
   bayGlass: 99, bayFrame: 100, bayRim: 101,
-  residentialRoof: 93,
+  residentialRoof: 93, sideLane: 102,
   terminalRoof: 94, terminalPanels: 95, terminalGlass: 96, terminalTrim: 97, standID: 98,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
   sunlightStone: 82, sunlightSteel: 83, sunlightTread: 84, sunlightLamp: 85,
@@ -303,7 +304,7 @@ export function cylinder(
   if (rt > 0.001) batch.top(ring, topColor);
 }
 
-export function archMaterial(darkness, minute, facade, climate={value:new THREE.Vector4(1,1,1,0)}, roofField) {
+export function archMaterial(darkness, minute, facade, climate={value:new THREE.Vector4(1,1,1,0)}, roofField, islandShade) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.76,
@@ -311,13 +312,16 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
     side: THREE.DoubleSide,
   });
   material.name = '海岸建筑表面';
-  material.customProgramCacheKey = () => facade ? 'broadcast-curtain-wall' : roofField ? 'coastal-roof-relief' : 'coastal-architecture';
+  material.customProgramCacheKey = () => [
+    facade?'broadcast':'coastal', !!roofField, !!islandShade,
+  ].join('-');
   material.onBeforeCompile = (shader) => {
     if (facade) Object.assign(shader.uniforms, facade);
     shader.uniforms.sceneryDarkness = darkness;
     shader.uniforms.sceneryMinute = minute;
     shader.uniforms.streetClimate=climate;
     if(roofField)shader.uniforms.roofField={value:roofField};
+    if(islandShade)shader.uniforms.islandShade={value:islandShade};
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -340,6 +344,7 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
       uniform float sceneryDarkness; uniform float sceneryMinute; uniform vec4 streetClimate;
       ${facade ? facadeSkyGLSL : ''}
       ${roofField ? roofGLSL : ''}
+      ${islandShade ? 'uniform sampler2D islandShade;'+islandShadeGLSL : ''}
       varying vec2 surfaceUV; varying vec2 surfaceKind;
       varying vec3 scenePos; varying vec3 sceneNormal;
       float shash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -402,6 +407,15 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         tint*=.83+.17*mix(.53,occupied,d);
         diffuseColor.rgb=mix(diffuseColor.rgb,tint,glass);
         if(ordinaryHome){
+          // Window reveals, balcony fascia and shaded soffits follow each
+          // existing bay. Keep the floor count independent of viewing range.
+          float revealAA=max(.006,fw.y*.55);
+          float overhang=normBand(.72,.87,f.y,revealAA)*pane;
+          float rail=normBand(.185,.215,f.y,revealAA)*balcony;
+          float profile=1.-smoothstep(.07,.32,max(fw.x,fw.y));
+          float post=lightLine(q.x*7.,.055)*balcony;
+          diffuseColor.rgb*=1.-profile*(.28*overhang+.19*post);
+          diffuseColor.rgb+=vec3(.118,.116,.107)*rail*profile;
           float floorBand=lightLine(q.y-.13,walkup?.046:.066);
           float jamb=normBand(.07,.17,f.x,aa.x)+normBand(.83,.93,f.x,aa.x);
           // Group the existing window bays into stacks. Recesses stop at
@@ -447,6 +461,11 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         lampTint=mix(vec3(1.65,.73,.26),vec3(.69,1.03,1.24),cool);
         diffuseColor.rgb*=ordinaryHome ? mix(.74,1.,smoothstep(0.,3.2,surfaceUV.y))
                                        : mix(.56,1.,smoothstep(0.,12.,surfaceUV.y));
+        if(ordinaryHome){
+          float plinth=1.-smoothstep(.78,1.38+fw.y,surfaceUV.y);
+          float joint=lightLine(surfaceUV.x/1.16,.022);
+          diffuseColor.rgb*=1.-plinth*(.30+.19*d*joint);
+        }
         if(!curtain) diffuseColor.rgb*=.94+.06*smoothstep(.025,.15,f.y);
         float distantOccupancy=(.085+.09*seed)*(ordinaryHome?.86:(.72+.28*block));
         lamp=glass*switchOn*mix(distantOccupancy,occupiedLight,d)*(curtain?.84:.75);
@@ -685,6 +704,22 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float lanterns=scGauss((abs(u)-72.)/10.)*scGauss((v-128.)/31.);
         float pools=portal*(.53+.47*pow(.5+.5*cos(u*.36),2.))+.67*lanterns;
         accent=vec3(.31,.196,.091)*pools*sceneryDarkness;
+      }
+      if(abs(kind-${litSurface.sideLane}.)<.25){
+        float walk=1.-step(.5,seed);
+        float width=seed<.5?1.6:seed<1.5?3.6:5.4;
+        float across=surfaceUV.x, along=surfaceUV.y;
+        float span=max(fwidth(across),fwidth(along));
+        float edge=min(across,width-across);
+        float detail=1.-smoothstep(.16,1.1,span);
+        float kerb=1.-smoothstep(.10,.17+.19*span,edge);
+        float gutter=1.-smoothstep(.05,.32+.12*span,edge);
+        float joint=lightLine(along/mix(4.5,.96,walk),.014);
+        float stone=shash(floor(vec2(across*1.2,along*.98)));
+        vec3 tone=mix(vec3(.103,.117,.119),vec3(.34,.298,.224),walk);
+        diffuseColor.rgb=mix(diffuseColor.rgb,tone,.69);
+        diffuseColor.rgb*=1.+detail*(.105*(stone-.5)-.17*joint-.33*gutter);
+        diffuseColor.rgb+=vec3(.10,.092,.078)*kerb*detail;
       }
       if(abs(kind-49.)<.25){
         float p=surfaceUV.y;
@@ -929,7 +964,14 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
           float count=reverse+mod(code,10.);
           dash=lightLine(surfaceUV.y/9.,1./6.);
           float lane=(surfaceUV.x+1.)*.5*count;
-          float aa=max(.004,fwidth(lane)*.6);
+          // Two subtle wheel paths per surveyed lane. Never infer extra
+          // separators on a merge, a junction or an unmarked service street.
+          float span=fwidth(lane);
+          float tracks=scGauss((abs(fract(lane)-.5)-.245)/.088);
+          float wear=1.-smoothstep(.06,.39,span);
+          float shoulder=1.-smoothstep(.015,.12,min(lane,count-lane));
+          diffuseColor.rgb*=1.-wear*(tracks*.125+shoulder*.22);
+          float aa=max(.004,span*.6);
           marker=(1.-smoothstep(.022-aa,.022+aa,abs(lane-floor(lane+.5))))*
                  step(.5,lane)*step(lane,count-.5);
           centre=(1.-smoothstep(.023-aa,.023+aa,abs(lane-reverse)))*step(.5,reverse);
@@ -1022,7 +1064,15 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         accent*=mix(streetClimate.z,streetClimate.y,exhibition);
       }
       if(abs(kind-35.)<.25 || abs(kind-34.)<.25)accent*=streetClimate.z;
+      ${islandShade ? `
+      if(sceneNormal.y>.62 && (abs(kind-${litSurface.sideLane}.)<.25 ||
+         abs(kind-17.)<.25 || abs(kind-49.)<.25 || abs(kind-29.)<.25 || abs(kind-86.)<.25)){
+        vec2 loc=islandShadeUV(scenePos.xz);
+        float occlusion=1.-texture2D(islandShade,loc).r;
+        diffuseColor.rgb*=1.-.78*occlusion;
+      }` : ''}
       if(streetClimate.w>.001 && sceneNormal.y>.72 && (abs(kind-11.)<.25 ||
+         abs(kind-${litSurface.sideLane}.)<.25 ||
          abs(kind-29.)<.25 || abs(kind-31.)<.25 || abs(kind-49.)<.25 ||
          abs(kind-53.)<.25 || abs(kind-86.)<.25 || abs(kind-87.)<.25)){
         wetPaving=streetClimate.w*(1.-smoothstep(420.,1350.,distance(cameraPosition,scenePos)));

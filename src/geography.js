@@ -1,4 +1,5 @@
 import { bayTracks } from './coast/bay-tracks.js';
+import { islandShadeGLSL } from './island-shade.js';
 import { groundMaterials } from './ground-materials.js';
 import { lotSelection } from './coast/lot-sampling.js';
 import {readTerrainBase} from './streaming/terrain-base.js';
@@ -244,6 +245,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     shader.uniforms.gBounds = { value: new THREE.Vector4(xmin, zmin, xmax - xmin, zmax - zmin) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
+        ${islandShadeGLSL}
         uniform vec4 gBounds;
         varying vec2 gXZ; varying float gElevation;
         #ifdef EXPO_NATIVE_COAST
@@ -256,7 +258,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
           vMapUv=(mapTransform*vec3(groundUV,1.)).xy;
         #endif
         #ifdef USE_AOMAP
-          vAoMapUv=(aoMapTransform*vec3(groundUV,1.)).xy;
+          vAoMapUv=islandShadeUV(position.xz);
         #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         gXZ=position.xz; gElevation=position.y;

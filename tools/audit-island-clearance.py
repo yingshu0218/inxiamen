@@ -31,7 +31,7 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
-def streets(surface):
+def street_faces(surface):
     """Select the actual packed triangles, in local metres."""
     data = read(ROOT / "src/streaming/street-base.json")
     packet = (GEO / "street-stream" / data["file"]).read_bytes()
@@ -70,7 +70,11 @@ def streets(surface):
             style, seed = array(attr["surfaceData"][0]).reshape(-1, 2)[triangles[:, 0]].T
             triangles = triangles[np.isin(style, [29, 49, 86]) | ((style == 0) & (seed == 172))]
         pieces.append(array(attr["position"][0]).reshape(-1, 3)[triangles])
-    points = np.concatenate(pieces)
+    return np.concatenate(pieces)
+
+
+def streets(surface):
+    points = street_faces(surface)
     polygons = sh.polygons(points[:, :, [0, 2]])
     valid = sh.area(polygons) > 1e-8
     return sh.STRtree(polygons[valid]), points[valid, :, 1].mean(axis=1)

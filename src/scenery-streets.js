@@ -174,6 +174,8 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     const yanwuContinuation = !bridge && kind === 4 && reachesYanwuFromLujiang(flat);
     const island = kind <= 1 && inIslandBounds(flat[0], flat[1])
       && (inRing(flat[0],flat[1],geo.islands.gulangyu) || inRing(flat.at(-2),flat.at(-1),geo.islands.gulangyu));
+    const sideLane = options.visualOnly && !bridge && !island && !layer && kind <= 1 &&
+      inRing(flat[0],flat[1],geo.islands.xiamen);
     const singleLane = lulingConnector(kind, flags, layer, flat);
     const surveyedIsland = island && !bridge && layer === 0;
     const points = surveyedIsland ? gulangyuStreetPoints(flat) : [],
@@ -445,7 +447,13 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
             if (i===points.length-1) addAccessJoin(batch,geo,kind,-1,p,shade,vegetation.add);
           }
           const surface=!bridge && kind===1 && (way?.neighborhood || serviceAreas.some(([x0,x1,z0,z1])=>p[0]>=x0 && p[0]<=x1 && p[1]>=z0 && p[1]<=z1));
-          top([prev.lo, prev.hi, road.hi, road.lo], shade, 0, surface?serviceRoadSeed:0);
+          const corners=[prev.lo, prev.hi, road.hi, road.lo];
+          if (sideLane && !surface) {
+            // The surface follows the same stations as the two strip edges.
+            // Use metres across and along, including when subdivided on slopes.
+            const uv=[[0,prev.station],[width,prev.station],[width,station],[0,station]];
+            top(corners,shade,litSurface.sideLane,kind+1,uv);
+          } else top(corners,shade,0,surface?serviceRoadSeed:0);
         }
       }
       const mounted=kind>=2 && eastXianyue(...p);
