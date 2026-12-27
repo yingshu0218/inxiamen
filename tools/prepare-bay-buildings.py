@@ -175,6 +175,12 @@ def main(root):
     # separated canopy model, two merged rows are replaced by ten roof traces.
     edits = read(ROOT/'tools/data/bay-approach/adjustments.json')
     buildings.extend(edits['buildings'])
+    # The later street survey replaces merged CMAB rows with roof traces.
+    # Filter after assigning source ids, which can include a collision suffix.
+    later = read(SURVEY.with_name('xm-023-haicang-links.json'))
+    obsolete = set(later['source']['supersedes'])
+    assert obsolete.issubset(b['id'] for b in buildings)
+    buildings = [b for b in buildings if b['id'] not in obsolete]
     write(SURVEY,dict(version=1,district='海沧',label='海湾进近沿线',source=edits['source'],
                       retire=edits['retire'],buildings=buildings))
     print(count,len(buildings))

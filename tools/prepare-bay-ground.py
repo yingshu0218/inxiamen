@@ -13,6 +13,7 @@ import shapely as sh
 
 from bay_survey import ROOT, AREA, BAY, layer, read
 from bay_data import records
+from bay_links import LINKS
 
 base = runpy.run_path(str(Path(__file__).with_name('prepare-ground-materials.py')))
 coherent = base['coherent']
@@ -62,7 +63,9 @@ def bay(root):
     footprint = draw(houses)
     water = draw([layer(root,'water')])
     pavement = draw([layer(root,'edge'),layer(root,'paths'),layer(root,'prior')])
-    reserved = draw([built])
+    plan = read(LINKS)
+    basins = [sh.Point(x,z).buffer(r) for x,z,r in plan['basins']]
+    reserved = draw([built,*basins,*(sh.Polygon(q) for q in plan['porticos'])])
     inside = draw([AREA])
     # An outside collar avoids contact with the road edge or any footprint.
     forbidden = ndimage.maximum_filter(reserved|footprint|water|pavement|~inside, size=7)
@@ -79,6 +82,12 @@ def bay(root):
     ground[green] = (255,98,0)
     ground[green & coherent(g>88,50)] = (255,179,0)
     ground[green & coherent(g<64,25)] = (255,37,0)
+    # Separate hardstands by their mapped perimeter, keeping tree belts.
+    tones = {'freight':152,'works':133,'plant':141,'civic':170}
+    for style,ring in plan['plots']:
+        plot = draw([sh.Polygon(ring)]) & ~green
+        ground[plot] = (0,85,0)
+        ground[ndimage.binary_erosion(plot,iterations=2)] = (0,tones[style],0)
     # Curbs, loading aprons and contact shadows are tied to real geometry.
     ground[ndimage.maximum_filter(footprint,size=9)&~green] = (0,158,0)
     ground[ndimage.maximum_filter(footprint,size=5)] = (0,182,0)
@@ -87,6 +96,7 @@ def bay(root):
     ground[ndimage.maximum_filter(pavement,size=3)&~green] = (0,174,0)
     ground[pavement] = (0,98,0)
     ground[water] = (0,83,0)
+    ground[draw(basins)] = (0,72,0)
     Image.fromarray(ground).resize((2480,2667),Image.Resampling.BOX).save(
         OUT/'bay-materials.webp',lossless=True,method=4)
 

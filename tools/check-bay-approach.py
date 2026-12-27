@@ -45,6 +45,8 @@ def geometry():
     cells = json.loads(gzip.decompress(blob))
     counts = np.zeros(4,int)
     groups = [[],[],[],[]]
+    landing_heights = {}
+    landings = sh.points(read('tools/data/bay-approach/links.json')['landings'])
     for x,z,layers in cells:
         assert 0<=x<4 and 0<=z<4 and len(layers)==4
         for layer,(points,indices) in enumerate(layers):
@@ -53,8 +55,22 @@ def geometry():
             triangles = np.asarray(points,dtype=np.int64)[np.asarray(indices).reshape(-1,3)]
             edge = triangles[:,1:]-triangles[:,:1]
             assert (np.cross(edge[:,0],edge[:,1])[:,1]>0).all()
-            groups[layer].append(sh.polygons(triangles[:,:,[0,2]]*.001))
+            polygons = sh.polygons(triangles[:,:,[0,2]]*.001)
+            groups[layer].append(polygons)
+            if layer==2:
+                # Test inside the actual triangles. Per-vertex checks missed
+                # a patch of pavement that dipped below the slab at a join.
+                norm = np.cross(edge[:,0],edge[:,1])
+                hits,faces = sh.STRtree(polygons).query(landings,predicate='intersects')
+                for entry,face in zip(hits,faces):
+                    x,y,z = triangles[face,0]*.001
+                    u,v,w = norm[face]
+                    pt = landings[entry]
+                    height = y-((pt.x-x)*u+(pt.y-z)*w)/v
+                    assert abs(height-2.56)<.002, (pt,height)
+                    landing_heights[entry] = height
             counts[layer] += len(indices)//3
+    assert len(landing_heights)==len(landings)==6
     assert counts.tolist()==spec['triangles']
     print('road triangles',counts)
     return [sh.STRtree(np.concatenate(g)) for g in groups]
@@ -73,10 +89,54 @@ def clear(roads, shapes):
         assert not len(idx), (len(idx),shapes[hit[0]].bounds)
 
 
+def check_links(roads, yards):
+    survey = read('tools/data/bay-approach/links.json')
+    assert yards['basins']==survey['basins'] and yards['porticos']==survey['porticos']
+    basins = np.array([sh.Point(x,z).buffer(r) for x,z,r in yards['basins']])
+    assert len(basins)==10 and len(survey['plots'])==9
+    clear(roads,basins)
+    assert all(sh.Polygon(p).is_valid for _,p in survey['plots'])
+    deck = yards['boardwalk']
+    slabs = sh.MultiPolygon([sh.Polygon(p) for p in deck['slabs']])
+    assert len(slabs.geoms)==2 and slabs.is_valid
+    assert sh.contains(slabs,sh.points(deck['piles'])).all()
+    assert sh.contains(slabs,sh.points(deck['canopies'])).all()
+    rails = sh.MultiLineString(deck['rails'])
+    for pt in sh.points(survey['landings']):
+        assert rails.distance(pt)>1.7 and slabs.distance(pt)<.01
+    # Sample both platforms and new runs on the actual walk mesh. Existing
+    # streets share some of the alley crossings and live in a separate packet.
+    probes = [sh.Polygon(p).centroid for p in survey['platforms']]
+    for run in survey['deckPaths']:
+        probes.extend(sh.points(sh.get_coordinates(sh.segmentize(sh.LineString(run),.5))))
+    hit,_ = roads[2].query(probes,predicate='dwithin',distance=.01)
+    assert len(set(hit))==len(probes)
+    links = [sh.LineString(p) for _,p in survey['streets']]
+    assert len(links)==283
+    found = set()
+    for surface in roads[:3]:
+        found.update(surface.query(links,predicate='intersects')[0])
+    assert len(found)==len(links), set(range(len(links)))-found
+    assert len(roads[2].query(sh.Point(-8945.1,-2082.8),predicate='intersects'))
+    # All 16 breaks longer than one metre in the previous motor survey.
+    for x,z in [(-7177,-1995.3),(-8454.5,-2398.5),(-7226.4,-3174.3),(-8475.5,3657.3),
+                (-9881.3,897.7),(-10634.02,738.902),(-10061.8,1808.3),(-10086.7,1703.6),
+                (-8570.7,2522.5),(-8472.8,2742),(-10898.9,1416.5),(-10583.3,-263.6),
+                (-9032,2685.1),(-9251.2,3740.3),(-9383.1,3657.4),(-7505.8,-1424.9)]:
+        assert len(roads[0].query(sh.Point(x,z),predicate='dwithin',distance=.002)), (x,z)
+    print(len(links),'links',len(probes),'deck samples',len(basins),'basins')
+    return basins
+
+
 def check_approach():
     roads = geometry()
     sources = read('src/ordinary-surveys/xm-022-haicang-approach.json')
-    buildings = np.array([sh.Polygon(r[0],r[1:]) for b in sources['buildings'] if (r:=b['rings'])])
+    update = read('src/ordinary-surveys/xm-023-haicang-links.json')
+    previous = {b['id'] for b in sources['buildings']}
+    assert not previous.intersection(update['source']['supersedes'])
+    records = sources['buildings']+update['buildings']
+    assert len({b['id'] for b in records})==len(records)
+    buildings = np.array([sh.Polygon(r[0],r[1:]) for b in records if (r:=b['rings'])])
     assert sh.is_valid(buildings).all()
     clear(roads,buildings)
     yards = read('src/coast/bay-yards.json')
@@ -94,7 +154,10 @@ def check_approach():
     trees = np.fromfile(ROOT/'public/geo/bay-canopies.bin','<i2').reshape(-1,3)
     stems = sh.points(trees[:,:2])
     clear(roads,stems)
-    occupied = sh.STRtree(np.concatenate([buildings,cargo,posts]))
+    basins = check_links(roads,yards)
+    solids = sh.STRtree(np.concatenate([basins,cargo,posts]))
+    assert not solids.query(buildings,predicate='intersects').shape[1]
+    occupied = sh.STRtree(np.concatenate([buildings,cargo,posts,basins]))
     assert occupied.query(stems,predicate='intersects').shape[1]==0
     # At these gates the original solid blocks used to sever both carriageways.
     for x,z in [(-11859.7,2103.9),(-12092.3,2070.5),(-11922.7,2190),(-12032.2,1986.9),

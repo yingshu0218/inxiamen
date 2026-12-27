@@ -11,6 +11,7 @@ import numpy as np
 import shapely as sh
 
 from bay_data import BAY, records
+from bay_links import LOOP, supplements
 
 ROOT = Path(__file__).resolve().parents[1]
 WIDTH = dict(motorway=23, trunk=21, primary=17, secondary=14, tertiary=10, minor=6.2, service=4.4, path=2.5)
@@ -70,14 +71,23 @@ def work(root, city):
             # Keep the slab during building selection, open it to streets in the final pass.
             dedicated += [sh.Polygon(q) for style, h, q in triangles
                           if not (not baseline and name=='海沧港综保区北片' and style==22 and h<.24)]
-    old = merged(dedicated)
-    built = merged(city_footprints(city))
+    # Snap generated faces only once, in the final mesh. A second buffer
+    # around a pre-existing street used to cut a slit at every junction.
+    old = merged(dedicated) if baseline else sh.union_all(dedicated)
+    built = merged(city_footprints(city, LAND.union(LOOP)))
+    sea, throat = [], []
     lines, osm, lake, fields, summaries = [], [], [], [], Counter()
     for layer, p, key, g in records(root):
+        if not baseline and layer=='transportation' and key==1919030870:
+            for line in parts(g.intersection(LOOP), 'LineString'):
+                if line.length > 1:
+                    throat.append(['minor', WIDTH['minor'], False, False, key, list(line.coords)])
         if not AREA.intersects(g):
             continue
         k = p.get('class')
-        if layer == 'water' and k not in ('ocean','swimming_pool'):
+        if layer=='water' and k=='ocean':
+            sea.append(g)
+        elif layer == 'water' and k not in ('ocean','swimming_pool'):
             lake.append(g)
         elif layer == 'landuse' and k in ('pitch', 'track'):
             fields.append(g)
@@ -103,8 +113,19 @@ def work(root, city):
                 summaries[k] += line.length
     lake = merged(lake)
     water = merged([water, lake.buffer(2)])
-    old = old.buffer(.08, join_style=2, mitre_limit=1.6)
-    blocked = merged([old, built.buffer(.5, join_style=2), *fields])
+    if not baseline:
+        lines.extend(throat)
+        lines.extend(supplements())
+    hydro = merged([lake,*sea])
+    (root/'hydro.wkb').write_bytes(hydro.wkb)
+    old = old.buffer(.08 if baseline else .00076, join_style=2, mitre_limit=1.6)
+    setback = built.buffer(.5, join_style=2)
+    if not baseline:
+        # The short landing ends on the facade. Only drop the half-metre
+        # planting clearance at the door, keeping the actual wall intact.
+        door = sh.box(-9203.2, -636.2, -9199.4, -632.2)
+        setback = setback.difference(door.difference(built.buffer(.01)))
+    blocked = (merged if baseline else sh.union_all)([old, setback, *fields])
     print('km', {k:round(v/1000,2) for k,v in summaries.items()}, 'OSM footprints',len(osm))
     print('reserved area m²',*[round(a.area) for a in [blocked, built, old, lake]])
     write(root/'osm.json',osm)

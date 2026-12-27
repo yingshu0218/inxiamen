@@ -6,6 +6,7 @@ import numpy as np
 import shapely as sh
 
 from bay_survey import ROOT, layer, parts, read, write
+from bay_links import LINKS, boardwalk
 
 # One start point, direction (degrees), run, number of rows and spacing per
 # loading group, traced on the 2025-09-16 and 2025-03-20 sheets. Cargo is transient.
@@ -84,7 +85,9 @@ def main(root):
                 occupied.add((px,pz,(x,z)))
                 stacks.append([px,pz,deg,int(rng.integers(1,5)),int(rng.integers(8))])
     print('cargo groups',len(stacks))
-    write(ROOT/'src/coast/bay-yards.json',dict(gates=gates,stacks=stacks))
+    write(ROOT/'src/coast/bay-yards.json',dict(gates=gates,stacks=stacks,
+          basins=read(LINKS)['basins'],porticos=read(LINKS)['porticos'],
+          boardwalk=boardwalk(read(root/'lines.json'))))
 
 
 if __name__=='__main__':
