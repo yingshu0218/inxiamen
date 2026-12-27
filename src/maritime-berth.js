@@ -20,7 +20,7 @@ export const haitianBerth = {
     const ax = x-start[0], az = z-start[1];
     return [ax*dx+az*dz, -ax*dz+az*dx];
   },
-  // The quay's fenders at r = -2.7 m stand proud of the apron.
+  // The quay's fenders at r = -2.55 m stand proud of the apron.
   centreOffset: -(beam * .5 + 3.9),
 };
 

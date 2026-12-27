@@ -1,6 +1,7 @@
 import { BoxGeometry, Color, InstancedMesh, MeshStandardMaterial, Object3D } from 'three';
 import { litSurface, MeshBatch, prism, ringRect, inRing, signedArea } from './scenery-mesh.js';
 import { paveFootprint } from './landmark-forms.js';
+import { cargoShed } from './coast/terminal-surfaces.js';
 import { tradeSites } from './free-trade-layout.js';
 
 function surfaceStrip(batch, geo, a, b, width) {
@@ -38,21 +39,48 @@ function buildRoof(batch, obstacles, details, b, y) {
   const angle=Math.atan2(end[1]-a[1],end[0]-a[0]);
   const c=Math.cos(angle),s=Math.sin(angle);
   const centre=ring.reduce(([x,z],p)=>[x+p[0]/ring.length,z+p[1]/ring.length],[0,0]);
-  // Fit roof lights/plant to the actual footprint, including the L-shaped hall.
-  for (let u=-length*.36;u<=length*.37;u+=18) {
-    const x=centre[0]+c*u,z=centre[1]+s*u;
-    const w=kind==='office'?7:11, d=kind==='office'?4:2.6;
-    if (ringRect(x,z,w,d,angle).every(p=>inRing(...p,ring))) {
-      const h=kind==='office'?1.7:kind==='factory'?1.1:.48;
-      details.push({x,z,y:y+h/2,w,d,h,angle,color:kind==='office'?'#b6b5ad':'#97aaad'});
+  // Lay the grids out from a surveyed edge, not the centroid, which
+  // can lie in the courtyard of a U-shaped or L-shaped warehouse.
+  const side=signedArea(ring)>0?1:-1;
+  if(kind==='office'){
+    for(let u=-length*.36;u<length*.37;u+=18){
+      const x=centre[0]+c*u,z=centre[1]+s*u;
+      if(ringRect(x,z,8,5,angle).every(p=>inRing(...p,ring)))
+        details.push({x,z,y:y+.85,w:7,d:4,h:1.7,angle,color:'#b6b5ad'});
+    }
+  } else {
+    const panelled=b.modules==='dark';
+    const rack=kind==='factory' || panelled;
+    const bounds=ring.map(([x,z])=>[(x-a[0])*c+(z-a[1])*s,((z-a[1])*c-(x-a[0])*s)*side]);
+    const [us,vs]=[0,1].map(i=>bounds.map(p=>p[i]));
+    const pitch=rack?8.4:12;
+    const w=rack?10.4:11,d=rack?6.55:2.8;
+    for(let v=Math.min(...vs)+pitch*.95;v<Math.max(...vs);v+=pitch){
+      for(let u=Math.min(...us)+9;u<Math.max(...us);u+=13.6){
+        const x=a[0]+c*u-s*v*side,z=a[1]+s*u+c*v*side;
+        if(!ringRect(x,z,w+3,d+2.6,angle).every(p=>inRing(...p,ring)) || !inRing(x,z,ring)) continue;
+        if(rack){
+          const color=panelled?'#495b67':'#77868a';
+          for(const row of [-1,1]){
+            const offset=row*1.77;
+            details.push({x:x-s*offset,z:z+c*offset,y:y+.26,w,d:3.11,h:.52,angle,color});
+          }
+        } else {
+          details.push({x,z,y:y+.32,w,d,h:.64,angle,color:'#92a7ac'});
+          details.push({x,z,y:y+.78,w:10.8,d:1.82,h:.28,angle,color:'#cfdbd6'});
+        }
+      }
     }
   }
   if (kind==='shed' && length>45) {
-    const outward=signedArea(ring)>0?1:-1;
+    const outward=side;
     for (let along=12;along<length-8;along+=18) {
       const x=a[0]+c*along+s*outward*.15,z=a[1]+s*along-c*outward*.15;
       const floor=y-b.height;
-      details.push({x,z,y:floor+2.35,w:4.5,d:.3,h:4.7,angle,color:'#677575'});
+      details.push({x,z,y:floor+2.35,w:4.5,d:.3,h:4.7,angle,color:'#535f62'});
+      for(const offset of [-2.65,2.65]){
+        details.push({x:x+c*offset,z:z+s*offset,y:floor+1,w:.42,d:.76,h:2,angle,color:'#daa043'});
+      }
       details.push({x:x+s*outward*1.7,z:z-c*outward*1.7,y:floor+5.1,w:7,d:3.8,h:.34,angle,color:'#aebdbd'});
     }
   }
@@ -64,39 +92,11 @@ function buildRoof(batch, obstacles, details, b, y) {
   }
 }
 
-// Landward cargo transfer rows between the quay work lane and the warehouse frontage.
-// Line ends are traced in map metres. Individual unit colours and occupancy are illustrative.
-function receivingRows(geo, details, obstacles) {
-  const rows=[
-    [[-4442,-3545],[-4402,-3693]], [[-4430,-3542],[-4390,-3690]],
-    [[-4380,-3750],[-4342,-3894]], [[-4368,-3747],[-4330,-3891]],
-    [[-4305,-4020],[-4268,-4160]], [[-4292,-4017],[-4255,-4157]],
-    [[-4202,-4345],[-4140,-4570]], [[-4187,-4341],[-4125,-4566]],
-    [[-4142,-4310],[-4085,-4518]],
-    // North yard. Keep transverse truck aisles between the three banks.
-    [[-4090,-4320],[-4018,-4581]], [[-4075,-4316],[-4004,-4578]],
-    [[-4036,-4282],[-3974,-4499]], [[-4254,-4280],[-4228,-4374]],
-    [[-4237,-4276],[-4211,-4370]], [[-4219,-4271],[-4193,-4365]],
-  ];
-  const palette=['#8c6258','#9aada9','#a6694f','#637d8b','#c5bfae'];
-  rows.forEach(([a,b],row)=>{
-    const dx=b[0]-a[0], dz=b[1]-a[1], length=Math.hypot(dx,dz), angle=Math.atan2(dz,dx);
-    for (let u=6.2,i=0;u<length-6;u+=13.6,i++) {
-      if ((i+row)%9===0) continue;
-      const x=a[0]+dx*u/length, z=a[1]+dz*u/length;
-      const h=2.6*(1+(i+2*row)%3), y=geo.roadTerrainAt(x,z)+.13;
-      details.push({x,z,y:y+h/2,w:12.2,d:4.96,h,angle,color:palette[(i*3+row)%palette.length]});
-      obstacles.add(ringRect(x,z,12.2,4.96,angle),y+h);
-    }
-  });
-}
-
 export function buildFreeTrade(parent,geo,material,obstacles) {
   const box=new BoxGeometry(), roofMaterial=new MeshStandardMaterial({roughness:.87});
   for (const site of tradeSites) {
     const batch=new MeshBatch(), details=[];
     const name=site.id==='haicang'?'海沧港综保区北片':'象屿港贸街区';
-    if (site.id==='xiangyu') receivingRows(geo,details,obstacles);
     for (const ring of site.backlot ?? []) {
       // The north panel carries surveyed cargo lanes in the terrain.
       // Clip the old solid slab where it meets the transverse service aisle.
@@ -119,7 +119,7 @@ export function buildFreeTrade(parent,geo,material,obstacles) {
       const base=Math.max(...levels)+.18, y=base+b.height;
       const office=b.kind==='office'||b.kind==='shipping';
       const wall=office?'#94a6ad':b.kind==='factory'?'#d1caba':'#c4c9c7';
-      const style=office?litSurface.office:b.kind==='factory'?1:3;
+      const style=office?litSurface.office:b.kind==='shed'?cargoShed:b.kind==='factory'?1:3;
       prism(batch,b.ring,Math.min(...levels)-.7,y,wall,b.roof,style,0,0,b.kind==='shed'?21:22);
       obstacles.add(b.ring,y);
       buildRoof(batch,obstacles,details,b,y);

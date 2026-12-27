@@ -50,8 +50,9 @@ function check(y,fov,px,enabled,high){
     }else assert.equal(count,near);
   }
   assert.equal(changed,high?state.meshes:0);
-  // Two additional columns of 5 m quads across the 850 m cargo yard.
-  assert.equal(faces,high?state.triangles:2191984+2*2*170);
+  // The previous 2,192,664 faces included the 850 m cargo yard.
+  // Seven quay sections now use shore patches in place of the coarse DEM.
+  assert.equal(faces,high?state.triangles:2_192_664+315_150);
   checkYard(high);
   if(report.length<10)report.push({y,fov,px,enabled,high,faces,changed});
 }

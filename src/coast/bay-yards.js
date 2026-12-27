@@ -1,3 +1,4 @@
+import { freight } from './cargo.js';
 import { MeshBatch, box, cylinder, litSurface, prism, ringRect } from '../scenery-mesh.js';
 import yards from './bay-yards.json' with {type:'json'};
 
@@ -98,8 +99,7 @@ export function buildBayYards(parent, geo, material, obstacles) {
     const ring=ringRect(x,z,12.2,7.35,degrees*Math.PI/180);
     const floor=geo.roadTerrainAt(x,z), top=floor+2.59*count;
     const paint=cargo[color];
-    prism(groups.get(tile), ring, floor-2.4, top, paint, paint,
-      litSurface.railRoof, 0, 0, litSurface.railRoof);
+    freight(groups.get(tile),ring,floor,3,count,paint,3.2);
     obstacles.add(ring, top);
   }
   for (const [tile, batch] of groups) {

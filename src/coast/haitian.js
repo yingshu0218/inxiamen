@@ -1,4 +1,5 @@
-import { inRing, litSurface, prism, randomSource } from '../scenery-mesh.js';
+import { bayQuays } from '../dongdu-port-layout.js';
+import { inRing, litSurface, prism } from '../scenery-mesh.js';
 import { localFrame, rect, up } from '../landmark-forms.js';
 import { pathTube } from '../landmark-haicang.js';
 import survey from './haitian.json' with { type: 'json' };
@@ -9,6 +10,13 @@ const heading = (a,b) => Math.atan2(b[1]-a[1],b[0]-a[0]);
 const deck = '#b4aa94', edge = '#6a746f', trim = '#dbd0b5';
 
 export function portTreeGap(geo,x,z,pad) {
+  if (x>=-12370 && x<=-8420 && z>=3450 && z<=4350) {
+    if (Math.abs(x+8557.5)<55 && Math.abs(z-3569)<91) return true;
+    return bayQuays.some(({start,dx,dz,length,depth})=>{
+      const u=(x-start[0])*dx+(z-start[1])*dz, v=(z-start[1])*dx-(x-start[0])*dz;
+      return u>=-pad && u<=length+pad && v>=-3-pad && v<=depth+pad;
+    });
+  }
   if (x < -5500 || x > -4140 || z < -3190 || z > -1880) return false;
   return inRing(x,z,innerYard) || geo.coastDistance(x,z) < Math.max(6,pad);
 }
@@ -141,33 +149,7 @@ function pontoons(batch,detail,geo,obstacles) {
   workboat(batch,detail,[-4997,-2236],-.43,'#405459');
 }
 
-function stacks(batch,geo,obstacles,section,colors) {
-  const random=randomSource(2387);
-  const box=(point,u,v,d,w)=>{
-    const ring=rect(point,u,v,d,w);
-    const base=Math.max(2.2,geo.roadTerrainAt(...point(u,v)));
-    const top=base+2.59*(1+Math.floor(4*random()));
-    const tint=colors[Math.floor(colors.length*random())];
-    prism(batch,ring,base-2.6,top,tint,tint,litSurface.railRoof,0,0,litSurface.railRoof);
-    obstacles.add(ring,top);
-  };
-  // Local axes follow the container rails. Keep all mapped tractor aisles
-  // free, including the diagonal at the narrow end of the terminal.
-  const point=localFrame(section.start,heading(section.start,section.end));
-  for(const [lo,hi] of [[32,151],[167,260],[276,429],[447,610],[627,760],[780,906]]){
-    for(let u=lo+8;u<hi-7;u+=14){
-      for(const v of [175,185,196,224,234,244,267]){
-        if(v>119+u*.57 || random()<.26)continue;
-        box(point,u,v,12.2,7.7);
-      }
-    }
-  }
-  const rear=localFrame(bank[1],heading(bank[1],bank[2]));
-  for(let u=62;u<252;u+=13.4)box(rear,u,-6.9,12.15,6.9);
-}
-
-export function buildHaitian(batch,detail,geo,obstacles,section,colors) {
+export function buildHaitian(batch,detail,geo,obstacles) {
   seawall(batch,detail,geo);
   pontoons(batch,detail,geo,obstacles);
-  stacks(batch,geo,obstacles,section,colors);
 }

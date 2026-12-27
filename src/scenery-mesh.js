@@ -1,3 +1,4 @@
+import { terminalGLSL } from './coast/terminal-surfaces.js';
 import { roofGLSL } from './residential/roof-shader.js';
 import {packedNormal,surfaceAttribute} from './render-memory.js';
 import { facadeSkyGLSL, curtainWallGLSL } from './broadcast-glass.js';
@@ -356,6 +357,7 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
       float wetPaving=0.;
       float glass=0.; float lamp=0.; vec3 reflection=vec3(0.);
       vec3 lampTint=vec3(1.35,.69,.28), accent=vec3(0.);
+      ${terminalGLSL}
       bool islandHouse=abs(kind-${litSurface.islandHouse}.)<.25;
       bool ordinaryHome=kind>${residentialFacades.low-.5} && kind<${residentialFacades.tower+.5};
       bool residentialFacade=ordinaryHome || islandHouse || abs(kind-20.)<.25 || abs(kind-1.)<.25;

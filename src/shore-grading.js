@@ -5,7 +5,7 @@ import { baichengGrade, islandBeachGrades } from './coast/shore.js';
 import { landscapeGrades } from './parks/bay-fude-layout.js';
 import { xiagangGrade, xiagangGradeBounds } from './xiagang-layout.js';
 import { inRing } from './scenery-mesh.js';
-import { haitianWaterGrade } from './dongdu-port-layout.js';
+import { portWaterGrades } from './dongdu-port-layout.js';
 import { exhibitionTunnelTerrain } from './coast/exhibition-underpass.js';
 import { expoTerrainSite } from './parks/yuanbo-ground/layout.js';
 import { gradeJimeiCivicSquare } from './jimei-civic-square-ground.js';
@@ -88,7 +88,7 @@ export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationFi
   }
   for (const bounds of coastSites) sites.push({ bounds, grade: marineGrade });
   sites.push(wetlandIsletGrade, wetlandWestShoreGrade(coastDistance), ...islandSportsGrades);
-  sites.push(eastPortalGrade, haitianWaterGrade, ...landscapeGrades, baichengGrade(coastDistance), ...islandBeachGrades(coastDistance), {
+  sites.push(eastPortalGrade, ...portWaterGrades, ...landscapeGrades, baichengGrade(coastDistance), ...islandBeachGrades(coastDistance), {
     bounds: xiagangGradeBounds,
     grade: (x, z, h) => portalTerrain(railEnds[0],x,z,xiagangGrade(x,z,h,baseHeight,coastDistance)),
   });

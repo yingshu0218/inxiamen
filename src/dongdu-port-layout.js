@@ -4,11 +4,11 @@ const outerBend = [-4750,-3397];
 const bulkStart = [-4376,-4711];
 const bulkCorner = [-4179,-5402];
 const sections = [
-  ['海天南段',[-5252,-2387],outerBend,138,'container',[105,245,490,548,790,845,1008]],
-  ['海天与象屿',outerBend,bulkStart,166,'container',[145,208,271,465,515,669,901,1112,1174,1260]],
-  ['石湖山散杂货',bulkStart,bulkCorner,130,'bulk',[181,293,494]],
-  ['国贸散杂货',[-4181,-5497],[-4027,-5989],112,'general',[117,306]],
-  ['现代码头',[-3786,-6718],[-3208,-7410],146,'roro',[]],
+  ['海天南段',[-5252,-2387],outerBend,138,'container',[188,301,440,664,711,809,961]],
+  ['海天与象屿',outerBend,bulkStart,166,'container',[13,159,187,221,265,460,595,638,681,964,1095,1205,1245,1301]],
+  ['石湖山散杂货',bulkStart,bulkCorner,130,'bulk',[24,156,190,221,267]],
+  ['国贸散杂货',[-4181,-5497],[-4027,-5989],112,'general',[46,303]],
+  ['现代码头',[-3786,-6718],[-3208,-7410],146,'roro',[276,420,457,491,550,618]],
 ];
 export const portSections = sections.map(([name,start,end,depth,type,cranes]) => {
   const length = Math.hypot(end[0]-start[0],end[1]-start[1]);
@@ -74,20 +74,50 @@ export const portViews = [
     x:-3486,z:-7070,focusHeight:10,fov:56,view:{x:-3920,z:-7220,y:212}},
 ];
 
-// Resolved display face of the north container berth. The published quay
-// depth is -12.2 to -14.5 m chart datum. This narrow render patch reconciles
-// the mixed land/sea DEM cells to the quay wall without changing the apron.
-const haitianSection = portSections[1];
-export const haitianWaterGrade = {
-  // Align with the parent DEM. Ending at -4110 removed the entire
-  // [-4125, -4100] cell but left its eastern 10 m without triangles.
-  bounds: [-4950,-4850,-4100,-4000],
-  grade(x,z,height) {
-    const {start,dx,dz}=haitianSection;
-    const ax=x-start[0], az=z-start[1];
-    const s=ax*dx+az*dz, r=-ax*dz+az*dx;
-    if (s<920 || s>haitianSection.length-9 || r>=1 || r<=-170) return height;
-    const edge=Math.min(1,(s-920)/30,(haitianSection.length-9-s)/25,(r+170)/45);
-    return height+Math.max(0,edge)*(Math.min(-10,height)-height);
-  },
-};
+// Keep station zero at the east end on the south-facing wharves. Inland is
+// always positive, exactly as at Dongdu. The survey is in local metres.
+export const bayQuays = [
+  ['海沧码头西段',[-10673,3919],[-12316,3552],
+    [109,136,165,194,222,267,315,658,833,861,971,1150,1180,1212,1244,1278]],
+  ['海沧码头东段',[-8470,4307],[-10108,4225],
+    [48,81,187,361,506,577,677,747,810,885,1024,1065,1096,1127,1158,1189,1375,1520]],
+].map(([name,start,end,cranes])=>{
+  const length=Math.hypot(end[0]-start[0],end[1]-start[1]);
+  const dx=(end[0]-start[0])/length,dz=(end[1]-start[1])/length;
+  const point=(u,v)=>[start[0]+dx*u-dz*v,start[1]+dz*u+dx*v];
+  return {name,start,end,length,dx,dz,point,depth:39,type:'container',cranes};
+});
+
+// Mix out the false land in the coarse coastal DEM on the water side of
+// each wall. The -10 m display channel at berth 16 also covers the approach.
+// All patch edges follow 25/50 m DEM cells. No change to inland grades.
+function waterGrade(bounds,sections) {
+  return {bounds,grade(x,z,height) {
+    for (const section of sections) {
+      const {start,dx,dz,length}=section;
+      const ax=x-start[0],az=z-start[1];
+      const u=ax*dx+az*dz,r=-ax*dz+az*dx;
+      if(u< -8 || u>length+8 || r< -170) continue;
+      if(r>=2) {
+        // On the western quay a run of 10 m DEM returns cuts through
+        // the seaward crane rail. Grade the hardstanding under the deck,
+        // blending back before the first mapped truck lane (r >= 40 m).
+        if(section===bayQuays[0] && r<36){
+          const fade=Math.max(0,Math.min(1,(u+8)/10,(length+8-u)/10,(36-r)/20));
+          height+=fade*(Math.min(height,3.05)-height);
+        }
+        continue;
+      }
+      const reach=section===portSections[1] && u>920 ? 170 : 69;
+      const weight=Math.max(0,Math.min(1,(u+8)/9,(length+8-u)/9,(r+reach)/22));
+      height+=weight*(Math.min(height,-10)-height);
+    }
+    return height;
+  }};
+}
+export const portWaterGrades=[
+  waterGrade([-5450,-6150,-3800,-2250],portSections.slice(0,4)),
+  waterGrade([-3950,-7550,-3050,-6550],portSections.slice(4)),
+  waterGrade([-12450,3400,-10550,4100],bayQuays.slice(0,1)),
+  waterGrade([-10250,4050,-8350,4500],bayQuays.slice(1)),
+];

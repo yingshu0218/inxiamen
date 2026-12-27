@@ -1,20 +1,23 @@
-import { Group, LOD } from 'three';
-import { MeshBatch, litSurface, prism, randomSource } from './scenery-mesh.js';
-import { rect, up } from './landmark-forms.js';
-import { pathTube } from './landmark-haicang.js';
-import { buildHaitian } from './coast/haitian.js';
-import { portSections } from './dongdu-port-layout.js';
+import {Group,LOD} from 'three';
+import {MeshBatch,prism} from './scenery-mesh.js';
+import {localFrame,rect,up} from './landmark-forms.js';
+import {pathTube} from './landmark-haicang.js';
+import {buildHaitian} from './coast/haitian.js';
+import {portSections,bayQuays} from './dongdu-port-layout.js';
+import {shipCrane,grabCrane} from './coast/port-cranes.js';
+import {paint,terminalYard} from './coast/port-yard.js';
+import {quaySlab} from './coast/terminal-surfaces.js';
+import {freight} from './coast/cargo.js';
 
-const boxColors=['#935d4e','#526f80','#a95b46','#758581','#426a74','#b1a083','#8d5548'];
-const steel='#bd634b', pale='#d0beb0', boom='#ac5544';
-
-function apron(batch,section,geo) {
+function apron(batch,section,geo,axis) {
   const {length,depth,point} = section;
-  const count = Math.ceil(length/23);
-  const spans=[-2,14,36,depth*.56,depth];
+  const count = Math.ceil(length/(depth<40?5:10));
+  const spans=[-2,4,10,18,28,35];
+  for(let r=47;r<depth-3;r+=12)spans.push(r);
+  spans.push(depth);
   const heights=Array.from({length:count+1},(_,i)=>spans.map(r=>{
     const pos=point(length*i/count,r);
-    return Math.max(3.6,geo.roadTerrainAt(...pos)+.58,geo.heightAt(...pos)+.58);
+    return Math.max(3.72,geo.roadTerrainAt(...pos)+.8,geo.heightAt(...pos)+.8);
   }));
   const vertex=(i,j)=>up(point(length*i/count,spans[j]),heights[i][j]);
   for(let i=0;i<count;i++){
@@ -22,11 +25,30 @@ function apron(batch,section,geo) {
     batch.face([a,[a[0],-1.2,a[2]],[b[0],-1.2,b[2]],b],'#646d6a');
     for(let j=0;j<spans.length-1;j++){
       const c=vertex(i,j),d=vertex(i+1,j),e=vertex(i+1,j+1),f=vertex(i,j+1);
-      const tint=j===0?'#aba89b':j===1?'#a09b8f':'#99968b';
-      batch.top([c,d,e],tint); batch.top([c,e,f],tint);
+      const tint=spans[j]<4?'#b4ad9d':spans[j]<35?'#99978e':'#9f9d91';
+      const uv=(m,n)=>[length*m/count,spans[n]];
+      const u=uv(i,j),v=uv(i+1,j),w=uv(i+1,j+1),x=uv(i,j+1);
+      batch.top([c,d,e],tint,quaySlab,0,[u,v,w]);
+      batch.top([c,e,f],tint,quaySlab,0,[u,w,x]);
+    }
+    for(const k of [0,count])if(i===(k?count-1:0)){
+      for(let j=0;j<spans.length-1;j++){
+        const p=vertex(k,j),q=vertex(k,j+1);
+        const side=[p,[p[0],-1.2,p[2]],[q[0],-1.2,q[2]],q];
+        batch.face(k?side:side.reverse(),'#74776e');
+      }
     }
   }
-  return (s,r)=>{
+  // Buildings and cranes follow the true straight rail axis. Convert their
+  // station to the mitred surface before looking up the exact triangle.
+  const skew=s=>{
+    const [x,z]=point(s,1);
+    return (x-section.start[0])*section.dx+(z-section.start[1])*section.dz-s;
+  };
+  const left=skew(0),right=skew(length);
+  return (along,r)=>{
+    if(r>depth)return geo.roadTerrainAt(...axis(along,r))+.15;
+    const s=(along-left*r)*length/(length+(right-left)*r);
     const u=Math.min(count-.00001,Math.max(0,s*count/length)),i=Math.floor(u),t=u-i;
     let j=0;
     while(j<spans.length-2 && r>spans[j+1]) j++;
@@ -36,40 +58,8 @@ function apron(batch,section,geo) {
   };
 }
 
-function quayCrane(batch,section,s,y,raised,modern,obstacles){
-  const {point}=section;
-  const elevation=h=>y+h*(modern?75/62:1);
-  const p=(u,r,h)=>up(point(s+u,r),elevation(h));
-  const tube=(a,b,radius,tint)=>pathTube(batch,[p(...a),p(...b)],radius,tint,4);
-  const block=(r,h,w,d,height,tint)=>prism(batch,rect(point,s,r,w,d),elevation(h),elevation(h+height),tint,tint);
-  const tipR=raised?-18:-48,tipH=raised?79:39;
-  for(const u of [-8.6,8.6]){
-    for(const r of [4,28]) tube([u,r,-.8],[u*.74,r,36],1.45,steel);
-    tube([u,4,15],[u,28,15],1.25,steel);
-    tube([u*.74,4,36],[u*.45,8,62],1.3,steel);
-    tube([u*.45,8,62],[u*.74,29,37],1.1,steel);
-    tube([u*.39,8,62],[u*.39,tipR,tipH],.49,pale);
-    tube([u*.39,8,62],[u*.39,43,37],.54,pale);
-    tube([u*.39,4,36],[u*.39,tipR,tipH],1.12,boom);
-    tube([u*.39,4,39.2],[u*.39,tipR,tipH+2.2],.67,steel);
-    for(let truss=0;truss<6;truss++){
-      const a=truss/6,b=(truss+1)/6;
-      tube([u*.39,4+(tipR-4)*a,36+(tipH-36)*a],[u*.39,4+(tipR-4)*b,39.2+(tipH-37)*b],.36,pale);
-    }
-  }
-  for(const r of [4,28]) tube([-8,r,16],[8,r,16],1.4,steel);
-  tube([-4,8,62],[4,8,62],1.2,steel);
-  block(23,35,7.8,42,2.8,steel);
-  block(31,37.8,10,12,4.7,'#d6c8b5');
-  if(!raised){
-    tube([0,-21,36],[0,-21,23],.4,'#515654');
-    block(-21,22,9.8,2.7,1.1,'#ad834f');
-  }
-  obstacles.add(rect(point,s,16,17,25),y+38);
-}
-
-function ship(batch,section,s,length,width,bulk=false){
-  const p=(u,v)=>section.point(s+u,-width*.5-4.2+v);
+function ship({batch,detail,point},s,length,width,bulk=false){
+  const p=(u,v)=>point(s+u,-width*.5-4.2+v);
   const hull=[[-.49,-.35],[-.42,-.5],[.34,-.5],[.45,-.32],[.5,0],[.44,.34],[.34,.5],[-.42,.5],[-.49,.32]];
   const ring=hull.map(([u,v])=>p(u*length,v*width));
   prism(batch,ring,-1.4,2.1,'#854c3d',null);
@@ -77,44 +67,33 @@ function ship(batch,section,s,length,width,bulk=false){
   prism(batch,rect(p,-length*.34,0,15,width*.82),9.2,20,'#c7c4ad','#a9b0a5');
   prism(batch,rect(p,-length*.34,0,18,width*.86),20,22.3,'#65838b','#dfd6bf');
   prism(batch,rect(p,-length*.435,0,6,6.7),9.2,22.8,'#965d50','#4a5350');
-  for(let u=-length*.21,k=0;u<length*.35;u+=15,k++){
-    if(bulk)prism(batch,rect(p,u,0,12,width*.75),9.3,10.3,'#666860','#7a7970');
-    else for(const [i,v] of [-.28,0,.28].entries()){
-      const c=boxColors[(k*3+i)%boxColors.length];
-      prism(batch,rect(p,u,v*width,13,width*.25),9.2,15+((i+k)%3)*2.6,c,c);
+  for(const side of [-1,1]){
+    const stripe=rect(p,-length*.34,side*width*.414,14,.2);
+    for(let n=0;n<3;n++){
+      prism(detail,stripe,12+n*2.8,12.9+n*2.8,'#556c70','#91a2a5');
+    }
+    prism(detail,rect(p,-length*.426,side*width*.32,Math.min(5.6,length*.17-16),1.8),10,12,'#bf603c','#e5964f');
+  }
+  const mast=(u,h,y)=>{
+    pathTube(detail,[up(p(u,0),y),up(p(u,0),y+h)],.29,'#d4d4c8',5);
+    pathTube(detail,[up(p(u,-3.3),y+h-2),up(p(u,3.3),y+h-2)],.27,'#dbdacf',4);
+  };
+  mast(-length*.34,8,22.3);
+  mast(length*.43,6,9.2);
+  const rows=Math.floor((width-4)/2.45), lanes=3*Math.floor(rows/3);
+  for(let u=-length*.26+6.5,k=0;u<length*.34-5;u+=13.12,k++){
+    if(bulk){
+      prism(batch,rect(p,u,0,12,width*.75),9.2,10.4,'#565a55','#998e7d');
+      prism(detail,rect(p,u,0,11.1,width*.72),10.4,10.65,'#776f5f',k%3?'#5a5750':'#918774');
+    }else for(let j=0;j<lanes;j+=3){
+      const v=(j+1.5-lanes/2)*2.45;
+      freight(batch,rect(p,u,v,12.2,7.35),9.2,3,2+(k+j*3)%3,paint[(k*4+j)%paint.length]);
     }
   }
 }
 
-function containerYard(batch,section,height,random){
-  const {length,depth,point}=section;
-  for(let bank=20;bank<length-35;bank+=108){
-    const last=Math.min(bank+88,length-10);
-    for(let r=48;r<depth-6;r+=14.2){
-      for(let s=bank+10;s<last-9;s+=21.5){
-        if(random()<.21)continue;
-        const tint=boxColors[Math.floor(random()*boxColors.length)],base=height(s,r);
-        // Contiguous stacks share their outer shell; cross aisles remain open.
-        prism(batch,rect(point,s,r,19.9,9.5),base-1,base+2.58*(1+Math.floor(random()*4)),tint,tint,litSurface.railRoof,0,0,litSurface.railRoof);
-      }
-    }
-  }
-}
-
-function yardGantry(batch,section,s,r,y){
-  const {point}=section;
-  const p=(u,v,h)=>up(point(s+u,r+v),y+h);
-  const girder=(a,b,radius)=>pathTube(batch,[p(...a),p(...b)],radius,'#bd795d',4);
-  for(const v of [-10.8,10.8]){
-    for(const u of [-4.7,4.7])girder([u,v,.3],[u*.79,v,18.3],.82);
-    girder([-4.7,v,3.4],[4.7,v,3.4],.82);
-  }
-  for(const u of [-3.8,3.8])girder([u,-12.8,18.3],[u,12.8,18.3],1.25);
-  prism(batch,rect(point,s,r+8.8,8.4,3.7),y+18,y+20.7,'#cbc6aa','#b8b4a2');
-}
-
-function vehicleCarrier(batch,section,s){
-  const p=(u,v)=>section.point(s+u,v-20.5);
+function vehicleCarrier({batch,point,height},s){
+  const p=(u,v)=>point(s+u,v-20.5);
   const ring=[[-89,-9],[-83,-15],[56,-15],[77,-12],[92,-2],[91,3],[72,13],[55,15],[-83,15],[-89,10]]
     .map(([u,v])=>p(u,v));
   prism(batch,ring,-1,4,'#89594b',null);
@@ -133,84 +112,43 @@ function vehicleCarrier(batch,section,s){
     prism(batch,rail,16.1,16.7,'#b0bbb9',null);
   }
   // A representative stern-quarter ramp lands on the apron rather than the water.
-  batch.top([up(p(-86,11),8.1),up(p(-76,14),8.1),up(p(-86,30),4.2),
-    up(p(-96,29),4.2)],'#867c60');
+  batch.top([up(p(-86,11),8.1),up(p(-76,14),8.1),up(p(-86,30),height(s-86,9.5)+.13),
+    up(p(-96,29),height(s-96,8.5)+.13)],'#867c60');
 }
 
-function bulkHandler(batch,point,s,y){
-  const p=(r,h)=>up(point(s,r),y+h);
-  prism(batch,rect(point,s,13,10,10),y-.7,y+11,'#646964','#73756b');
-  prism(batch,rect(point,s,13,13,8),y+11,y+17,'#ad9278','#aba494');
-  pathTube(batch,[p(19,19),p(10,35),p(-17,26)],1.05,'#8e7462',5);
-  pathTube(batch,[p(10,16),p(-17,26)],1.8,'#91816e',4);
-  pathTube(batch,[p(-17,26),p(-17,13)],.43,'#575d58',4);
-}
-
-function backland(batch,detail,section,height,random,obstacles) {
-  const {point,length,depth,type}=section;
-  if(type==='container'){containerYard(batch,section,height,random);return;}
-  if(type==='bulk'){
-    for(let s=52;s<length-40;s+=92){
-      for(const r of [51,96]){
-        const y=height(s,r),tint=random()>.48?'#686862':'#777364';
-        prism(batch,rect(point,s,r,65+random()*14,31),y-1.2,y+.4,tint,tint,0,0,6+random()*4);
-      }
-    }
-  }else{
-    const sheds=type==='roro' ? [length*.62,length*.83] : [length*.28,length*.65];
-    for(const s of sheds){
-      const r=depth-25,y=height(s,r),ring=rect(point,s,r,type==='roro'?104:78,35);
-      prism(batch,ring,y-2,y+10.8,'#a8ada3',type==='roro'?'#96a9b0':'#889697',0,0,2.8,litSurface.railRoof);
-      obstacles.add(ring,y+13.6);
-    }
-    if(type==='roro')for(let bank=25;bank<length-52;bank+=85){
-      for(let r=39;r<100;r+=10){
-        for(let n=0;n<9;n++){
-          if(random()<.2)continue;
-          const s=bank+n*7.3,base=height(s,r);
-          const color=random()>.18?'#d1d3c8':'#747f83';
-          prism(detail,rect(point,s,r,2.1,4.6),base-.3,base+1.4,color,color);
-        }
-      }
-    }
-  }
-}
+// Representative berthing states. The last part of the Xiangyu quay is
+// exclusively reserved for the animated arrival/departure at berth 16.
+const vessels=[
+  [[735,198,28]],
+  [[193,252,32],[620,182,29]],
+  [[195,191,30,true],[428,211,31,true]],
+  [[67,108,20,true]],
+  [],
+  [[208,287,40],[1206,228,33]],
+  [[1107,232,35]],
+];
 
 export function buildDongduPort(parent,geo,material,lamps,obstacles){
-  for(const [index,section] of portSections.entries()){
-    const batch=new MeshBatch(),detail=new MeshBatch(),{length,point,cranes,type}=section;
-    const height=apron(batch,section,geo),random=randomSource(7961+index);
-    backland(batch,detail,section,height,random,obstacles);
+  for(const [index,section] of [...portSections,...bayQuays].entries()){
+    const {length,cranes,type,start,dx,dz}=section;
+    const batch=new MeshBatch(),detail=new MeshBatch();
+    const point=localFrame(start,Math.atan2(dz,dx));
+    const height=apron(batch,section,geo,point);
+    const site={batch,detail,point,height,index,bay:index>=portSections.length,lamps,obstacles};
+    if(index===0)buildHaitian(batch,detail,geo,obstacles);
+    terminalYard(site);
+    for(const vessel of vessels[index])ship(site,...vessel);
+    if(type==='roro')vehicleCarrier(site,203);
     for(const [i,s] of cranes.entries()){
-      if(type==='container')quayCrane(batch,section,s,height(s,14),i%4===0,index===1 && (i===3 || i===4),obstacles);
-      else bulkHandler(batch,point,s,height(s,13));
+      const working=vessels[index].some(([u,l])=>s>u-l*.27 && s<u+l*.35);
+      if(type==='container')shipCrane(site,s,!working,site.bay || index===1 && i>4,index===1 && s===1095);
+      else grabCrane(site,s,!working);
     }
-    if(type==='container')for(let i=0;i<6+2*index;i++){
-      const s=length*(i+.55)/(6+2*index),r=53+28*(i%3);
-      yardGantry(batch,section,s,r,height(s,r));
-    }
-    if(type==='roro')vehicleCarrier(batch,section,length*.48);
-    if(index===0){
-      buildHaitian(batch,detail,geo,obstacles,section,boxColors);
-      ship(batch,section,550,158,24);
-    }
-    if(index===1)ship(batch,section,550,209,31);
-    if(type==='bulk')ship(batch,section,230,176,28,true);
-    // Broken traffic strips on the tractor lane stop at the transverse aisles.
-    for(let s=18;s<length-22;s+=24){
-      const a=point(s,35),b=point(s+9,35),c=point(s+9,35.36),d=point(s,35.36);
-      detail.top([up(a,height(s,35)+.10),up(b,height(s+9,35)+.10),
-        up(c,height(s+9,35.36)+.10),up(d,height(s,35.36)+.10)],'#d2cab3');
-    }
-    for(let s=23;s<length-10;s+=27){
+    for(let s=15;s<length-10;s+=23){
       const y=height(s,0);
-      prism(detail,rect(point,s,-2.7,2.8,1.65),.6,y-.25,'#414b48','#515852');
-    }
-    for(let s=55;s<length-15;s+=160){
-      const r=section.depth-5,y=height(s,r),p=point(s,r);
-      pathTube(detail,[up(p,y),up(p,y+20)],.44,'#848782',5);
-      prism(detail,rect(point,s,r,3.8,2.6),y+19.8,y+20.7,'#a4a698','#abab9d');
-      lamps.add(p[0],y+19.6,p[1],'#f4d8ae',2.1);
+      prism(detail,rect(point,s,-2.55,2.8,1.37),.52,y-.33,'#394545','#535953');
+      const x=s+3;
+      prism(detail,rect(point,x,-.4,1.24,.9),height(x,-.4)-.18,height(x,-.4)+.86,'#393d3d','#d7a544');
     }
     const body=batch.finish(parent,material,section.name);
     body.receiveShadow=true;

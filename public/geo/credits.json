@@ -249,6 +249,13 @@
       "tile": "N24 E118, GLO-30, EGM2008",
       "imagery": "Contains modified Copernicus Sentinel data (2026-11-10), S2A_50RPN_20261110_0_L2A.",
       "edits": "仅用约30米雷达表面模型的局部相对起伏校正山坡。海面为游戏参考面，沙坡、花岗岩岸肩为近似地貌。"
+    },
+    {
+      "layer": "东渡港区五段码头、象屿物流区、海沧港综保区北片和海沧南岸两段集装箱码头",
+      "credit": "Esri World Imagery · Vantor，© OpenStreetMap contributors，OpenFreeMap，OpenMapTiles",
+      "source": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0",
+      "imagery": "LG04，5270018、5270304，2025-03-20，东渡、象屿和海沧东端。LG05，5270090，2025-09-16，海沧其余部分。",
+      "edits": "按影像核对岸线、堆场分区和仓库朝向。岸桥和仓库高度、堆存数量、设备位置及靠泊状态为模拟。海面以下的地形过渡仅用于显示。原始影像不随项目分发。"
     }
   ]
 }
