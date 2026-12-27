@@ -86,7 +86,7 @@ def update(args):
     fronts = read(tools / "data/residential-links.json")["fronts"]
     active = ground["revised_fronts"](fronts)
     protected = s.union_all([ground["doorstep"](f)[1] for f in active]).buffer(.12)
-    withdrawn = ground["retired_alley_fronts"]()
+    withdrawn = ground["retired_survey_fronts"]()
     retired = s.union_all([ground["doorstep"](f)[2] for f in fronts if f[0] in withdrawn])
     retired = retired.buffer(.08).difference(protected)
     surface = changed_surfaces(args.before, args.after).buffer(.04)

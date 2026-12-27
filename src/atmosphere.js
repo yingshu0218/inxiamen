@@ -365,7 +365,14 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       vec2 quayStart=vec2(-5923.,2195.), quaySpan=vec2(918.,1255.);
       float alongQuay=clamp(dot(p-quayStart,quaySpan)/dot(quaySpan,quaySpan),0.,1.);
       float berthWater=1.-smoothstep(65.,222.,length(p-quayStart-alongQuay*quaySpan));
-      sheltered=max(sheltered,.94*berthWater);
+      // Waves lose energy past the tip of the container terminal. Keep
+      // the strait outside the entrance exposed to the regular swell.
+      vec2 basin=p-vec2(-5164.,-2173.);
+      float station=dot(basin,vec2(.806,-.592));
+      float inside=smoothstep(-35.,170.,station)*(1.-smoothstep(1140.,1260.,station));
+      float span=abs(dot(basin,vec2(.592,.806)));
+      float moorings=inside*(1.-smoothstep(122.,197.,span));
+      sheltered=max(sheltered,max(.94*berthWater,.96*moorings));
       #ifdef COASTAL_WATER
       // Resolve the shore material against colour from the water beneath it.
       // At altitude a 0.5 m sand lip and the sea can share a depth code. Only

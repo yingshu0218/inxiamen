@@ -2,6 +2,7 @@ import { Group, LOD } from 'three';
 import { MeshBatch, litSurface, prism, randomSource } from './scenery-mesh.js';
 import { rect, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
+import { buildHaitian } from './coast/haitian.js';
 import { portSections } from './dongdu-port-layout.js';
 
 const boxColors=['#935d4e','#526f80','#a95b46','#758581','#426a74','#b1a083','#8d5548'];
@@ -189,7 +190,10 @@ export function buildDongduPort(parent,geo,material,lamps,obstacles){
       yardGantry(batch,section,s,r,height(s,r));
     }
     if(type==='roro')vehicleCarrier(batch,section,length*.48);
-    if(index===0)ship(batch,section,550,158,24);
+    if(index===0){
+      buildHaitian(batch,detail,geo,obstacles,section,boxColors);
+      ship(batch,section,550,158,24);
+    }
     if(index===1)ship(batch,section,550,209,31);
     if(type==='bulk')ship(batch,section,230,176,28,true);
     // Broken traffic strips on the tractor lane stop at the transverse aisles.

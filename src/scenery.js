@@ -8,6 +8,7 @@ import { addGroves } from './scenery-groves.js';
 import { bridgeCorridors } from './scenery-streets.js';
 import { createStreetProvider, readStreetManifest } from './streaming/streets.js';
 import { createSpatialStream } from './streaming/scheduler.js';
+import { portTreeGap } from './coast/haitian.js';
 import { createExpoProvider } from './parks/expo/stream.js';
 import { updateLandmarkDetail, releaseLandmarkDetail } from './landmark-detail.js';
 import { islandForeshore } from './gulangyu-neighborhoods.js';
@@ -118,7 +119,8 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   islandForeshore(shoreline, islandCover, geo, obstacles);
   const rocks = shoreline.finish(group, material, '鼓浪屿岸礁');
   if (rocks) rocks.castShadow = rocks.receiveShadow = true;
-  const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) || approachVegetationBlocked(x,z,padding);
+  const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) ||
+    approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding);
   context.groveMaterial = addGroves(group, geo, new Int16Array(trees), islandCover, new Int16Array(bankTrees), atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked);
   context.vegetationBlocked = vegetationBlocked;
   if(bakeCourts)await bakeCourts(context,cityProvider.tiles);

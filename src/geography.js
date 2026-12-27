@@ -75,7 +75,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     ground,
     coastSource, terrainMasks,
     nightMap,
-    islandGround, relief, reliefBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround,
+    islandGround, relief, reliefBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround, coastalLots,
   ] = await Promise.all([
     boundsRequest,
     boundsRequest.then((m) => resource(m.gulangyuDetail.file, 'arrayBuffer')),
@@ -97,6 +97,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     textureLoader.loadAsync('/scenery/hubin-ground.webp'),
     textureLoader.loadAsync('/scenery/wucun-ground.webp'),
     textureLoader.loadAsync('/scenery/bridge-court-ground.webp'),
+    textureLoader.loadAsync('/geo/coast-lots.webp'),
   ]);
   const { xmin, xmax, zmin, zmax, width, height } = bounds;
   const samples = new Int16Array(terrainBuffer),
@@ -173,9 +174,15 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
   const reliefStep = (relief.xmax - relief.xmin) / (relief.width - 1);
   const islandDisplay = Float32Array.from(terrainPatch, (y, i) => {
     y *= relief.metresPerUnit;
-    if (y <= -5 || y >= .88) return Math.max(-12, y);
+    if (y >= .88) return y;
     const x = relief.xmin + (i % relief.width) * reliefStep;
     const z = relief.zmin + Math.floor(i / relief.width) * reliefStep;
+    // The 25 m DEM includes deep soundings under the lips of the Haitian
+    // quays. Back the surveyed edge by one cell diagonal. The distance
+    // texture still clips off the wet side, including the open fairway.
+    if (x >= -5500 && x <= -4125 && z >= -3000 && z <= -1875
+        && coastDistance(x,z) > -39) return .88;
+    if (y <= -5) return Math.max(-12, y);
     return waterAt(x, z) ? y : .88;
   });
   const outerRendered = elevationField(bounds, outerDisplay);
@@ -194,8 +201,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
   ground.colorSpace = THREE.SRGBColorSpace;
   ground.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   nightMap.anisotropy = islandGround.anisotropy = terrainMasks.anisotropy = urbanSurface.anisotropy = ground.anisotropy;
-  bridgeCourtGround.colorSpace = hubinGround.colorSpace = wucunGround.colorSpace = THREE.SRGBColorSpace;
-  bridgeCourtGround.anisotropy = hubinGround.anisotropy = wucunGround.anisotropy = ground.anisotropy;
+  coastalLots.colorSpace = bridgeCourtGround.colorSpace = hubinGround.colorSpace = wucunGround.colorSpace = THREE.SRGBColorSpace;
+  coastalLots.anisotropy = bridgeCourtGround.anisotropy = hubinGround.anisotropy = wucunGround.anisotropy = ground.anisotropy;
   const coverTexture = new THREE.DataTexture(cover, width, height, THREE.RedFormat);
   coverTexture.needsUpdate = true;
   // The emissive branch is not sampled in daylight. Reuse an existing
@@ -213,6 +220,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     shader.uniforms.gHubinBounds={value:new THREE.Vector4(hx,hz,he-hx,hs-hz)};
     shader.uniforms.gWucun={value:wucunGround};
     shader.uniforms.gBridgeCourts={value:bridgeCourtGround};
+    shader.uniforms.gCoastalLots={value:coastalLots};
     const [wx,wz,we,ws]=wucun.groundBounds;
     shader.uniforms.gWucunBounds={value:new THREE.Vector4(wx,wz,we-wx,ws-wz)};
     shader.uniforms.gUrbanBounds={value:urbanBounds};
@@ -260,7 +268,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         varying float vNativeShore;
       #endif
       uniform sampler2D gHubin; uniform vec4 gHubinBounds; uniform vec4 gTidalSite;
-      uniform sampler2D gBridgeCourts; uniform sampler2D gWucun; uniform vec4 gWucunBounds;
+      uniform sampler2D gCoastalLots; uniform sampler2D gBridgeCourts; uniform sampler2D gWucun; uniform vec4 gWucunBounds;
       uniform sampler2D gUrbanSurface;uniform vec4 gUrbanBounds; uniform float gNight; uniform sampler2D gNightMap; uniform sampler2D gIsland; uniform vec4 gIslandBounds;
       ${terrainMaskUniforms}
       ${parkGroundUniforms}
@@ -334,6 +342,26 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         vec3 woods=mix(vec3(.024,.058,.032),vec3(.092,.142,.069),.63*thicket+.37*grain);
         vec3 lawn=mix(vec3(.077,.132,.051),vec3(.143,.208,.083),.58*thicket+.42*grain);
         vec3 planting=mix(lawn,woods,smoothstep(.68,.91,urban.r));
+        // A single Sentinel texel spans about 9.3 m. Below that footprint,
+        // use it to choose a material instead of magnifying old roof pixels
+        // and their shadows. Leave the mapped shore, water and woods alone.
+        float resolve=1.-smoothstep(3.,11.,footprint);
+        float margin=min(min(cityUV.x,cityUV.y),min(1.-cityUV.x,1.-cityUV.y));
+        float inland=smoothstep(14.,50.,coastMetres)*smoothstep(.0,.016,margin);
+        if(!lakeDistrict && inland>0. && resolve>0. && kind<1.5 && urban.g<.12){
+          vec3 optical=diffuseColor.rgb;
+          float foliage=smoothstep(1.08,1.38,(optical.g+.016)/(optical.r+.016));
+          float unpaved=smoothstep(.095,.31,(optical.r-optical.b)/(.105+optical.r));
+          float aggregate=grain*.36+thicket*.64;
+          vec3 base=mix(vec3(.128,.132,.123),vec3(.218,.211,.19),aggregate);
+          vec3 soil=mix(vec3(.182,.148,.101),vec3(.302,.243,.178),aggregate);
+          base=mix(base,soil,.83*unpaved);
+          base=mix(base,mix(lawn,woods,.66),foliage);
+          // Bound the remaining large-scale variation even in the bright
+          // sandy/white parts of the source mosaic with no mapped plots.
+          vec3 tint=clamp(optical,base*.72,base*1.25);
+          diffuseColor.rgb=mix(optical,mix(base,tint,.36),resolve*inland);
+        }
         diffuseColor.rgb=mix(diffuseColor.rgb,planting,.92*green);
         float block=smoothstep(.045,.65,urban.b)*(1.-.94*green);
         float plant=smoothstep(1.09,1.42,(diffuseColor.g+.026)/(diffuseColor.r+.026));
@@ -344,6 +372,20 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       }
       vec2 maskDx=dFdx(gXZ)*vec2(1.,-1.);
       vec2 maskDy=dFdy(gXZ)*vec2(1.,-1.);
+      // Metre-scale surveys share one texture binding. Sample in ground
+      // coordinates so the masks stay put across terrain and city LODs.
+      bool eastLots=gXZ.x>0.;
+      vec2 lotOffset=gXZ-(eastLots?vec2(5000.,-4900.):vec2(-5540.,-3080.));
+      vec2 lotSize=eastLots?vec2(2048.,1536.):vec2(1536.,1280.);
+      if(!lakeDistrict && all(greaterThan(lotOffset,vec2(0.))) && all(lessThan(lotOffset,lotSize))){
+        vec2 texels=vec2(2048.,2816.);
+        vec2 uv=(lotOffset+vec2(0.,eastLots?0.:1536.))/texels;
+        vec4 lot=textureGrad(gCoastalLots,vec2(uv.x,1.-uv.y),maskDx/texels,maskDy/texels);
+        float fine=(1.-smoothstep(.38,1.65,footprint))*(geoNoise(gXZ*.87)-.5);
+        float mottling=(thicket-.5)*.16+(grain-.5)*.34+fine*.31;
+        float details=1.-smoothstep(12.,44.,footprint);
+        diffuseColor.rgb=mix(diffuseColor.rgb,lot.rgb*(1.+mottling),lot.a*details);
+      }
       ${parkGroundFragment}
       #ifdef EXPO_NATIVE_COAST
         if(vNativeShore>.5 && gXZ.x > -5340. && gXZ.y < -10240. && gElevation < 1.6){

@@ -1,3 +1,4 @@
+import { coastalGroves } from './coast/groves.js';
 import { replacesLaneCanopy } from './gulangyu-lane-edges.js';
 import { wetlandPlantingGap, hubianPlantingGap } from './parks/east/layout.js';
 import { sportsReserved } from './sports/index.js';
@@ -33,6 +34,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
   }
   const patch=geo.bounds.gulangyuDetail;
   const cityTrees=hubin.groves.flatMap(([x,z,h],i)=>[x,z,(i%4)*256+Math.round(h*8)]);
+  cityTrees.push(...coastalGroves());
   const planted=hubinTrees.filter(tree=>!tree[3]).flatMap(([x,z,scale],i)=>[x,z,(i%4)*256+Math.round(scale*53)]);
   for (const locations of [packed,islandCover,bankTrees,cityTrees,planted]) for (let i = 0; i < locations.length; i += 3) {
     const x = locations[i],

@@ -166,7 +166,8 @@ def audit(args):
     # Follow only exact ground rings. Require every successor, or an explicit
     # withdrawal, and also check that the earlier clip is gone from all tiers.
     alley_reviews = {(0, outline(rings)): (rings, parts)
-                     for _, rings, _, parts in load(ROOT / "src/island-alley-reviews.json")}
+                     for name in ("alley", "coast")
+                     for _, rings, _, parts in load(ROOT / f"src/island-{name}-reviews.json")}
     retirement_keys, survey_shapes, retained_shapes = set(), set(), set()
     sources = {}
     for f, source in documents.items():

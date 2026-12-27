@@ -140,15 +140,19 @@ def footprint_digest(homes, ids):
     return h.hexdigest()
 
 
-def retired_alley_fronts():
-    # A surveyed opening may only disappear with its entire inferred house.
-    # Match the specific alley review, not a spatial catchment or new index.
+def retired_survey_fronts():
+    # A door can disappear only with its original ground ring. Case numbers
+    # are local to each survey and are independent of the latest export order.
     rows = read(ROOT/'tools/data/residential-retired-fronts.json')
-    removed = {case for case, _, use, parts in read(ROOT/'src/island-alley-reviews.json')
+    removed = {(site, case) for site in ('alley', 'coast')
+               for case, _, use, parts in read(ROOT/f'src/island-{site}-reviews.json')
                if use == 1 and not parts}
-    fronts = {r['front']:r['alley'] for r in rows}
+    fronts = {}
+    for row in rows:
+        site, = set(row) - {'front'}
+        fronts[row['front']] = (site, row[site])
     if len(fronts) != len(rows) or not set(fronts.values()) <= removed:
-        raise ValueError('Unverified retirement in alley survey')
+        raise ValueError('Unverified frontage retirement')
     return fronts
 
 
@@ -156,7 +160,7 @@ def revised_fronts(fronts):
     # The source file uses immutable survey IDs. Dongdu's 8846 was an
     # inferred building over both carriageways. At the curved building, keep
     # the curb link and centre of 1063 on the shorter wall.
-    withdrawn = retired_alley_fronts()
+    withdrawn = retired_survey_fronts()
     result = []
     for row in fronts:
         # 6566 was the inferred residence beneath Guomao's north wing.
