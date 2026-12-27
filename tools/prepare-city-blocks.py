@@ -129,9 +129,20 @@ def bake(args):
         ):
             return None
         for j in tree.query(q.buffer(tolerance+.02)):
-            newer = accepted[level].get(j)
-            if newer is not None and q.intersection(newer).area > p.intersection(safe_footprints[j]).area + .06:
-                return None
+            if i == j:
+                continue
+            # Compare against each neighbour as it will be drawn, including
+            # unmodified walls. Even a very small new intersection can seal
+            # a mapped corner. Allow the existing area tolerance only where
+            # the source footprints already overlap (e.g. tower and podium).
+            neighbour = accepted[level].get(j, safe_footprints[j])
+            if not q.intersects(neighbour):
+                continue
+            after = q.intersection(neighbour).area
+            if after > 1e-7:
+                before = p.intersection(safe_footprints[j]).area
+                if before <= 1e-7 or after > before + .06:
+                    return None
         accepted[level][i] = q
         return q
 

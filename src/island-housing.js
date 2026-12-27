@@ -2,6 +2,7 @@ import adjustments from './island-housing-adjustments.json' with {type:'json'};
 import roadside from './island-road-reviews.json' with {type:'json'};
 import images from './island-image-reviews.json' with {type:'json'};
 import sites from './island-site-reviews.json' with {type:'json'};
+import neighbours from './island-neighbour-reviews.json' with {type:'json'};
 
 // Matched after the individual block surveys. The whole ground ring, holes
 // and use must agree. This also leaves upper floors and neighbouring lots
@@ -16,7 +17,7 @@ for(const [rings,use,parts] of adjustments) {
 // Inspect the surveyed pieces after the earlier housing edits. A site id is
 // for review only. The geometry (including any courtyards) is the stable key.
 const edges=new Map(), firstX=new Set();
-for(const [,rings,use,parts] of [...roadside,...sites,...images]){
+for(const [,rings,use,parts] of [...roadside,...sites,...images,...neighbours]){
   firstX.add(rings[0][0][0]);
   const shape=key(rings,use);
   if(edges.has(shape))throw new Error('重复登记核对轮廓');

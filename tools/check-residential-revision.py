@@ -38,7 +38,8 @@ def verified_frontages(config, old, new):
     }
     # Resolve the next set of exact, post-survey rings as well. These changes
     # keep the two original frontage segments on the revised street wall.
-    for file in ['island-road-reviews', 'island-site-reviews', 'island-image-reviews']:
+    for file in ['island-road-reviews', 'island-site-reviews', 'island-image-reviews',
+                 'island-neighbour-reviews']:
         for _, rings, use, parts in read(root / ('src/' + file + '.json')):
             if use != 1:
                 continue
@@ -48,7 +49,7 @@ def verified_frontages(config, old, new):
                 if prior == [source]:
                     changes[key] = images
             changes[source] = images
-    for i, name in [(8846, 'Dongdu'), (6566, 'Guomao')]:
+    for i, name in [(8846, 'Dongdu'), (6566, 'Guomao'), (242, 'Gaoqi Dao')]:
         retired = old[i].normalize().wkb
         if changes.get(retired) != [] or retired in by_shape:
             raise ValueError(f'Unverified {name} retirement')

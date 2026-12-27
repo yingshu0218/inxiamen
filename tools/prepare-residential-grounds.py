@@ -147,7 +147,8 @@ def revised_fronts(fronts):
     result = []
     for row in fronts:
         # 6566 was the inferred residence beneath Guomao's north wing.
-        if row[0] in (8846, 6566):
+        # 242 was on the driveway and planted strip north of the Gaoqi Dao roof.
+        if row[0] in (8846, 6566, 242):
             continue
         if row[0] == 1063:
             row = [1063, [-3048.53, -5868.39], [-3047.47, -5872.11], *row[3:]]

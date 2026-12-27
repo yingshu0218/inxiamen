@@ -71,7 +71,9 @@ def audit(args):
     authored = [shape(b["rings"]) for b in models if b["height"] >= b["terrain"]+2.4]
     # The road survey comes after the housing profiles. Require the complete
     # new frontage and test its residential attributes below, just as before.
-    trims = {key(old): parts for _, old, use, parts in read(ROOT / "src/island-road-reviews.json")
+    trims = {key(old): parts
+             for name in ("road", "neighbour")
+             for _, old, use, parts in read(ROOT / f"src/island-{name}-reviews.json")
              if use == 1 and parts}
     # Vantor LG04, 2025-03-20. The former w403664738 footprint is parking.
     # Require this exact survey removal and verify the site is actually clear.
@@ -99,7 +101,16 @@ def audit(args):
             assert abs(hits[0]["height"]-hits[0]["terrain"]-tower["h"]) < .05, tower["id"]
             tower_hits[tower["id"]] += 1
             continue
-        baseline = old_ground.get(raw)
+        # An exact neighbour edit can survive even with profiles turned off.
+        # In that case the single reviewed footprint must be present in both
+        # exports. Still check the height, use and profile on the final body.
+        baseline_key = raw
+        if raw not in old_ground and raw in trims and "replacement" not in item:
+            part, = trims[raw]
+            baseline_key = key(part)
+            assert baseline_key in old_ground and baseline_key in new_ground
+            assert old_ground[baseline_key]["use"] == 1
+        baseline = old_ground.get(baseline_key)
         if not baseline:
             # These originals disappear even with profiles off. Both exports
             # must contain the exact survey replacement, never a silent miss.
@@ -165,7 +176,7 @@ def audit(args):
             corrected = union_all([shape(b["rings"]) for b in final])
             final_keys = {key(b["rings"]) for b in final}
             contact["beforeM2"] += sum(original.intersection(old_shapes[i][1]).area
-                for i in old_index.query(original) if old_shapes[i][0]!=raw)
+                for i in old_index.query(original) if old_shapes[i][0]!=baseline_key)
             contact["afterM2"] += sum(corrected.intersection(new_shapes[i][1]).area
                 for i in new_index.query(corrected) if new_shapes[i][0] not in final_keys)
             expansion = difference(corrected,original,grid_size=.02)
