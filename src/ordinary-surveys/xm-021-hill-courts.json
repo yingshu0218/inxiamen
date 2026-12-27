@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "东部山脚 · 坡地住宅及配套",
+  "source": {
+    "surveyDate": "2026-12-27",
+    "originalCapture": "2025-01-19",
+    "imagery": "Esri World Imagery / Vantor LG02",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0/query?geometry=118.162295%2C24.512538&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DATE2%2CSRC_DESC&returnGeometry=false&f=json",
+    "coverageXZ": [
+      3495,
+      -3895,
+      4055,
+      -3335
+    ],
+    "phase": "与 Sentinel-2 L2A 50RPN 2026-12-03 地块范围交叉核对。十米影像仅用于确认是否成片拆建。"
+  },
+  "buildings": [
+    {"id":"xm-021-hill-courts-001","rings":[[[3814.5,-3697.0],[3814.5,-3661.0],[3837.5,-3661.0],[3837.5,-3697.0]]],"height":22.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-hill-courts-002","rings":[[[3859.5,-3697.5],[3859.5,-3650.5],[3880.5,-3650.5],[3880.5,-3697.5]]],"height":28.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-hill-courts-003","rings":[[[3841.2,-3745.3],[3831.4,-3730.3],[3870.8,-3704.7],[3880.6,-3719.7]]],"height":29.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-hill-courts-004","rings":[[[3746.4,-3605.3],[3738.1,-3569.2],[3757.6,-3564.7],[3765.9,-3600.8]]],"height":19.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-hill-courts-005","rings":[[[3830.3,-3567.8],[3844.6,-3567.1],[3844.4,-3563.1],[3868.7,-3561.9],[3868.9,-3565.8],[3883.2,-3565.0],[3883.7,-3574.2],[3869.4,-3574.9],[3869.6,-3578.9],[3845.3,-3580.1],[3845.1,-3576.2],[3830.8,-3577.0]]],"height":70.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-hill-courts-006","rings":[[[3904.3,-3573.8],[3915.6,-3574.6],[3915.9,-3571.3],[3935.1,-3572.7],[3934.9,-3575.9],[3946.2,-3576.7],[3945.7,-3584.2],[3934.4,-3583.4],[3934.1,-3586.7],[3914.9,-3585.3],[3915.1,-3582.1],[3903.8,-3581.3]]],"height":74.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-hill-courts-007","rings":[[[3963.6,-3571.7],[3976.1,-3573.9],[3976.7,-3570.2],[3998.0,-3574.0],[3997.4,-3577.6],[4009.9,-3579.8],[4008.4,-3588.3],[3995.9,-3586.1],[3995.3,-3589.8],[3974.0,-3586.0],[3974.6,-3582.4],[3962.1,-3580.2]]],"height":74.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-hill-courts-008","rings":[[[3864.3,-3477.9],[3876.4,-3477.2],[3876.2,-3473.6],[3896.9,-3472.5],[3897.1,-3476.1],[3909.2,-3475.5],[3909.7,-3484.1],[3897.6,-3484.8],[3897.8,-3488.4],[3877.1,-3489.5],[3876.9,-3485.9],[3864.8,-3486.5]]],"height":65.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"}
+  ],
+  "retire": []
+}

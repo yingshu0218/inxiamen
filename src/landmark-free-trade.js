@@ -73,6 +73,10 @@ function receivingRows(geo, details, obstacles) {
     [[-4305,-4020],[-4268,-4160]], [[-4292,-4017],[-4255,-4157]],
     [[-4202,-4345],[-4140,-4570]], [[-4187,-4341],[-4125,-4566]],
     [[-4142,-4310],[-4085,-4518]],
+    // North yard. Keep transverse truck aisles between the three banks.
+    [[-4090,-4320],[-4018,-4581]], [[-4075,-4316],[-4004,-4578]],
+    [[-4036,-4282],[-3974,-4499]], [[-4254,-4280],[-4228,-4374]],
+    [[-4237,-4276],[-4211,-4370]], [[-4219,-4271],[-4193,-4365]],
   ];
   const palette=['#8c6258','#9aada9','#a6694f','#637d8b','#c5bfae'];
   rows.forEach(([a,b],row)=>{
@@ -94,7 +98,15 @@ export function buildFreeTrade(parent,geo,material,obstacles) {
     const name=site.id==='haicang'?'海沧港综保区北片':'象屿港贸街区';
     if (site.id==='xiangyu') receivingRows(geo,details,obstacles);
     for (const ring of site.backlot ?? []) {
-      paveFootprint(batch,ring,(x,z)=>geo.roadTerrainAt(x,z)+.09,'#a9a69a',4);
+      // The north panel carries surveyed cargo lanes in the terrain.
+      // Clip the old solid slab where it meets the transverse service aisle.
+      const slab=site.id==='xiangyu' ? ring.flatMap(([x,z],i)=>{
+        const [tx,tz]=ring[(i+1)%ring.length], edge=-4260;
+        const keep=z>=edge ? [[x,z]] : [];
+        if((z>=edge)!==(tz>=edge))keep.push([x+(tx-x)*(edge-z)/(tz-z),edge]);
+        return keep;
+      }) : ring;
+      if(slab.length>2)paveFootprint(batch,slab,(x,z)=>geo.roadTerrainAt(x,z)+.09,'#a9a69a',4);
     }
     for (const ring of site.lots) {
       paveFootprint(batch,ring,(x,z)=>geo.roadTerrainAt(x,z)+.16,'#b4b4a8',3);

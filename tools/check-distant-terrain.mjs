@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import {readFileSync as read} from 'node:fs';
 import {gunzipSync} from 'node:zlib';
-import {Group,PerspectiveCamera} from 'three';
+import {Group,PerspectiveCamera,Raycaster,Vector3} from 'three';
+import {refineShoreTerrain} from '../src/shore-grading.js';
+import relief from '../public/geo/xiamen-relief.json' with {type:'json'};
+
+// The parent mesh drops whole cells. Even the small, independent shore
+// patches must end on the grid or a stripe of sky can show through.
+for(const {grid} of refineShoreTerrain([],()=>100,()=>5,()=>()=>5)){
+  for(const x of [grid.xmin,grid.xmax])assert.equal(Math.abs(x-relief.xmin)%relief.spacingX,0);
+  for(const z of [grid.zmin,grid.zmax])assert.equal(Math.abs(z-relief.zmin)%relief.spacingZ,0);
+}
 import catalog from '../src/streaming/terrain-base.json' with {type:'json'};
 import {unpackTerrain} from '../src/streaming/terrain-base.js';
 const source=unpackTerrain(gunzipSync(read('public'+catalog.url)).buffer);
@@ -10,6 +19,17 @@ source.add(g,[]);
 const camera=new PerspectiveCamera(55,1920/974,.5,82000);
 const original=g.children.map(({geometry:o})=>[o.index,o.index.version,Math.min(o.index.count,o.drawRange.count)]);
 const report=[];
+const checked=new Set();
+function checkYard(high){
+  if(checked.has(high))return;
+  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,120);
+  for(let x=-4107.75;x<-4100;x+=5)for(let z=-4848.25;z<-4000;z+=5){
+    ray.ray.origin.set(x,100,z);
+    const hits=ray.intersectObjects(g.children,false);
+    assert.equal(hits.length,1,`Xiangyu ground at ${x},${z}, distant=${high}`);
+  }
+  checked.add(high);
+}
 function check(y,fov,px,enabled,high){
   camera.position.y=y;camera.fov=fov;camera.updateProjectionMatrix();
   source.selectTerrain(camera,px,enabled);
@@ -30,7 +50,9 @@ function check(y,fov,px,enabled,high){
     }else assert.equal(count,near);
   }
   assert.equal(changed,high?state.meshes:0);
-  assert.equal(faces,high?state.triangles:2191984);
+  // Two additional columns of 5 m quads across the 850 m cargo yard.
+  assert.equal(faces,high?state.triangles:2191984+2*2*170);
+  checkYard(high);
   if(report.length<10)report.push({y,fov,px,enabled,high,faces,changed});
 }
 for(const px of [540,844,1212,1948]){

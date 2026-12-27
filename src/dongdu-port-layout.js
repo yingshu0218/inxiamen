@@ -79,7 +79,9 @@ export const portViews = [
 // the mixed land/sea DEM cells to the quay wall without changing the apron.
 const haitianSection = portSections[1];
 export const haitianWaterGrade = {
-  bounds: [-4950,-4850,-4110,-4000],
+  // Align with the parent DEM. Ending at -4110 removed the entire
+  // [-4125, -4100] cell but left its eastern 10 m without triangles.
+  bounds: [-4950,-4850,-4100,-4000],
   grade(x,z,height) {
     const {start,dx,dz}=haitianSection;
     const ax=x-start[0], az=z-start[1];

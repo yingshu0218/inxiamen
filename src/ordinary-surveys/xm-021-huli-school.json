@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "厦门一中湖里分校周边 · 校舍与北侧楼列",
+  "source": {
+    "surveyDate": "2026-12-27",
+    "originalCapture": "2025-08-06",
+    "imagery": "Esri World Imagery / Vantor LG03",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0/query?geometry=118.168815%2C24.503267&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DATE2%2CSRC_DESC&returnGeometry=false&f=json",
+    "coverageXZ": [
+      4155,
+      -2865,
+      4715,
+      -2305
+    ],
+    "phase": "2025-08-06 可见西侧在建校舍及北侧住宅。2026-12-03 Sentinel-2 及交付后照片确认跑道、体育馆与教学楼的相对位置，照片拍摄日未公开。校舍轮廓按施工期原片估绘。更西侧缺少可逐栋辨认的新影像，保留场地。",
+    "openingDate": "2026-08-12",
+    "openingSource": "https://dzb.sunnews.cn/html/2026-08/14/content_841158.htm?div=-1",
+    "fieldPhoto": "https://news.ifeng.com/c/8wJDIYlGkJl"
+  },
+  "buildings": [
+    {"id":"xm-021-huli-school-007","rings":[[[4305.3,-2573.4],[4310.4,-2553.0],[4364.7,-2566.6],[4359.6,-2587.0]]],"height":26.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":3,"facade":{"kind":"masonry"},"evidence":"据施工期屋面及交付后照片估绘教学区体量，未测量实际层高或连廊。"},
+    {"id":"xm-021-huli-school-008","rings":[[[4310.8,-2524.3],[4314.9,-2508.8],[4363.2,-2521.7],[4359.1,-2537.2]]],"height":25.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":3,"facade":{"kind":"masonry"},"evidence":"据施工期屋面及交付后照片估绘教学区体量，未测量实际层高或连廊。"},
+    {"id":"xm-021-huli-school-009","rings":[[[4315.2,-2475.7],[4318.9,-2458.1],[4366.8,-2468.3],[4363.1,-2485.9]]],"height":27,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":3,"facade":{"kind":"masonry"},"evidence":"据施工期屋面及交付后照片估绘教学区体量，未测量实际层高或连廊。"},
+    {"id":"xm-021-huli-school-010","rings":[[[4330.6,-2430.7],[4331.4,-2409.7],[4375.4,-2411.3],[4374.6,-2432.3]]],"height":22.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":3,"facade":{"kind":"masonry"},"evidence":"据施工期屋面及交付后照片估绘教学区体量，未测量实际层高或连廊。"},
+    {"id":"xm-021-huli-school-011","rings":[[[4340.0,-2400.0],[4340.0,-2388.0],[4392.0,-2388.0],[4392.0,-2400.0]]],"height":19.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":3,"facade":{"kind":"masonry"},"evidence":"据施工期屋面及交付后照片估绘教学区体量，未测量实际层高或连廊。"},
+    {"id":"xm-021-huli-school-012","rings":[[[4337.2,-2371.6],[4338.9,-2346.6],[4392.8,-2350.4],[4391.1,-2375.4]]],"height":20.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":3,"facade":{"kind":"masonry"},"evidence":"据施工期屋面及交付后照片估绘教学区体量，未测量实际层高或连廊。"},
+    {"id":"xm-021-huli-school-013","rings":[[[4306.1,-2607.4],[4308.3,-2598.7],[4355.9,-2610.6],[4353.7,-2619.3]]],"height":9.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-huli-school-014","rings":[[[4226.0,-2584.5],[4229.2,-2571.9],[4268.0,-2581.5],[4264.8,-2594.1]]],"height":11.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-huli-school-015","rings":[[[4294.0,-2655.1],[4298.9,-2635.7],[4360.0,-2650.9],[4355.1,-2670.3]]],"height":21.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-huli-school-016","rings":[[[4193.6,-2635.6],[4202.3,-2638.6],[4203.7,-2634.5],[4218.5,-2639.6],[4217.1,-2643.7],[4225.7,-2646.7],[4222.4,-2656.4],[4213.7,-2653.4],[4212.3,-2657.5],[4197.5,-2652.4],[4198.9,-2648.3],[4190.3,-2645.3]]],"height":88.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-huli-school-017","rings":[[[4226.8,-2645.7],[4234.9,-2648.8],[4236.4,-2645.0],[4250.1,-2650.2],[4248.6,-2654.1],[4256.7,-2657.2],[4253.2,-2666.3],[4245.1,-2663.2],[4243.6,-2667.0],[4229.9,-2661.8],[4231.4,-2657.9],[4223.3,-2654.8]]],"height":89.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-huli-school-018","rings":[[[4197.6,-2683.7],[4207.6,-2688.4],[4209.5,-2684.4],[4226.6,-2692.4],[4224.7,-2696.3],[4234.7,-2701.0],[4230.4,-2710.3],[4220.4,-2705.6],[4218.5,-2709.6],[4201.4,-2701.6],[4203.3,-2697.7],[4193.3,-2693.0]]],"height":98.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-huli-school-019","rings":[[[4270.8,-2683.1],[4282.5,-2688.1],[4284.5,-2683.2],[4304.4,-2691.6],[4302.4,-2696.5],[4314.1,-2701.5],[4309.2,-2712.9],[4297.5,-2707.9],[4295.5,-2712.8],[4275.6,-2704.4],[4277.6,-2699.5],[4265.9,-2694.5]]],"height":93.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-huli-school-020","rings":[[[4523.1,-2730.0],[4529.1,-2733.6],[4531.8,-2729.1],[4542.0,-2735.2],[4539.3,-2739.8],[4545.3,-2743.4],[4538.9,-2754.0],[4532.9,-2750.4],[4530.2,-2754.9],[4520.0,-2748.8],[4522.7,-2744.2],[4516.7,-2740.6]]],"height":81.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"}
+  ],
+  "retire": []
+}

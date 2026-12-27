@@ -1,3 +1,4 @@
+import lotBelts from './lot-belts.json' with {type:'json'};
 import { randomSource } from '../scenery-mesh.js';
 
 // Width and centreline of visible canopy bands. Individual crowns are
@@ -35,7 +36,7 @@ const belts = [
 
 export function coastalGroves() {
   const trees=[], rnd=randomSource(315);
-  for(const [width,...points] of belts){
+  for(const [width,...points] of [...belts, ...lotBelts]){
     for(let i=1;i<points.length;i++){
       const [x,z]=points[i-1], dx=points[i][0]-x, dz=points[i][1]-z;
       const n=Math.round(Math.hypot(dx,dz)*width/78);

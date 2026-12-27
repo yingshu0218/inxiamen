@@ -1,19 +1,22 @@
 """Bake georeferenced land-use polygons, not aerial pixels, into a ground atlas.
 
 Local metres (east, south), at one texel per metre. World Imagery acquisition
-dates and survey limits are in docs/acceptance/coast-01.md. Paths inside works
-sites are surface marks only and never feed the street/vehicle network.
+dates and survey limits are in docs/acceptance/{coast-01,lots-02}.md.
+Tracks within work sites are visual only and never feed the street network.
 """
 import json
 import math
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[1]
 GEO = ROOT / 'public/geo'
-atlas = Image.new('RGBA', (2048, 2816))
+# World X, Z, width, depth, atlas column, row. The shader uses the same index.
+layout = json.loads((ROOT/'src/coast/lot-atlas.json').read_text())
+atlas = Image.new('RGBA', (max(u+w for x,z,w,h,u,v in layout.values()),
+                           max(v+h for x,z,w,h,u,v in layout.values())))
 colors = dict(woods='#425941', grove='#596647', turf='#66784c', scrub='#817754',
               grass='#71774f', dry='#948261', earth='#a28669', fill='#ab9172',
               sand='#bea989', cut='#936e52', gravel='#a49c88', pit='#886c58',
@@ -23,7 +26,7 @@ colors = dict(woods='#425941', grove='#596647', turf='#66784c', scrub='#817754',
               red='#a5614f', line='#d5c69e', blue='#768f98')
 
 
-def scrub_edges(data, seed):
+def scrub_edges(data, seed, soften_canopy):
     # Only unconsolidated soil, rough cover and tree belts get an irregular
     # margin. The same vectors always produce the same metre-scale mask.
     # Keep paving, the track, fences and the quay surveyed to their vertices.
@@ -67,6 +70,14 @@ def scrub_edges(data, seed):
     code[soil & (patch<-.4)] = slot('dry')
     code[trees & (patch>.29)] = slot('grass')
     code[trees & (patch<-.22)] = slot('woods')
+    if soften_canopy:
+        # Ease the outer 10–15 m of woods into the surrounding ground.
+        # Measure coverage against transparency only. Roads, roof plinths
+        # and the internal edge of a tree belt stay at full resolution.
+        mask = Image.fromarray(data[:,:,3]).filter(ImageFilter.GaussianBlur(7))
+        edge = trees & (np.asarray(mask)<255)
+        t = np.clip((np.asarray(mask)[edge]/255 - .46)*1.9 + patch[edge]*.36, 0, 1)
+        data[edge,3] = np.rint(255*t*t*(3-2*t))
     active = code>0
     data[active,:3] = palette[code[active]-1]
 
@@ -98,16 +109,16 @@ class Site:
         self.plot(col, [(x+(dx*a-dz*b)/n, z+(dz*a+dx*b)/n)
                         for a,b in [(u,v),(u+w,v),(u+w,v+d),(u,v+d)]])
 
-    def finish(self):
+    def finish(self, fade=96, soften_canopy=False):
         # Feather the survey limit, without blurring any internal edges.
         data = np.array(self.image)
-        scrub_edges(data, self.row + 468)
+        scrub_edges(data, self.row + 468, soften_canopy)
         h,w = data.shape[:2]
         v,u = np.ogrid[:h,:w]
         rim = np.minimum(np.minimum(u,w-1-u), np.minimum(v,h-1-v))
-        weight = np.clip((rim-4)/96, 0, 1)
+        weight = np.clip((rim-4)/fade, 0, 1)
         data[:,:,3] = np.rint(data[:,:,3]*weight**2*(3-2*weight))
-        atlas.paste(Image.fromarray(data), (0,self.row))
+        return Image.fromarray(data)
 
 
 def wutong():
@@ -284,7 +295,7 @@ def wutong():
         site.plot('pale',path+[path[0]],7)
         site.plot('apron',path)
     seafront(site)
-    site.finish()
+    return site.finish()
 
 def seafront(site):
     site.trace("""
@@ -405,10 +416,106 @@ def haitian():
         site.strip(-4712,-2306,76,-65,-7,j*18-23,22,13,'turf')
     site.plot('grove',[(-4736,-2177),(-4668,-2246),(-4630,-2191),(-4688,-2131)])
     site.plot('dark',[(-4630,-2419),(-4574,-2470),(-4501,-2415),(-4500,-2267)],7)
-    site.finish()
+    return site.finish()
+
+# Traces use a local 640 m survey frame. The final texels are cropped
+# inside the frame to leave a margin for plotting wide roads and trees.
+class Parcel(Site):
+    def __init__(self, name, seed):
+        if name == 'wutong-north':
+            self.left, self.top, w, h = 5635, -5375, 640, 640
+        else:
+            self.left, self.top, w, h = layout[name][:4]
+        super().__init__(320-w//2, 320-h//2, w, h, seed)
+        self.name = name
+        self.belts = []
+
+    def detail(self, line):
+        # Repeated orthogonal pavement markings, relative to a measured bearing.
+        if line.startswith(('grove/', 'woods/')):
+            marker, *coords = line.split()
+            width = int(marker.split('/')[1])
+            self.belts.append([width, *[[self.left-self.x+x,self.top-self.z+z]
+                for x,z in (map(int,v.split(',')) for v in coords)]])
+        if not line.startswith('row '):
+            self.trace(line)
+            return
+        _, color, *values = line.split()
+        x,z,angle,width,depth,n,step,rows,pitch = map(float, values)
+        a = math.radians(angle)
+        for j in range(int(rows)):
+            for i in range(int(n)):
+                self.strip(x,z,math.cos(a),math.sin(a),i*step,j*pitch,width,depth,color)
+
+    def courtyards(self):
+        path = ROOT/f'src/ordinary-surveys/xm-021-{self.name}.json'
+        if not path.exists():
+            return
+        # The paving and shadow plinth follow the same building rings at
+        # all distances. Leave thin pedestrian passages around the houses.
+        for b in json.loads(path.read_text())['buildings']:
+            ring = [(x-self.left+self.x,z-self.top+self.z) for x,z in b['rings'][0]]
+            self.plot('concrete', ring + ring[:1], 2 if 'lanes' in self.name else 6)
+            self.plot('dark', ring)
+
+
+def parcels():
+    out = {}
+    for row in (ROOT/'tools/data/lots-02.txt').read_text().splitlines():
+        line = row.strip()
+        if not line or line.startswith('#'):
+            continue
+        if line.startswith('['):
+            name = line[1:-1]
+            assert name not in out
+            site = out[name] = Parcel(name, 7100+len(out))
+        else:
+            site.detail(line)
+    assert set(out) == (set(layout) - {'haitian','wutong'}) | {'wutong-north'}
+    for site in out.values():
+        site.courtyards()
+    return out
+
+
+def bake(atlas_file=GEO/'coast-lots-v2.webp', belts_file=ROOT/'src/coast/lot-belts.json'):
+    # Keep the original panel seeds and scales. Join the north extension
+    # before mipmapping so the two fades never open a gap in Wutong.
+    east = Image.new('RGBA', tuple(layout['wutong'][2:4]))
+    east.paste(wutong(), (0,512))
+    panels = {'wutong': east, 'haitian': haitian()}
+    fields = parcels()
+    paths = [json.dumps(belt, separators=(',',':'))
+             for site in fields.values() for belt in site.belts]
+    belts_file.write_text('[\n  '+',\n  '.join(paths)+'\n]\n')
+    for name, site in fields.items():
+        patch = site.finish(fade=42, soften_canopy=name in ('south-lanes','wutong-north'))
+        if name == 'wutong-north':
+            x,z = layout['wutong'][:2]
+            east.alpha_composite(patch, (site.left-x, site.top-z))
+        else:
+            panels[name] = patch
+
+    used = Image.new('L', atlas.size)
+    for name, image in panels.items():
+        x,z,w,h,u,v = layout[name]
+        assert image.size == (w,h) and not used.crop((u,v,u+w,v+h)).getbbox()
+        used.paste(255,(u,v,u+w,v+h))
+        # Cache both sides of any shared piece of ground identically.
+        # The shader can then sample just one atlas rectangle at a time.
+        for other, base in panels.items():
+            if other == name:
+                break
+            ox,oz,ow,oh,_,_ = layout[other]
+            l,t,r,b = max(x,ox), max(z,oz), min(x+w,ox+ow), min(z+h,oz+oh)
+            if l < r and t < b:
+                overlap = Image.alpha_composite(
+                    base.crop((l-ox,t-oz,r-ox,b-oz)), image.crop((l-x,t-z,r-x,b-z)))
+                image.paste(overlap,(l-x,t-z))
+                base.paste(overlap,(l-ox,t-oz))
+    for name, image in panels.items():
+        atlas.paste(image, tuple(layout[name][4:]))
+    atlas.save(atlas_file, lossless=True, method=6, exact=True)
 
 
 if __name__ == '__main__':
-    wutong()
-    haitian()
-    atlas.save(GEO/'coast-lots.webp', lossless=True, method=6, exact=True)
+    bake()

@@ -1,3 +1,4 @@
+import { lotSelection } from './coast/lot-sampling.js';
 import {readTerrainBase} from './streaming/terrain-base.js';
 import {packedNormal,redTexture,compactIndexed} from './render-memory.js';
 import { gradeGulangyuBays } from './gulangyu-coastal-ground.js';
@@ -97,7 +98,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     textureLoader.loadAsync('/scenery/hubin-ground.webp'),
     textureLoader.loadAsync('/scenery/wucun-ground.webp'),
     textureLoader.loadAsync('/scenery/bridge-court-ground.webp'),
-    textureLoader.loadAsync('/geo/coast-lots.webp'),
+    textureLoader.loadAsync('/geo/coast-lots-v2.webp'),
   ]);
   const { xmin, xmax, zmin, zmax, width, height } = bounds;
   const samples = new Int16Array(terrainBuffer),
@@ -374,12 +375,13 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       vec2 maskDy=dFdy(gXZ)*vec2(1.,-1.);
       // Metre-scale surveys share one texture binding. Sample in ground
       // coordinates so the masks stay put across terrain and city LODs.
-      bool eastLots=gXZ.x>0.;
-      vec2 lotOffset=gXZ-(eastLots?vec2(5000.,-4900.):vec2(-5540.,-3080.));
-      vec2 lotSize=eastLots?vec2(2048.,1536.):vec2(1536.,1280.);
-      if(!lakeDistrict && all(greaterThan(lotOffset,vec2(0.))) && all(lessThan(lotOffset,lotSize))){
-        vec2 texels=vec2(2048.,2816.);
-        vec2 uv=(lotOffset+vec2(0.,eastLots?0.:1536.))/texels;
+      vec2 lotPixel=vec2(-1.);
+      if(!lakeDistrict && cityArea){
+        ${lotSelection}
+      }
+      if (lotPixel.x>=0.) {
+        vec2 texels=vec2(textureSize(gCoastalLots,0));
+        vec2 uv=lotPixel/texels;
         vec4 lot=textureGrad(gCoastalLots,vec2(uv.x,1.-uv.y),maskDx/texels,maskDy/texels);
         float fine=(1.-smoothstep(.38,1.65,footprint))*(geoNoise(gXZ*.87)-.5);
         float mottling=(thicket-.5)*.16+(grain-.5)*.34+fine*.31;

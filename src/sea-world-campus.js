@@ -88,7 +88,7 @@ export function buildSeaCampus(batch,geo,index) {
   // Depict the cleared/working parcel and low construction platforms; the
   // awarded residential design has no above-ground volume documented here.
   const grade=(x,z)=>groundY(geo,x,z)+.22;
-  paveFootprint(batch,seaSite5,grade,'#b5aa90',3);
+  // The ground atlas carries the different soils, haul lanes and slab joints here.
   // Low concrete surfaces follow the last dated view; their exposed extent
   // after the demolition monitoring contract is estimated.
   for(const [x,z,width,depth] of [[-5333,-1382,67,41],[-5346,-1308,75,35],

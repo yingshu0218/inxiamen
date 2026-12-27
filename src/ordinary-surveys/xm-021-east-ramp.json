@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "五缘湾东南侧 · 道路两边屋面",
+  "source": {
+    "surveyDate": "2026-12-27",
+    "originalCapture": "2025-01-19",
+    "imagery": "Esri World Imagery / Vantor LG02",
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0/query?geometry=118.164765%2C24.527300&geometryType=esriGeometryPoint&inSR=4326&outFields=SRC_DATE%2CSRC_DATE2%2CSRC_DESC&returnGeometry=false&f=json",
+    "coverageXZ": [
+      3745,
+      -5535,
+      4305,
+      -4975
+    ],
+    "phase": "与 Sentinel-2 L2A 50RPN 2026-12-03 地块范围交叉核对。十米影像仅用于确认是否成片拆建。"
+  },
+  "buildings": [
+    {"id":"xm-021-east-ramp-001","rings":[[[3868.7,-5469.0],[3877.1,-5465.2],[3875.6,-5461.9],[3889.9,-5455.5],[3891.4,-5458.9],[3899.8,-5455.1],[3903.3,-5463.0],[3894.9,-5466.8],[3896.4,-5470.1],[3882.1,-5476.5],[3880.6,-5473.1],[3872.2,-5476.9]]],"height":63.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-east-ramp-002","rings":[[[3897.4,-5447.9],[3905.9,-5444.4],[3904.4,-5440.6],[3918.9,-5434.7],[3920.4,-5438.6],[3928.9,-5435.1],[3932.6,-5444.1],[3924.1,-5447.6],[3925.6,-5451.4],[3911.1,-5457.3],[3909.6,-5453.4],[3901.1,-5456.9]]],"height":63.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-east-ramp-003","rings":[[[3839.3,-5410.3],[3850.8,-5404.4],[3848.9,-5400.5],[3868.5,-5390.5],[3870.5,-5394.4],[3882.1,-5388.5],[3886.7,-5397.7],[3875.2,-5403.6],[3877.1,-5407.5],[3857.5,-5417.5],[3855.5,-5413.6],[3843.9,-5419.5]]],"height":65.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-east-ramp-004","rings":[[[3884.7,-5389.5],[3893.4,-5385.3],[3891.6,-5381.5],[3906.5,-5374.3],[3908.3,-5378.0],[3917.0,-5373.7],[3921.3,-5382.5],[3912.6,-5386.7],[3914.4,-5390.5],[3899.5,-5397.7],[3897.7,-5394.0],[3889.0,-5398.3]]],"height":66.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"},
+    {"id":"xm-021-east-ramp-005","rings":[[[4020.8,-5482.6],[4025.7,-5468.4],[4069.2,-5483.4],[4064.3,-5497.6]]],"height":16.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-006","rings":[[[4103.3,-5321.4],[4097.8,-5305.3],[4134.7,-5292.6],[4140.2,-5308.7]]],"height":10.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-007","rings":[[[4086.2,-5249.7],[4099.1,-5240.3],[4123.8,-5274.3],[4110.9,-5283.7]]],"height":9.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-008","rings":[[[4139.2,-5250.9],[4137.0,-5235.0],[4164.8,-5231.1],[4167.0,-5247.0]]],"height":9.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-009","rings":[[[4007.2,-5172.0],[4008.9,-5153.1],[4042.8,-5156.0],[4041.1,-5174.9]]],"height":9.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-010","rings":[[[4171.6,-5060.1],[4170.5,-5044.1],[4202.4,-5041.9],[4203.5,-5057.9]]],"height":8.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-011","rings":[[[4122.8,-5020.8],[4139.8,-5020.2],[4141.2,-5061.2],[4124.2,-5061.8]]],"height":8.0,"heightSource":1,"roofTone":0,"roof":{"kind":"flat"},"use":0,"facade":{"kind":"masonry"},"evidence":"独立低层屋面，轮廓、颜色和高度按影像估绘。"},
+    {"id":"xm-021-east-ramp-012","rings":[[[3804.9,-5051.1],[3820.4,-5055.8],[3821.7,-5051.4],[3848.1,-5059.5],[3846.8,-5063.9],[3862.3,-5068.6],[3859.1,-5078.9],[3843.6,-5074.2],[3842.3,-5078.6],[3815.9,-5070.5],[3817.2,-5066.1],[3801.7,-5061.4]]],"height":75.0,"heightSource":1,"roofTone":2,"roof":{"kind":"flat"},"use":1,"facade":{"kind":"residential","profile":{"type":"tower"}},"evidence":"高层屋顶和投影可辨，按相邻道路及楼间距回推落地位置。楼高、立面和投用状态未经实测。"}
+  ],
+  "retire": []
+}
