@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "嘉禾路与仙岳路街巷",
+  "source": {
+    "surveyDate": "2026-12-28",
+    "originalCapture": "2025-08-06",
+    "imagery": "Esri World Imagery / Vantor LG03",
+    "coverageXZ": [
+      -484,
+      -3309,
+      4309,
+      -2135
+    ],
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0/query?geometry=118.1664000,24.5093040&geometryType=esriGeometryPoint&inSR=4326&outFields=*&returnGeometry=false&f=json",
+    "limits": "只核对可见屋盖、间隔、路面与立面投影。遮挡墙线、楼高、柱网及建筑功能为估计。范围按各轮廓并集，详见 district-08。"
+  },
+  "buildings": [
+    {"id":"xm-031-jiahe-01","rings":[[[-441.82,-2158.53],[-439.46,-2141.75],[-478.61,-2136.25],[-480.96,-2153.03]]],"height":17.5,"heightSource":1,"use":1,"roofTone":0},
+    {"id":"xm-031-jiahe-02","rings":[[[-444.0,-2189.59],[-441.8,-2173.93],[-480.94,-2168.43],[-483.14,-2184.09]]],"height":17.5,"heightSource":1,"use":1,"roofTone":0},
+    {"id":"xm-031-xianyue-01","rings":[[[4220.39,-3281.25],[4229.52,-3260.76],[4160.62,-3230.08],[4151.5,-3250.58]]],"height":78.3,"heightSource":1,"use":5,"roofTone":0},
+    {"id":"xm-031-xianyue-02","rings":[[[4299.15,-3307.98],[4308.27,-3287.49],[4239.38,-3256.81],[4230.25,-3277.31]]],"height":78.3,"heightSource":1,"use":5,"roofTone":0}
+  ],
+  "retire": []
+}

@@ -1,6 +1,6 @@
 import { drawPorch } from './haicang-avenue/porch.js';
 import { drawSiliHome } from './sili-community.js';
-import { litSurface, prism, signedArea, inRing, ringRect, supportsHipRoof } from './scenery-mesh.js';
+import { box, litSurface, prism, signedArea, inRing, ringRect, supportsHipRoof } from './scenery-mesh.js';
 import { inIslandBounds } from './gulangyu-layout.js';
 import { drawDistantNeicuoHome, islandHouse, tiledRoof } from './gulangyu-neighborhoods.js';
 import { drawCourtyardVolume, residentialWindowStyle } from './residential-courts.js';
@@ -59,6 +59,39 @@ function roofRoom(b,area,seed,skylight) {
   return ringRect(x,z,width,width*(.48+.21*seed),angle);
 }
 
+// The four long roofs south of Xiamen Bridge have open sides. The first
+// edge runs along the bays. Posts sit inside the eaves on both sides.
+function openCanopy(batch, b, geo, level, bottom, top) {
+  const [ring] = b.rings;
+  const red = b.roofTone === 1;
+  prism(batch, ring, bottom, top, red ? '#965843' : '#939da0', red ? '#b6684e' : '#deddd0');
+  if (level === 'far') return;
+
+  // prism only caps the upper face. Give the soffit a downward normal.
+  const [a, end, , side] = ring;
+  batch.face(ring.map(([x, z]) => [x, bottom, z]), '#888d88');
+  const angle = Math.atan2(end[1] - a[1], end[0] - a[0]);
+  const width = Math.hypot(side[0] - a[0], side[1] - a[1]);
+  const count = b.roof.openBays;
+  for (let i = 0; i <= count; i++) {
+    const u = .02 + .96 * i / count;
+    const x = a[0] + u * (end[0] - a[0]), z = a[1] + u * (end[1] - a[1]);
+    const dx = side[0] - a[0], dz = side[1] - a[1];
+    for (const v of [.095, .905]) {
+      const px = x + dx * v, pz = z + dz * v;
+      const y = geo.heightAt(px, pz);
+      box(batch, px, pz, .42, .42, y - .42, bottom, '#9ca6a8', null, 0, 0, angle);
+      if (level === 'near') {
+        box(batch, px, pz, .68, .68, y - .32, y + .55, '#898677', '#b5af9e', 0, 0, angle);
+      }
+    }
+    if (level === 'near') {
+      box(batch, x + dx / 2, z + dz / 2, .34, width - .6, bottom - .38, bottom,
+        '#768586', null, 0, 0, angle);
+    }
+  }
+}
+
 export function drawCityVolume(batch,b,geo,index,level='near') {
   const [ring,...holes]=b.rings, area=Math.abs(signedArea(ring)), h=b.height;
   const seed=appearanceSeed(b.x,b.z);
@@ -71,6 +104,11 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
   const base=b.datum??ground[ground.length>>1];
   const top=base+h, bottom=b.base>0?base+b.base:Math.min(lowest,ground[0])-.65;
   if(top<=bottom)return;
+  if (b.roof?.openBays) {
+    openCanopy(batch, b, geo, level, bottom, top);
+    index.add(ring, top);
+    return;
+  }
   if(level==='near' && b.lot) {
     drawSiliHome(batch,b,bottom,base,index);
     return;

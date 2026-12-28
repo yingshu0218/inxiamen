@@ -116,10 +116,17 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         // Camera roll should not rotate the tree off its foot. At the
         // zenith up is undefined, so use a stable screen-space tangent.
         vec2 axis=viewMatrix[1].xy;
-        float angle=dot(axis,axis)>.0001?atan(-axis.x,axis.y):0.;
-        angle*=1.-smoothstep(.80,1.,above);
-        vec2 right=vec2(cos(angle),sin(angle)), up=vec2(-right.y,right.x);
-        mvPosition.xy+=right*position.x*width+up*(position.y-.40-.10*cap)*height;
+        // Use projected world up directly. Some drivers return a half turn
+        // for atan(-0., positive), inverting every tree in a level camera.
+        vec2 up=dot(axis,axis)>.0001?normalize(axis):vec2(0.,1.);
+        if(above>.80){
+          float turn=acos(clamp(up.y,-1.,1.))*(1.-smoothstep(.80,1.,above));
+          up=vec2(up.x<0.?-sin(turn):sin(turn),cos(turn));
+        }
+        vec2 right=vec2(up.y,-up.x);
+        // The atlas has a transparent margin below the trunk.
+        float anchor=mix(mix(.48,.40,shrub),.50,cap);
+        mvPosition.xy+=right*position.x*width+up*(position.y-anchor)*height;
         float clip=mix(.32*shrub,.365,cap);
         sampleUV=vec2((uv.x+mod(form.y,4.))*.25,clip+(1.-clip)*uv.y);
         crownPosition=vec2(position.x*2.,(position.y-.5)*mix(2.95,2.,cap)-.56*(1.-cap)*(1.-shrub));

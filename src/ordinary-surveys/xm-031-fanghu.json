@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "district": "湖里",
+  "label": "枋湖北二路街巷",
+  "source": {
+    "surveyDate": "2026-12-28",
+    "originalCapture": "2025-01-19",
+    "imagery": "Esri World Imagery / Vantor LG02",
+    "coverageXZ": [
+      2493,
+      -5112,
+      2521,
+      -5061
+    ],
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0/query?geometry=118.1497243,24.5259174&geometryType=esriGeometryPoint&inSR=4326&outFields=*&returnGeometry=false&f=json",
+    "limits": "只核对可见屋盖、间隔、路面与立面投影。遮挡墙线、楼高、柱网及建筑功能为估计。范围按各轮廓并集，详见 district-08。"
+  },
+  "buildings": [
+    {"id":"xm-031-fanghu-01","rings":[[[2511.2,-5095.71],[2506.4,-5091.82],[2493.99,-5107.14],[2498.8,-5111.04]]],"height":12.6,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-031-fanghu-02","rings":[[[2519.68,-5065.1],[2514.17,-5062.29],[2503.29,-5083.64],[2508.8,-5086.45]]],"height":12.6,"heightSource":1,"use":4,"roofTone":0}
+  ],
+  "retire": []
+}

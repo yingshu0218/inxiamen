@@ -20,6 +20,10 @@ export function ordinaryBuildingSurvey(canPlace) {
           !Number.isFinite(roof.axisDeg) || !Number.isFinite(roof.rise) || roof.rise<=0 || roof.rise>=height)) {
         throw new Error('普通建筑测绘屋面数据无效 ' + id);
       }
+      if (roof?.openBays != null && (roof.kind !== 'flat' || rings.length !== 1 ||
+          rings[0].length !== 4 || base <= 0 || !Number.isInteger(roof.openBays) || roof.openBays < 1)) {
+        throw new Error('开敞长棚数据无效 ' + id);
+      }
       if (facade && (!roof || (facade.kind === 'residential' ?
           building.use !== 1 || !Object.hasOwn(residentialFacades, facade.profile?.type) :
           !['masonry','ribbon'].includes(facade.kind) || (facade.axisDeg != null && !Number.isFinite(facade.axisDeg))))) {

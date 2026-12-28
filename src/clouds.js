@@ -270,12 +270,29 @@ void main(){
       float level=(point.y-mb)/mh;
       level=mix(level,(level-.23*chart.g)/(.43+.33*chart.r),bankRelief);
       float lod=clamp(log2(max(1.,(right-left)/105.)),.5,2.6);
-      float bank=textureLod(airBanks,vec3(muv.x*3.,level,muv.y*3.),lod).r;
-      float profile=smoothstep(0.,.19,level)*(1.-smoothstep(.72,1.,level));
-      float sigma=.0036*middleAmount(chart.r)*profile*smoothstep(.26,.62,bank+.13*chart.g)
-                 *(1.-smoothstep(15000.,30000.,along));
+      float amount=middleAmount(chart.r);
+      if(amount<=.001 || level<=0. || level>=1.)continue;
+      // Advect the billows with the middle deck. A second scale erodes the
+      // fringe in world space, fading out as the ray steps get longer.
+      vec3 cell=vec3(muv.x*3.,level,muv.y*3.);
+      float bank=textureLod(airBanks,cell,lod).r;
+      vec3 eddy=vec3(muv.x*15.,point.y*.0012-clockSeconds*.00036,muv.y*15.);
+      vec2 curl=textureLod(airShape,eddy,lod).rg-.5;
+      float detail=dot(curl,vec2(.47,.22))*(1.-smoothstep(1.,2.6,lod));
+      float height=level+detail*.46;
+      float profile=smoothstep(0.,.18,level)*(1.-smoothstep(.78,1.,level));
+      float body=smoothstep(.32,.64,bank+.12*chart.g+detail);
+      float sigma=.0040*amount*profile*body*(1.-smoothstep(15000.,30000.,along));
+      if(sigma<.000001)continue;
+      // Probe toward the active light. A thin rim can see the sun while
+      // the lower face under an adjacent lobe receives mostly sky light.
+      vec3 probe=cell+key*vec3(135.*3./18400.,135./mh,135.*3./18400.);
+      float cover=textureLod(airBanks,probe,lod+.35).r;
+      float shade=smoothstep(.27,.63,cover+.12*chart.g)*smoothstep(0.,.22,probe.y)
+                *(1.-smoothstep(.74,1.,probe.y));
       float w=mt*(1.-exp(-sigma*(right-left)));
-      ml+=w*(ambient*(.57+.38*level)+sunColor*(.18+.32*level+.12*rim));
+      float direct=(.39+.32*height+.21*rim)*exp(-1.7*shade);
+      ml+=w*(ambient*(.51+.43*height)+sunColor*direct);
       md+=w*along; mt-=w;
       if(w>.015)front=min(front,along);
       nearTau+=sigma*clamp(nearMetres-left,0.,right-left);
@@ -308,7 +325,10 @@ void main(){
       vec3 q=vec3(local.x/10900.+warp.y*.22-.05*h,.34+warp.x*.32+.07*h,local.y/3400.+warp.x*.46);
       float lod=clamp(log2(max(1.,stepIce/160.)),0.,3.5);
       vec2 filament=textureLod(airShape,q,lod).rg;
-      float fibre=smoothstep(.24,.76,filament.r+.20*(filament.g-.5));
+      // Thin, wind-stretched streaks interrupt the broad veil overhead.
+      vec3 strand=q*vec3(1.85,1.35,3.6)+vec3(.13,0.,filament.g*.18);
+      float fine=textureLod(airShape,strand,lod+.4).g-.5;
+      float fibre=smoothstep(.30,.70,filament.r+.25*(filament.g-.5)+.35*fine);
       float veil=smoothstep(.27,.68,chart.r)*smoothstep(0.,.3,h)*(1.-smoothstep(.7,1.,h));
       float sigma=.00068*upperCover.y*veil*fibre*(1.-smoothstep(18000.,52000.,along));
       float w=it*(1.-exp(-sigma*stepIce));
