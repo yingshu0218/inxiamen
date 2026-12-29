@@ -75,6 +75,14 @@ def audit(args):
              for name in ("road", "neighbour", "alley")
              for _, old, use, parts in read(ROOT / f"src/island-{name}-reviews.json")
              if use == 1 and parts}
+    # The final road pass can also move one wall of an already profiled
+    # home. Only whole, ground-level replacements qualify here. The checks
+    # below still require each individual piece, height, use and profile.
+    for edit in read(ROOT / "src/island-passage-buildings.json"):
+        if edit["use"] == 1 and not edit.get("rise") and edit.get("parts"):
+            raw = key(edit["source"])
+            assert raw not in trims
+            trims[raw] = edit["parts"]
     # Vantor LG04, 2025-03-20. The former w403664738 footprint is parking.
     # Require this exact survey removal and verify the site is actually clear.
     parking, = [key(old) for case, old, use, parts in read(ROOT / "src/island-image-reviews.json")

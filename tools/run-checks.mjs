@@ -112,6 +112,10 @@ try {
     assert(lobby>0 && lobby<=1_250_000,'lobby JS budget exceeded');
     for(const s of sizes)assert(s.bytes<=500_000,s.file+' exceeds 500 kB');
     server=await preview({...config,preview:{host:'127.0.0.1',port:0,open:false}});
+    // A worker can be inside synchronous terrain/mesh construction when
+    // the default 5 s idle socket expires. Keep the loopback connection
+    // alive across those CPU phases. Request and scene deadlines stay put.
+    server.httpServer.keepAliveTimeout=120_000;
     origin='http://127.0.0.1:'+server.httpServer.address().port;
   }
   const queue=[...files];

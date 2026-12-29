@@ -1,3 +1,4 @@
+import passageLanes from './island-passage-lanes.json' with {type:'json'};
 import laneAlignments from './island-lane-alignments.json' with {type:'json'};
 import divided from './island-divided-sections.json' with { type: 'json' };
 import repairs from './island-street-repairs.json' with { type: 'json' };
@@ -27,6 +28,26 @@ for (const {source, points} of laneAlignments) {
   if (replacements.has(key)) throw new Error('重复登记支巷');
   starts.add(source[3]);
   replacements.set(key, [...source.slice(0,3), ...points.flat()]);
+}
+
+// The input to this pass is the previously reviewed row. Cross-sections
+// must also work on plain arrays read back from streamed street cells.
+const clearances = new Map(), passageStarts = new Set();
+for (const [source, points, width] of passageLanes) {
+  const row = points ? [...source.slice(0, 3), ...points.flat()] : source;
+  const key = source.join(',');
+  if (clearances.has(key) || source[0] > 1 || source[1] || source[2])
+    throw new Error('支巷修正记录重复或层级不符');
+  passageStarts.add(source[3]);
+  clearances.set(key, row);
+  if (width) {
+    adjustedStarts.add(row[3]);
+    sections.set(row.join(','), {width});
+  }
+}
+
+export function passageLane(row) {
+  return row && passageStarts.has(row[3]) ? clearances.get(row.join(',')) ?? row : row;
 }
 
 // Opposing traces from the anonymous tiles were both given a full road

@@ -107,11 +107,17 @@ def street_index(access=None):
     base = GEO/'street-stream'
     manifest = read(base/'manifest.json')
     widths = [1.6, 3.6, 5.4, 7.7, 10.5, 13.6, 18]
+    widths_by_row = {}
+    for source, points, width in read(SRC/'island-passage-lanes.json'):
+        if width:
+            row = source if points is None else source[:3] + [v for point in points for v in point]
+            widths_by_row[tuple(row)] = width
     for file in [manifest['core'], *[t['file'] for t in manifest['tiles']]]:
         for kind,flags,layer,*xz in json.loads(gzip.decompress((base/file).read_bytes())):
             if layer or flags & 3 or not -1 <= kind <= 5 or len(xz) < 4:
                 continue
-            streets.append(around(as_line(xz), widths[kind+1]/2))
+            width = widths_by_row.get((kind, flags, layer, *xz), widths[kind+1])
+            streets.append(around(as_line(xz), width/2))
             if access is not None and 0 <= kind <= 3:
                 access.append((kind, streets[-1]))
     return s.STRtree(streets), sidewalks

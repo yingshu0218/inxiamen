@@ -351,6 +351,16 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         float paving=max(block*.65,lakeDistrict && urban.g<.245 ? .50*(1.-green) : 0.);
         diffuseColor.rgb=mix(diffuseColor.rgb,court,paving*(1.-plot.r));
       }
+      #ifdef USE_AOMAP
+        // The coverage and edge fields live on the existing contact atlas.
+        // Derivatives stay valid across land-use and city tile boundaries.
+        vec2 context=texture2D(aoMap,vAoMapUv).gb;
+        float reach=smoothstep(.018,.135,context.x)*(1.-smoothstep(12.,38.,footprint));
+        if(reach>0.){
+          diffuseColor.rgb=islandPaving(diffuseColor.rgb,plot,context,gXZ,footprint,
+            grain,thicket,urban.r,reach);
+        }
+      #endif
       ${bayTracks}
       vec2 maskDx=dFdx(gXZ)*vec2(1.,-1.);
       vec2 maskDy=dFdy(gXZ)*vec2(1.,-1.);

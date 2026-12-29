@@ -25,6 +25,7 @@ import { applyResidentialBlocks } from './residential-blocks.js';
 import { islandResidencePieces } from './residential/island-profiles.js';
 import { meetsAuthoredFootprint } from './residential/authored-footprints.js';
 import { replacesWorkplaceFootprint } from './island-workplaces.js';
+import { passageParts } from './island-passages.js';
 import { adjustedGroundBodies, roadEdgeBodies } from './island-housing.js';
 import { replacesSignature } from './landmark-island-signatures.js';
 import { replacesWinlandFootprint } from './landmark-winland-ifc.js';
@@ -96,6 +97,11 @@ export async function buildCity(parent,geo,frame,material,index,buffer,bridgeFoo
     for(const rings of parts)place({...b,rings,correctedResidentialFootprint:true,verifiedLaneTrim:true});
   }
   function place(b) {
+    const parts=passageParts(b);
+    if (!parts) return collect(b);
+    for (const part of parts) collect(part);
+  }
+  function collect(b) {
     const ring=b.rings[0];
     const [x,z]=centroid(ring);
     b.x=x;b.z=z;

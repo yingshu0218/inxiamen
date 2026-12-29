@@ -92,8 +92,9 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   reflection.wrapS = THREE.RepeatWrapping;
   reflection.anisotropy = 4;
   const broadcastMaterial = archMaterial(darkness, minute, facade, climate);
-  // Three's AO shader only reads .r. Let WebGL upload this image as R8.
-  occlusion.format=THREE.RedFormat;
+  // R is shared contact shading, G is island cover. Low-memory devices
+  // omit only the optional proximity channel (B then samples as zero).
+  if (mobile) occlusion.format=THREE.RGFormat;
   const groundMaterials = new Map();
   if(geo.uniforms)geo.uniforms.cityRelief=relief;
   if (geo.group)

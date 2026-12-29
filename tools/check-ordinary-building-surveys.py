@@ -168,12 +168,44 @@ def audit(args):
     alley_reviews = {(0, outline(rings)): (rings, parts)
                      for name in ("alley", "coast")
                      for _, rings, _, parts in load(ROOT / f"src/island-{name}-reviews.json")}
+    # A passage can replace a retained survey clip or separate the lower
+    # floor of a named building. Each successor must still be present,
+    # including the original upper outline at its exact new elevation.
+    passages = load(ROOT / "src/island-passage-buildings.json")
+    passage_by_id = {r["id"]: r for r in passages if "id" in r}
+    passage_by_shape = {(0, outline(r["source"])): r for r in passages}
+    assert len(passage_by_shape) == len(passages)
+    installed = {body_key(row): row for row in after}
+    piece_names = {}
+    for original, edit in passage_by_shape.items():
+        assert original not in installed, edit["key"]
+        if "rise" in edit:
+            upper = installed[edit["rise"], original[1]]
+            assert upper["datum"] == edit["datum"]
+            assert abs(upper["height"] - edit.get("top", edit["height"])) < .001
+            if "parts" in edit:
+                assert upper["roof"]["soffit"] and edit["parts"]
+        for j, rings in enumerate(edit.get("parts", [])):
+            part = installed[0, outline(rings)]
+            assert part["datum"] == edit["datum"] and part["rings"] == rings
+            assert part["use"] == edit["use"] and geometry(part).is_valid
+            assert abs(part["height"] - edit.get("rise", edit["height"])) < .001
+            if "rise" in edit:
+                assert part["roof"]["passageWall"]
+            piece_names[outline(rings)] = f"{edit['key']}-{j}"
+        piece_names[original[1]] = edit["key"]
     retirement_keys, survey_shapes, retained_shapes = set(), set(), set()
     sources = {}
     for f, source in documents.items():
         expected, prior = source["buildings"], source["retire"]
         for row in expected:
             v = by_id[row["id"]]
+            if amendment := passage_by_id.get(row["id"]):
+                assert row["rings"] == amendment["source"] and not row.get("base")
+                assert abs(row["height"]-amendment["height"]) < .001
+                assert amendment["use"] == row["use"]
+                row = {**row, "base": amendment["rise"],
+                       "roof": {**(row.get("roof") or {"kind": "flat"}), "soffit": True}}
             assert body_key(v["volume"]) == body_key(row)
             assert geometry(row).is_valid
             assert abs(v["volume"]["height"] - row["height"]) < .001
@@ -203,6 +235,14 @@ def audit(args):
             retirement_keys.add(key)
             keep.remove(key)
             keep.update((0, outline(p)) for p in parts)
+        for key in keep.intersection(passage_by_shape):
+            amendment = passage_by_shape[key]
+            keep.remove(key)
+            keep.update((0, outline(rings)) for rings in amendment.get("parts", []))
+            if "rise" in amendment:
+                keep.add((amendment["rise"], key[1]))
+            else:
+                retirement_keys.add(key)
         assert not ((retired - new_keys) & after_keys.keys()), f"Retirement still drawn in {f.name}"
         assert keep <= after_keys.keys(), f"Clipped pieces missing from {f.name}"
         retirement_keys.update((retired - new_keys) - keep)
@@ -261,7 +301,8 @@ def audit(args):
                 assert abs(emitted_floor - row["datum"] - base) <= .0051
             assert abs(emitted_top - top) <= .0051
             assert abs(collider_top - top) <= .000051
-            datums[row["id"]] = {"datum": row["datum"], "bottom": emitted_floor,
+            label = row["id"] if "id" in row else piece_names[shape]
+            datums[label] = {"datum": row["datum"], "bottom": emitted_floor,
                                   "top": emitted_top, "collisionTop": collider_top}
         stats["sharedDatums"] = datums
         stats.update(revision=streamed, startupSHA256=sha, tiers=audited)

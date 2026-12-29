@@ -1,4 +1,8 @@
-"""Build the single-channel contact field shared by terrain and city paving.
+"""Build the shared terrain contact, cover and apron fields.
+
+python tools/prepare-island-shade.py CITY_JSON STEM_BIN OUTPUT ALLEY_BIN CACHE
+Use the installed streets from export-island-alleys.mjs and the Z17 cache
+from audit-island-imagery.py.
 
 Use the city export from check-island-footprints and the Float32 x/y/z,
 size/form/shade stream from export-island-groves.mjs. The original bay
@@ -58,7 +62,8 @@ def base_field():
     return map_coordinates(old, np.meshgrid(pz, px, indexing='ij'), order=1, mode='nearest')
 
 
-def prepare(city, stems, out):
+def prepare(city, stems, out, streets, cache):
+    from island_cover import ground_channels
     assert hashlib.sha256(city.read_bytes()).hexdigest() == read(GEO/'city-blocks/manifest.json')['sourceSHA256']
     island = sh.Polygon(read(GEO/'islands.json')['xiamen']).buffer(0)
     sh.prepare(island)
@@ -97,7 +102,15 @@ def prepare(city, stems, out):
                      transform=from_origin(X[1], Z[1], 5, -5), dtype='uint8')
     mix = gaussian_filter(area.astype(np.float32), .8)
     region[:] = np.rint(region*(1-mix) + (255-np.minimum(173, shade))*mix)
-    Image.fromarray(field).save(out, quality=90, method=5)
+    x = X[1]+(np.arange(w)+.5)*5
+    z = Z[1]+(np.arange(h)+.5)*5
+    cover, edge = ground_channels(cache, streets, island, x, z, buildings)
+    packed = np.zeros((SIZE, SIZE, 3), dtype=np.uint8)
+    packed[:, :, 0] = field
+    region = packed[V[1]:V[2], U[1]:U[2]]
+    region[:, :, 1], region[:, :, 2] = cover, edge
+    # Chroma subsampling would leak the coverage classes into occlusion.
+    Image.fromarray(packed).save(out, lossless=True, method=4)
     print(len(buildings), 'buildings', len(trees), 'tree samples', out.stat().st_size, 'bytes')
 
 
@@ -106,5 +119,7 @@ if __name__ == '__main__':
     parser.add_argument('city', type=Path)
     parser.add_argument('stems', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('streets', type=Path)
+    parser.add_argument('cache', type=Path)
     args = parser.parse_args()
-    prepare(args.city, args.stems, args.output)
+    prepare(args.city, args.stems, args.output, args.streets, args.cache)

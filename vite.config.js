@@ -22,7 +22,7 @@ export default defineConfig({
               entriesAwareMergeThreshold: 150_000, maxSize: 540_000},
             {...scene, name: 'flight', priority: 4, test: /\/src\/(atmosphere|aircraft|geography)\.js$/},
             {...scene, name: 'island', priority: 3, test: /\/src\/(island-road-surface|landmark-gulangyu|gulangyu-heritage)\.js$/},
-            {...scene, name: 'landmarks', priority: 2, test: /\/src\/scenery-landmarks\.js$/},
+            {...scene, name: 'landmarks', priority: 2, maxSize: 480_000, test: /\/src\/scenery-landmarks\.js$/},
           ],
         },
       },

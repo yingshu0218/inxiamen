@@ -1,3 +1,4 @@
+import { ShapeUtils, Vector2 } from 'three';
 import { drawCoastalTower } from './coastal-towers.js';
 import { drawPorch } from './haicang-avenue/porch.js';
 import { drawSiliHome } from './sili-community.js';
@@ -105,6 +106,21 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
   const base=b.datum??ground[ground.length>>1];
   const top=base+h, bottom=b.base>0?base+b.base:Math.min(lowest,ground[0])-.65;
   if(top<=bottom)return;
+  if (b.roof?.passageWall) {
+    // At distance the skyline packer needs both a wall and a cap.
+    prism(batch,ring,bottom,top,'#978f82',level==='far'?'#928e83':null,
+      level==='far'?0:litSurface.graniteFacing,seed,0,0,holes);
+    index.add(ring,top,holes);
+    return;
+  }
+  if (b.roof?.soffit && level!=='far') {
+    // Extruding only side walls leaves the inside of a passage open to
+    // the sky. Earcut's positive X/Z winding gives the underside a -Y normal.
+    const vectors = points => points.map(([x,z]) => new Vector2(x,z));
+    const triangles = ShapeUtils.triangulateShape(vectors(ring), holes.map(vectors));
+    const lower = b.rings.flat().map(([x,z]) => [x,bottom,z]);
+    for (const tri of triangles) batch.face(tri.map(i => lower[i]), '#8b877f');
+  }
   if (b.roof?.crown) {
     drawCoastalTower(batch, b, bottom, base, top, level, seed);
     index.add(ring, top);
