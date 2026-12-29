@@ -1,3 +1,4 @@
+import { aerialGLSL } from './daylight.js';
 import clearanceGaps from './island-canopy-gaps.json' with { type:'json' };
 import bayRoad from './streaming/bay-road.json' with { type: 'json' };
 import { coastalGroves } from './coast/groves.js';
@@ -150,10 +151,12 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       ${cloudShadowGLSL}
       ${reliefGLSL}
       ${hillVertex}
+      ${aerialGLSL}
+      uniform float airMist;
       ${treeShape}
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
       varying vec2 crownPosition;varying vec3 crownLight;varying float leafTone;
-      varying vec3 hillTint;
+      varying vec3 hillTint; varying vec4 leafAir;
       void main(){
         vec3 cam=normalize(cameraPosition-treeCenter);
         above=clamp(cam.y,0.,1.);
@@ -188,21 +191,32 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         vec3 canopy=treeCenter+vec3(0.,form.x*.65,0.);
         float shelter=blockShelter(canopy);
         leafTone=fract(dot(treeCenter.xz,vec2(.3819,.7183))+.16*form.x);
-        crownLight*=1.-.92*shelter;
         float beam=directSunAt(canopy);
+        float sunlight=beam*(1.-.83*overcast());
+        crownLight*=(1.-.92*shelter)*mix(.23,1.,sunlight);
+        float warm=1.-smoothstep(.045,.45,airSun.y);
+        float facing=smoothstep(-.58,.62,dot(normalize(cameraPosition-canopy),airSun));
+        float evening=warm*smoothstep(-.03,.09,airSun.y)*sunlight;
+        // Direct light warms the outer leaves. The undersides borrow their
+        // blue-green fill from the sky. Unlit crowns recede with their hill.
+        leafAir=coastalAir(canopy-cameraPosition,airSun,airMist);
+
         shade=form.z*mix(.76,1.19,beam)*(1.-.39*shelter);
         hillTint=vec3(1.);
         if(hillForm.x>0.){
           vec3 slope=hillExposure(airSun);
           // Keep the solar key and broad hillside shading in agreement;
           // cloud diffusion suppresses contrasts without reversing them.
-          float key=beam*(1.-.83*overcast());
+          float key=sunlight;
           float light=1.+key*(.91*slope.x-.35*slope.z)+.23*slope.y;
           float dry=clamp(.48+.48*slope.y+.17*hillForm.z,0.,1.);
           vec3 tint=mix(vec3(.52,.81,.94),vec3(1.09,1.08,.82),dry);
           hillTint=mix(vec3(1.),tint,hillForm.x)*max(.39,light);
           crownLight*=1.-.86*slope.z;
         }
+        vec3 tint=mix(vec3(.78,.92,1.11),vec3(.94,.99,1.02),sunlight);
+        hillTint*=mix(vec3(1.),tint,smoothstep(-.09,.015,airSun.y));
+        hillTint*=mix(vec3(1.),vec3(1.28,.915,.69),evening*(.39+.61*facing));
         eyeDistance=-mvPosition.z;
         gl_Position=projectionMatrix*mvPosition;
         #include <logdepthbuf_vertex>
@@ -215,7 +229,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       uniform sampler2D uLeaf;uniform float uDark;uniform bool coverageSamples;
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
       varying vec2 crownPosition;varying vec3 crownLight;varying float leafTone;
-      varying vec3 hillTint;
+      varying vec3 hillTint; varying vec4 leafAir;
       void main(){
         #include <logdepthbuf_fragment>
         vec4 tree=texture2D(uLeaf,sampleUV);
@@ -240,7 +254,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         float ambient=mix(.59,1.05,underside)*(1.-.20*smoothstep(.53,1.,r2));
         softLeaf*=topLight*mix(tint*ambient,vec3(1.),max(farCrown,uDark));
         vec3 lighting=mix(vec3(.82,.87,.89),vec3(1.37,1.26,1.05),key);
-        gl_FragColor=vec4(softLeaf*shade*sky*lighting*hillTint,coverage);
+        gl_FragColor=vec4(softLeaf*shade*sky*lighting*hillTint*leafAir.a+leafAir.rgb,coverage);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

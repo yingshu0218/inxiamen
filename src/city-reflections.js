@@ -1,5 +1,5 @@
 import {clearAirGLSL} from './sky-radiance.js';
-import {cloudViewGLSL} from './clouds.js';
+import {cloudViewGLSL} from './cloud-view.js';
 
 // Share the view's current volumetric cloud capture. Ordinary glazing has
 // no fixed panorama. The local skyline is reconstructed from roof heights

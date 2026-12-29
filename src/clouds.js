@@ -1,3 +1,5 @@
+import { directionalWarp, cloudViewGLSL } from './cloud-view.js';
+import { aerialGLSL } from './daylight.js';
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
@@ -64,40 +66,6 @@ const weatherField = `
     return (1.-shade*sunlight)*(1.-upper*sunlight);
   }`;
 
-const directionalWarp = `
-  uniform mat3 cloudFrame;
-  uniform vec3 cloudFocus;
-  uniform float focusWarp;
-  vec3 warpAround(vec3 d,vec3 axis,float b){
-    float c=dot(d,axis);
-    return ((d-axis*c)*sqrt(1.-b*b)+axis*(c-b))/(1.-b*c);
-  }
-  vec3 warpDirection(vec3 d,float b){return warpAround(d,cloudFocus,b);}
-  // Each capture has its own camera basis. Its poles stay outside the
-  // central view, even when the viewer looks vertically or rolls.
-  vec2 directionUV(vec3 world,mat3 frame){
-    vec3 d=world*frame;
-    float az=dot(d.xz,d.xz)>1.e-12?atan(d.x,-d.z):0.;
-    return vec2(az*.159154943+.5,asin(clamp(d.y,-1.,1.))*.318309886+.5);
-  }`;
-export const cloudViewGLSL =
-  directionalWarp +
-  `
-  uniform sampler2D cloudLight, cloudDepth;
-  uniform vec3 cloudEye;
-  uniform vec4 stormStrike;
-  vec3 stormGlow(vec3 origin,vec3 ray){
-    if(stormStrike.w<=0.) return vec3(0.);
-    vec3 toStrike=stormStrike.xyz-origin;
-    float facing=max(0.,dot(ray,toStrike/max(1.,length(toStrike))));
-    return vec3(.55,.65,.90)*stormStrike.w*pow(facing,14.);
-  }
-  vec2 airUV(vec3 ray){
-    return directionUV(warpDirection(ray,focusWarp),cloudFrame);
-  }
-  vec3 airBeamColor(vec3 sun){
-    return mix(vec3(1.20,.47,.14),vec3(1.02,.89,.68),smoothstep(.02,.49,sun.y));
-  }`;
 export { weatherField as cloudShadowGLSL };
 
 const nearRanges = 'const vec4 nearMetres=vec4(25.,95.,270.,720.);';
@@ -151,10 +119,16 @@ float hullAt(vec3 q,float bias,float sheetTop,float lod){
 float lightDensity(vec3 q,float bias,float sheetTop,float lod){
   return smoothstep(-36.,88.,hullAt(q,bias,sheetTop,lod));
 }
+// An elevated cloud sees the sun a little longer than the sea. Local
+// horizon dip is approximately sqrt(2h/R). Fade over the last part of
+// the optical path so low banks enter twilight before the high veil.
+float solarVisibility(float height){
+  return smoothstep(-.004,.029,airSun.y+sqrt(max(height,0.)*(2./6371000.)));
+}
 float surfaceDetail(vec3 p,float lod,float crown){
   vec2 curl=textureLod(airShape,p,lod).rg;
   float fine=textureLod(airShape,p*3.81+vec3(.39,clockSeconds*.00011,.62),lod+.35).g;
-  return (curl.r-.5)*mix(135.,190.,crown)+(curl.g-.5)*78.+(fine-.5)*mix(27.,43.,crown);
+  return (curl.r-.5)*mix(130.,174.,crown)+(curl.g-.5)*87.+(fine-.5)*mix(48.,64.,crown);
 }
 void main(){
   float az=(at.x-.5)*2.*PI, el=(at.y-.5)*PI;
@@ -164,14 +138,19 @@ void main(){
   float r0=(airBase-mix(.29,.50,bankRelief)*airHeight-eye.y)/dy, r1=(lowTop-eye.y)/dy;
   float start=max(0.,min(r0,r1)), end=airCover>0.?min(34000.,max(r0,r1)):0.;
   float toward=max(0.,dot(ray,airSun)), day=smoothstep(-.19,-.003,airSun.y);
-  float gold=(1.-smoothstep(.04,.46,airSun.y))*(1.-airNight);
-  vec3 sunColor=mix(vec3(1.38,1.32,1.22),vec3(1.65,.77,.37),gold)*day*(1.-.73*airRain);
-  vec3 ambient=mix(vec3(.285,.395,.585),vec3(.34,.282,.39),gold);
+  float gold=(1.-smoothstep(.025,.375,airSun.y))*(1.-airNight);
+  vec3 solar=mix(vec3(1.65,1.51,1.33),vec3(2.05,.8,.245),gold)*day*(1.-.73*airRain);
+  vec3 ambient=mix(vec3(.227,.35,.579),vec3(.261,.215,.345),gold);
   ambient=mix(ambient,vec3(.024,.036,.068),airNight);
   vec3 key=normalize(mix(airSun,lunar,smoothstep(.35,.95,airNight)));
-  sunColor+=vec3(.085,.113,.165)*lunarIllumination*airNight*smoothstep(-.03,.30,lunar.y);
-  float rim=.66*pow(max(0.,dot(ray,key)),9.);
-  vec3 airColor=mix(mix(vec3(.65,.76,.88),vec3(.86,.59,.44),gold),vec3(.038,.048,.074),airNight);
+  vec3 moonColor=vec3(.085,.113,.165)*lunarIllumination*airNight*smoothstep(-.03,.30,lunar.y);
+  float twilight=day*(1.-smoothstep(-.037,.041,airSun.y));
+  ambient=mix(ambient,vec3(.145,.167,.268),twilight);
+  vec3 sunColor=solar*solarVisibility(airBase+.45*airHeight)+moonColor;
+  vec3 midSun=solar*solarVisibility(middleBase()+.5*middleDepth())+moonColor;
+  float rim=.83*pow(max(0.,dot(ray,key)),12.);
+  vec3 airColor=mix(mix(vec3(.534,.695,.867),vec3(.752,.442,.31),gold),vec3(.038,.048,.074),airNight);
+  airColor=mix(airColor,vec3(.254,.194,.287),twilight);
   float wet=overcast(), trans=1., front=60000., opacity=0., weightedDist=0.;
   vec4 nearTau=vec4(0.);
   vec3 sum=vec3(0.);
@@ -217,29 +196,38 @@ void main(){
     float detail=surfaceDetail(turbulence,lod,crown);
     float edge=hull+detail;
     // A long grazing step covers a wider piece of a distant cloud boundary.
-    float edgeWidth=clamp((stride-64.)*.40,0.,106.);
-    float d=smoothstep(-38.-edgeWidth,92.+edgeWidth,edge)*smoothstep(0.,.18,mass);
+    float edgeWidth=clamp((stride-64.)*.33,0.,101.);
+    float d=smoothstep(-27.-edgeWidth,69.+edgeWidth,edge)*smoothstep(0.,.18,mass);
     if(d>.001){
       vec3 lightStep=key*vec3(1./7125.,1100./(1440.*thickness),1./7125.);
+      // Probe the advected billows as well as their large-scale hull.
+      // A sample on the bright side of a small lobe sees a different
+      // thickness than one on the other side, even deep inside a bank.
+      vec2 sunCurl=textureLod(airShape,turbulence+key*.03355,lod).rg-.5;
+      float sunDetail=dot(sunCurl,vec2(mix(130.,174.,crown),87.));
       float sunEdge=hullAt(q+lightStep*55.,bias,sheetTop,lod)
-                   +detail*.82;
-      float s1=smoothstep(-36.,88.,sunEdge);
+                   +mix(detail,sunDetail,.77);
+      float s1=smoothstep(-26.,73.,sunEdge);
       float s2=lightDensity(q+lightStep*165.,bias,sheetTop,lod);
       float s3=lightDensity(q+lightStep*390.,bias,sheetTop,lod+.45);
       float s4=lightDensity(q+lightStep*810.,bias,sheetTop,lod+1.);
-      float tau=(28.*d+82.*s1+167.*s2+321.*s3+210.*s4)*.009;
+      float tau=(23.*d+83.*s1+167.*s2+321.*s3+210.*s4)*.0106;
       float facing=smoothstep(-.39,.89,(edge-sunEdge)/55.);
-      float direct=exp(-tau)*(.31+.90*facing), bounce=exp(-.29*tau);
+      float direct=exp(-tau)*(.20+1.13*facing), bounce=exp(-.315*tau);
       float heightLight=smoothstep(-.04,.91,h);
       // Forward-scattered light is strongest along optically thin, sun-facing margins.
-      float fringe=.30*rim*(1.-d);
-      // Skylight seeps into the broken underside through thinner lobes.
-      float underlight=(1.-heightLight)*clamp(.5+detail*.009,.0,1.);
-      float skyFill=mix(.33,.94,heightLight)*(.79+.21*bounce)+.15*underlight;
-      vec3 lit=ambient*skyFill+sunColor*(direct*(1.07+rim)+(.14+.12*heightLight+fringe)*bounce);
-      float path=1.-exp(-dist*(.000049+.000068*airMist));
+      float fringe=rim*(1.-d)*(.62+.43*facing);
+      // The vertical optical path controls the diffuse light that reaches
+      // the underside. The denser central shelf receives less blue sky
+      // than its broken margins, even with no direct solar illumination.
+      vec3 skyStep=vec3(0.,175.*1100./(1440.*thickness),0.);
+      float ceiling=lightDensity(q+skyStep,bias,sheetTop,lod+.42);
+      float underlight=(1.-heightLight)*clamp(.52+detail*.008,.0,1.);
+      float skyFill=mix(.48,1.04,heightLight)*(.95+.17*bounce-.31*ceiling)+.16*underlight;
+      vec3 lit=ambient*skyFill+sunColor*(direct*(1.11+rim)+(.13+.165*heightLight+fringe)*bounce);
+      float path=1.-exp(-dist*(.000034+.000073*airMist));
       lit=mix(lit,airColor,min(.88,path+.14*smoothstep(7400.,25000.,dist)));
-      float extinction=d*(.006+.006*mass+.004*airRain)*(1.-smoothstep(15500.,32000.,dist));
+      float extinction=d*(.0075+.007*mass+.004*airRain)*(1.-smoothstep(15500.,32000.,dist));
       extinction*=mix(1.,.32+.68*mass,smoothstep(5000.,19000.,dist));
       extinction*=1.-smoothstep(.90,1.,float(i)/float(VIEW_STEPS));
       float scatter=1.-exp(-extinction*stride);
@@ -292,7 +280,7 @@ void main(){
                 *(1.-smoothstep(.74,1.,probe.y));
       float w=mt*(1.-exp(-sigma*(right-left)));
       float direct=(.39+.32*height+.21*rim)*exp(-1.7*shade);
-      ml+=w*(ambient*(.51+.43*height)+sunColor*direct);
+      ml+=w*(ambient*(.51+.43*height)+midSun*direct);
       md+=w*along; mt-=w;
       if(w>.015)front=min(front,along);
       nearTau+=sigma*clamp(nearMetres-left,0.,right-left);
@@ -337,6 +325,7 @@ void main(){
       nearTau+=sigma*clamp(nearMetres-left,0.,stepIce);
     }
     vec3 iceLight=mix(mix(vec3(.68,.79,.91),vec3(1.05,.68,.50),gold),vec3(.041,.058,.091),airNight);
+    iceLight=mix(iceLight,vec3(.241,.194,.281),twilight*(1.-solarVisibility(iceBase)));
     float before=iceFirst?1.:trans, behind=iceFirst?it:1.;
     sum=sum*behind+iceLight*(1.-it)*before;
     opacity=opacity*behind+(1.-it)*before;
@@ -407,6 +396,7 @@ export async function createClouds(scene, renderer) {
     airBase: { value: 840 },
     airHeight: { value: 1250 },
     airCover: { value: 0.37 },
+    airMist: { value: 0 },
     bankRelief: { value: .30 },
   };
   const panorama = new THREE.WebGLRenderTarget(compact ? 576 : 832, compact ? 224 : 320, {
@@ -431,7 +421,10 @@ export async function createClouds(scene, renderer) {
   const motionTarget = panorama.clone();
   motionTarget.setSize(compact ? 320 : 480, compact ? 132 : 192);
   const motion = makeCapture(motionTarget);
-  const stillWarp = .62, motionWarp = .70;
+  // Spend more of the existing atlas on the centre of the field of view.
+  // The reconstruction and mirror both use the same angular transform.
+  const stillWarp = .704, motionWarp = .758;
+  let previousWarp=motionWarp;
   const previousEye = new THREE.Vector3(), previousDirection = new THREE.Vector3();
   let recovering = false;
   const view = {
@@ -593,6 +586,7 @@ export async function createClouds(scene, renderer) {
     const sourceChanged = source !== previousSource;
     previousSource = source;
     const relief=field.bankRelief.value=preset?.lowCloud != null || forecast ? 1 : .30;
+    field.airMist.value=state.mist;
     field.airCover.value = state.lowCloud ?? state.cloud;
     field.upperCover.value.set(state.midCloud ?? (forecast ? .42*state.cloud : .09+.33*state.cloud),
       state.highCloud ?? (forecast ? .55*state.cloud : .23+.49*state.cloud));
@@ -633,10 +627,18 @@ export async function createClouds(scene, renderer) {
     const depthScale = Math.max(650, clearance + 350);
     const focalPixels = .5 * (renderer.domElement?.height || 450) * camera.projectionMatrix.elements[5];
     const projectedTravel = camera.position.distanceTo(previousEye) * (2 * strips) * focalPixels / depthScale;
-    const moving = previousTime >= 0 && (projectedTravel > 8 || previousDirection.dot(direction) < .95106);
+    // The poles of a focused capture lie acos(warp) from the gaze.
+    // Reserve three degrees above and below the projected viewport, also
+    // for portrait zooms. Changing warp invalidates both atlas histories.
+    const projection=camera.projectionMatrix.elements;
+    const halfAngle=Math.atan2(1+Math.abs(projection[9]),projection[5]);
+    const warp=Math.min(motionWarp, Math.max(0,Math.cos(halfAngle+Math.PI/60)));
+    const reframed=warp!==previousWarp;
+    previousWarp=warp;
+    const moving = previousTime >= 0 && (reframed || projectedTravel > 8 || previousDirection.dot(direction) < .95106);
     previousEye.copy(camera.position);
     previousDirection.copy(direction);
-    const cut = previouslyEmpty || sourceChanged || !Number.isFinite(current.time) || state.time < previousTime ||
+    const cut = reframed || previouslyEmpty || sourceChanged || !Number.isFinite(current.time) || state.time < previousTime ||
       Math.abs(state.minute - (current.minute ?? state.minute)) > 3 ||
       Math.abs(state.cloud - (current.cover ?? state.cloud)) > .14 ||
       Math.abs(field.airBase.value - (current.base ?? field.airBase.value)) > 200 ||
@@ -651,7 +653,7 @@ export async function createClouds(scene, renderer) {
         capture.time=state.time; capture.minute=state.minute; capture.cover=state.cloud; capture.base=field.airBase.value;
         capture.frame.copy(view.eyeRotation.value);
         uniforms.cloudFrame.value.copy(capture.frame);
-        uniforms.focusWarp.value = moving ? motionWarp : stillWarp;
+        uniforms.focusWarp.value = moving ? warp : Math.min(warp,stillWarp);
         uniforms.eye.value.copy(capture.eye); uniforms.cloudFocus.value.copy(direction);
         uniforms.airFlow.value.copy(flow); uniforms.airWind.value.copy(capture.wind); uniforms.airSun.value.copy(sun);
         uniforms.upperCover.value.copy(field.upperCover.value);
@@ -686,7 +688,7 @@ export async function createClouds(scene, renderer) {
     const shown = recovering ? motion : current;
     const blend = !recovering && hasHistory;
     const old = blend ? history : shown;
-    view.focusWarp.value = recovering ? motionWarp : stillWarp;
+    view.focusWarp.value = recovering ? warp : Math.min(warp,stillWarp);
     view.cloudFrame.value.copy(shown.frame);
     cameraUniforms.lastFrame.value.copy(old.frame);
     view.cloudFocus.value.copy(shown.focus);
@@ -732,16 +734,22 @@ export async function createClouds(scene, renderer) {
           airWorld=(modelMatrix*atmosphericPoint).xyz;`
           );
         shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', '#include <common>\nvarying vec3 airWorld;\n' + weatherField)
+          .replace('#include <common>', '#include <common>\nvarying vec3 airWorld;\n' + weatherField + aerialGLSL + '\nuniform float airMist;')
           .replace(
             '#include <lights_fragment_end>',
             `#include <lights_fragment_end>
             float cloudSun=directSunAt(airWorld);
-            reflectedLight.directDiffuse*=mix(.23,1.,cloudSun);
-            reflectedLight.directSpecular*=mix(.09,1.,cloudSun);`
-          );
+            reflectedLight.directDiffuse*=mix(.16,1.,cloudSun);
+            reflectedLight.directSpecular*=mix(.07,1.,cloudSun);`
+          )
+          .replace('#include <opaque_fragment>', `
+            #ifdef USE_FOG
+              vec4 layer=coastalAir(airWorld-cameraPosition,airSun,airMist);
+              outgoingLight=outgoingLight*layer.a+layer.rgb;
+            #endif
+            #include <opaque_fragment>`);
       };
-      mat.customProgramCacheKey = () => key + '-marine-sun-1';
+      mat.customProgramCacheKey = () => key + '-marine-sun-2';
       mat.needsUpdate = true;
     }
   }

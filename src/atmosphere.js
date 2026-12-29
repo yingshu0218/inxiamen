@@ -1,10 +1,13 @@
+import { coastalDaylight } from './daylight.js';
+import { waterSlopes, seaBandsGLSL } from './sea-surface.js';
 import {updateSeaWeather} from './sea-weather.js';
 import * as THREE from 'three';
 import { snapShadowTarget } from './shadow-placement.js';
 import { createShadowRefresh } from './shadow-refresh.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { clamp, damp } from './flight.js';
-import { createClouds, cloudShadowGLSL, cloudViewGLSL } from './clouds.js';
+import { createClouds, cloudShadowGLSL } from './clouds.js';
+import { cloudViewGLSL } from './cloud-view.js';
 import { astronomyDay, advanceCelestialClock, sampleCelestialTime } from './celestial-clock.js';
 import { clearAirGLSL, skyFillTexture } from './sky-radiance.js';
 import { celestialDiscsGLSL } from './celestial-discs.js';
@@ -65,58 +68,6 @@ vec3 skyRadiance(vec3 d,bool showStars){
   }
   return sky;
 }`;
-
-// A repeatable directional wave spectrum. Interpolated, mipmapped slopes keep the
-// silhouette of the sunset reflection soft all the way to the horizon.
-function waterSlopes() {
-  const n = 256,
-    data = new Uint8Array(n * n * 4),
-    waves = [];
-  let seed = 719;
-  function random() {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  }
-  for (let i = 0; i < 39; i++) {
-    const frequency = 1.8 + Math.pow(random(), 1.6) * 31,
-      az = -0.72 + (random() - 0.5) * (i % 5 === 0 ? 4 : 1.8);
-    const x = Math.round(Math.cos(az) * frequency),
-      y = Math.round(Math.sin(az) * frequency);
-    const mag = Math.hypot(x, y) || 1;
-    waves.push({
-      x,
-      y,
-      phase: random() * Math.PI * 2,
-      sx: (x / mag) * (0.056 + 0.052 * random()),
-      sy: (y / mag) * (0.056 + 0.052 * random()),
-    });
-  }
-  for (let z = 0; z < n; z++)
-    for (let x = 0; x < n; x++) {
-      let sx = 0,
-        sy = 0;
-      for (const w of waves) {
-        const a = Math.sin(((x * w.x + z * w.y) * Math.PI * 2) / n + w.phase);
-        sx += w.sx * a;
-        sy += w.sy * a;
-      }
-      const i = (z * n + x) * 4;
-      data[i] = Math.round(127.5 + clamp(sx, -1, 1) * 127.5);
-      data[i + 1] = Math.round(127.5 + clamp(sy, -1, 1) * 127.5);
-      // The blue mip chain carries E[|slope|²]. Filtered RG alone loses
-      // the spread of subpixel normals before the nonlinear sun highlight.
-      const dx = data[i] / 127.5 - 1, dy = data[i + 1] / 127.5 - 1;
-      data[i + 2] = Math.round(127.5 * (dx * dx + dy * dy));
-      data[i + 3] = 255;
-    }
-  const texture = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
-}
 
 // Keep the fragment-depth shader off open water so hardware depth rejection
 // still works there. The two indexed meshes tile the same flat water surface.
@@ -328,36 +279,33 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       // Cover the slant footprint as the view opens out. The coarse end
       // spans 1.32 times the ordinary mip footprint; close ripples retain it.
       float waveBias=.40*smoothstep(4.,38.,metresPerPixel);
-      float waveGroup=noise2(p*.0027+vec2(t*.003,-t*.002));
-      vec3 band0=texture2D(waves,(p+waveDrift)*.00091+vec2(t*.00053,-t*.00033),waveBias).rgb;
-      vec2 w0=band0.rg*2.-1.;
-      vec3 band1=texture2D(waves,(p+waveDrift)*.0058+vec2(t*.0031,t*.0022)+w0*.05,waveBias).rgb;
-      vec3 band2=texture2D(waves,mat2(.71,.70,-.70,.71)*p*.018+vec2(-t*.006,t*.004),waveBias).rgb;
-      vec2 w1=band1.rg*2.-1.,w2=band2.rg*2.-1.;
-      vec3 amplitude=vec3(.105,.084,.036*detail)*rough*(.78+.44*waveGroup)*mix(1.,.39,sheltered);
-      vec2 slope=w0*amplitude.x+w1*amplitude.y+w2*amplitude.z;
-      vec3 unresolved=max(vec3(0.),2.*vec3(band0.b,band1.b,band2.b)-vec3(dot(w0,w0),dot(w1,w1),dot(w2,w2)));
-      float componentVariance=.5*dot(unresolved,amplitude*amplitude);
-      vec3 normal=normalize(vec3(slope.x,1.,slope.y));
+      ${seaBandsGLSL}
       vec3 reflected=reflect(-viewDir,normal); reflected.y=max(.009,reflected.y);
-      float fr=.045+.71*pow(1.-clamp(dot(viewDir,normal),0.,1.),3.8);
-      float shallow=1.-smoothstep(10.,285.,shore);
+      float fr=.028+.745*pow(1.-clamp(dot(viewDir,normal),0.,1.),4.15);
+      // The shoreline chart supplies distance, not depth. Break up the
+      // shallow colour gradually before its distance field saturates.
+      float shelf=shore*(.83+.40*noise2(p*.0058)+.13*w0.y);
+      float shallow=1.-smoothstep(4.,236.,shelf);
       float daylight=1.-night*.93;
-      vec3 base=mix(vec3(.013,.061,.073),vec3(.069,.19,.15),shallow*.67)*daylight;
-      base=mix(base,vec3(.033,.103,.091)*daylight,sheltered*.88);
-      base*=.90+.15*waveGroup;
-      vec3 sky=reflectedSky(wp,reflected,componentVariance);
+      float solar=smoothstep(.02,.39,sunDir.y);
       float direct=directSunAt(wp);
-      base*=mix(.66,1.08,direct);
+      float beam=direct*smoothstep(-.014,.075,sunDir.y)*(1.-.68*mist);
+      vec3 base=mix(vec3(.009,.068,.104),vec3(.036,.216,.194),shallow);
+      base=mix(base,vec3(.025,.107,.102),sheltered*.9);
+      base*=daylight*(.85+.29*waveGroup)*mix(.58,1.10,beam);
+      // More light passes through the thinner crests than the troughs.
+      float through=clamp(.52+elevation-2.3*dot(slope,sunDir.xz),0.,1.);
+      base+=vec3(.004,.044,.049)*through*through*beam*(.44+.56*solar)*(1.-.73*sheltered);
+      vec3 sky=reflectedSky(wp,reflected,componentVariance);
       vec2 proj=mirrorCoord.xy/mirrorCoord.w;
       vec2 axis=(textureMatrix[2].xy-proj*textureMatrix[2].w)/mirrorTexel;
       vec2 vertical=axis/max(.0001,length(axis)), horizontal=vec2(vertical.y,-vertical.x);
       vec2 radial=viewDir.xz/max(.001,length(viewDir.xz));
       vec2 crosswater=vec2(-radial.y,radial.x);
-      vec2 mirrorSwell=(w0+.20*w1)*rough*mix(1.,.40,sheltered);
+      vec2 mirrorSwell=(.91*w0+.63*w1+.40*w2*detail)*rough*mix(1.,.39,sheltered);
       proj+=mirrorTexel*(vertical*dot(mirrorSwell,radial)*4.8+horizontal*dot(mirrorSwell,crosswater)*1.4);
-      float spread=mix(1.75,5.9,night)*(.88+.30*rough)*(1.-.32*sheltered);
-      float lod=mix(.48,1.60,night)+.40*rough-.32*sheltered;
+      float spread=mix(1.29,5.9,night)*(.88+.30*rough)*(1.-.32*sheltered);
+      float lod=mix(.31,1.60,night)+.36*rough-.32*sheltered;
       vec4 mirror=harborReflection(proj,vertical*mirrorTexel,spread,lod);
       float edge=smoothstep(0.,.032,min(min(proj.x,proj.y),min(1.-proj.x,1.-proj.y)));
       // The capture is over transparent black. Its filtered colour already contains coverage.
@@ -374,11 +322,20 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
                   +.14*detail*sin(1.8*swell+4.2*dot(mirrorSwell,crosswater));
       col+=max(mirror.rgb-vec3(.042),vec3(0.))*edge*night*sheen*clamp(streak,.48,1.38);
       vec3 halfDir=normalize(viewDir+sunDir);
-      float gloss=mix(570.,1100.,detail);
-      float concentration=1./(1.+.55*gloss*componentVariance);
+      // Convolve the solar highlight with the slope variance. Fine
+      // sparkles widen into a steady path at grazing angles. The land
+      // reflection masks out glints behind piers and waterfront towers.
+      float gloss=mix(690.,3140.,detail);
+      float concentration=1./(1.+gloss*componentVariance);
       float shiny=concentration*pow(max(dot(normal,halfDir),0.),gloss*concentration);
-      float gleam=shiny*(.53+.68*waveGroup)*smoothstep(-.02,.035,sunDir.y);
-      col+=vec3(1.72,.81,.30)*gleam*(1.22-.57*mist)*direct*direct;
+      float gleam=shiny*(.54+.86*waveGroup)*beam*direct*(1.-edge*mirror.a);
+      col+=mix(vec3(4.25,1.68,.33),vec3(4.55,4.15,3.05),solar)*gleam;
+      // Break only the sharpest crests. Fade the individual flecks as
+      // their ripple spacing drops below a pixel or the wind subsides.
+      float crestIndex=.63*band1.a+.37*band2.a+.24*(band0.a-.5);
+      float fleck=smoothstep(.78,.98,crestIndex)*smoothstep(.74,1.45,fetch);
+      float froth=fleck*(1.-smoothstep(.52,3.7,metresPerPixel))*(1.-sheltered);
+      col+=vec3(.31,.425,.45)*froth*(.32+.68*beam)*daylight;
       float airPath=(1.-exp(-dist*.00021))*texture2D(cloudDepth,airUV(-viewDir)).g;
       col+=airBeamColor(sunDir)*airPath*.49;
       if(night>.001){
@@ -410,7 +367,8 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       float phaseSpan=.37*shoreFootprint+2.1*fwidth(dot(p,vec2(.041,.024)));
       float peak=mix(pow(.5+.5*cos(swell),8.),.1963806,smoothstep(.6,4.,phaseSpan));
       float breaks=mix(smoothstep(.29,.71,noise2(p*.081+w0*.58)),.5,smoothstep(.45,1.6,.081*metresPerPixel));
-      float crest=peak*breaks;
+      float wash=1.-smoothstep(0.,4.5,abs(shore-.9-1.8*elevation));
+      float crest=peak*breaks+.36*wash*(.42+breaks)*detail;
       col+=vec3(.22,.31,.285)*crest*(1.-smoothstep(2.5,32.,shore))*(1.-sheltered)*(.36+detail*.52)*daylight;
       #endif
       float haze=1.-exp(-pow(dist*fogDensity*.87,1.52));
@@ -592,7 +550,6 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     const cloud = weather?.cloud ?? (mode === 'live' ? .49 : .21 + weatherWave * .69);
     let mist = weather?.mist ?? (mode === 'live' ? .12 : .052 + weatherWave ** 2 * .52);
     if (mode === 'rain' || mode === 'thunderstorm') mist += .23 * rainAmt;
-    const regionalClouds = preset?.lowCloud != null || !!forecast;
     const cloudBoundary = !!forecast && (cloud === 0) !== (state.cloud === 0);
     const applyClouds = preset || applyNow || cloudBoundary;
     for (const field of weatherRenderFields) {
@@ -654,13 +611,8 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     if (overview) fog.density *= 1 - .74 * smooth(650, 4600, camera.position.y);
     waterUniforms.fogDensity.value = fog.density;
     waterUniforms.rough.value = state.seaState;
-    sun.color.setRGB(1 - .53 * night, 0.94 - 0.35 * gold + .09 * night, 0.82 - 0.47 * gold + .65 * night);
-    const overcast = regionalClouds || state.mode === 'live' ? smooth(.60, .98, state.cloud) : 0;
-    sun.intensity =
-      (1.15 + 1.67 * smooth(-0.04, 0.3, sd.y)) * smooth(-0.018, 0.035, sd.y) * (1 - state.rain * 0.62) * (1 - .52 * overcast)
-      + .57 * moonStrength;
-    hemi.color.setRGB(0.9 - 0.07 * gold - night * 0.32, 0.96 - 0.07 * gold - night * 0.2, 1.0);
-    hemi.intensity = (1.13 - night * 0.96) * (1 - state.rain * 0.15) + .58 * flash;
+    const overcast = smooth(.60,.98,state.cloud);
+    coastalDaylight(scene,sun,hemi,state,sd.y,night,moonStrength,flash);
     camera.getWorldDirection(forward);
     const x = viewer.x + forward.x * 500,
       z = viewer.z + forward.z * 500;
@@ -677,7 +629,6 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       previousShadow = m;
       shadowMinute = state.minute;
     }
-    scene.environmentIntensity = (0.63 - night * 0.56) * (1 - state.rain * 0.3);
     geo.setNight(state.darkness);
 
   }

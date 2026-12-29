@@ -103,13 +103,63 @@ export const reliefGLSL=`
   }
 `;
 
+// Estimate the sky visible to a wall from three outward azimuths. For
+// each, merge nearby and distant roofs by their apparent elevation. All
+// distances are in metres and remain stable when a new tile replaces a
+// distant one. Keep probes at least a full texel away from the wall.
+const wallSkyGLSL=`
+  float wallClearance(){
+    // The bilinear footprint can reach one cell diagonal back towards
+    // this building. Measure the offset perpendicular to the facade.
+    return 1.415*${span}./float(textureSize(cityHeights,0).x);
+  }
+  float roofAngle(vec3 p,vec2 dir,float clearance){
+    float nearM=max(12.,clearance), farM=max(34.,nearM+10.);
+    float a=(roofElevation(p.xz+dir*nearM)-p.y-1.)/nearM;
+    float b=(roofElevation(p.xz+dir*farM)-p.y-2.)/farM;
+    float slope=max(0.,max(a,b));
+    return slope*inversesqrt(1.+slope*slope);
+  }
+  float streetEnclosure(vec3 p,vec2 normal){
+    vec2 side=vec2(-normal.y,normal.x);
+    float pad=wallClearance();
+    return .42*roofAngle(p,normal,pad)
+          +.29*(roofAngle(p,.67*normal+.742*side,pad/.67)
+               +roofAngle(p,.67*normal-.742*side,pad/.67));
+  }
+`;
+
+const diffuseReturnGLSL=`
+  float wallReach=1.-smoothstep(780.,2120.,distance(scenePos,cameraPosition));
+  if(abs(sceneNormal.y)<.36 && wallReach>.001){
+    vec2 wall=normalize(sceneNormal.xz);
+    if(dot(wall,cameraPosition.xz-scenePos.xz)<0.)wall=-wall;
+    float enclosure=streetEnclosure(scenePos,wall)*wallReach;
+    float day=smoothstep(-.095,.12,citySun.y);
+    // The opposite wall returns a little warm diffuse light when lit.
+    // Leave the directional shadow map, windows and lamp emission alone.
+    float opposite=max(0.,-dot(wall,citySun.xz))*day;
+    vec3 bounce=vec3(.235,.166,.087)*opposite;
+    reflectedLight.indirectDiffuse*=1.-enclosure*(vec3(.61,.605,.575)-bounce);
+    reflectedLight.indirectSpecular*=1.-.62*enclosure;
+    #ifndef USE_SHADOWMAP
+      if(day>.01 && dot(wall,citySun.xz)>.01 && enclosure>.01){
+        float occlusion=blockShelter(scenePos+vec3(wall.x,0.,wall.y)*wallClearance());
+        float shade=1.-.76*occlusion*smoothstep(.01,.24,enclosure);
+        reflectedLight.directDiffuse*=shade;
+        reflectedLight.directSpecular*=shade;
+      }
+    #endif
+  }
+`;
+
 // This sampler replaces the unused shadow sampler on non-PCF terrain.
 // Keep the original light direction and only attenuate the direct beam.
 export function shadeStreetLevel(shader, uniforms, terrain=false) {
   Object.assign(shader.uniforms,uniforms);
   const point=terrain ? 'vec3(gXZ.x,gElevation,gXZ.y)' : 'scenePos';
   const eligible=terrain ? 'gElevation>0.' : 'streetLevel';
-  const prefix=terrain ? '#ifndef USE_SHADOWMAP\n'+reliefGLSL+'\n#endif\n' : reliefGLSL;
+  const prefix=terrain ? '#ifndef USE_SHADOWMAP\n'+reliefGLSL+'\n#endif\n' : reliefGLSL+wallSkyGLSL;
   shader.fragmentShader=shader.fragmentShader
     .replace('#include <common>','#include <common>\n'+prefix)
     .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
@@ -119,5 +169,6 @@ export function shadeStreetLevel(shader, uniforms, terrain=false) {
         reflectedLight.directDiffuse*=shade;
         reflectedLight.directSpecular*=shade;
       }
-      #endif`);
+      #endif
+      ${terrain?'':diffuseReturnGLSL}`);
 }

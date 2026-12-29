@@ -145,6 +145,19 @@ try {
     }
     assert(clouds.view.cloudFrame.value.equals(new THREE.Matrix3().setFromMatrix4(camera.matrixWorld)));
   }
+  // A portrait zoom changes the focused atlas. At no point may either
+  // pole enter the frame or an old projection bleed into a new one.
+  camera.aspect=390/744;
+  for(const fov of [63,88,94,82,58]){
+    camera.fov=fov;
+    camera.updateProjectionMatrix();
+    for(let frame=0;frame<7;frame++){
+      const update=sample('cumulus',.03);
+      const warp=clouds.view.focusWarp.value;
+      assert(Math.acos(warp)>THREE.MathUtils.degToRad(fov*.5+2.99));
+      if(frame===0 && fov!==63)assert.equal(update.historyMix,1);
+    }
+  }
   camera.position.y = 5200; // Inside the 5037–5397 m ice band of the scattered preset.
   sample('scattered');
   assert(clouds.inLayer);
@@ -152,6 +165,33 @@ try {
   camera.position.y = 245;
   sample('natural',1);
   assert(sample('cumulus',1,{airliner:true}).baseM > 1600);
+  // Changing the sky while paused updates the key, diffuse return and
+  // fog on that frame. Rendering passes must share the same sky field.
+  const skyLight=scene.children.find(o=>o.isHemisphereLight);
+  const sea=scene.children.find(o=>o.material?.name==='海上天光与倒影');
+  const wall=new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshStandardMaterial());
+  scene.add(wall);
+  atmosphere.shadeSurfaces(scene);
+  const shader={...THREE.ShaderLib.standard, uniforms:{}};
+  wall.material.onBeforeCompile(shader,renderer);
+  assert.match(shader.fragmentShader,/coastalAir\(airWorld-cameraPosition,airSun,airMist\)/);
+  assert.equal(shader.uniforms.airMist,clouds.field.airMist);
+  assert.equal(sea.material.uniforms.airWeather,clouds.field.airWeather);
+  assert.equal(sea.material.uniforms.cloudLight,clouds.view.cloudLight);
+  state.minute=720;
+  sample('cloudless');
+  const bright=atmosphere.sun.intensity, clearSky=skyLight.intensity;
+  const environment=scene.environment;
+  sample('overcast');
+  assert(atmosphere.sun.intensity<bright*.6 && skyLight.intensity>clearSky);
+  assert.equal(shader.uniforms.airMist.value,manualWeather.overcast.mist);
+  const shaded=atmosphere.sun.intensity;
+  sample('overcast');
+  assert.equal(shaded,atmosphere.sun.intensity);
+  sample('cloudless');
+  assert.equal(scene.environment,environment);
+  assert.equal(atmosphere.sun.intensity,bright);
+  assert.equal(skyLight.intensity,clearSky);
   console.log(JSON.stringify(rows,null,2));
 } finally {
   THREE.TextureLoader.prototype.loadAsync = originals.load;

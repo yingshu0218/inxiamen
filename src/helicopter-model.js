@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {batch,canvasOf,canvasMap,ellipsoid,mesh,rod,sectionAt,standard,surface} from './aircraft.js';
 import {clearAirGLSL} from './sky-radiance.js';
-import {cloudViewGLSL} from './clouds.js';
+import {cloudViewGLSL} from './cloud-view.js';
 
 // A fictional light sightseeing twin. Local +X is starboard, the nose faces -Z.
 // Each former is [station, half beam, belt line, crown, keel], in metres.

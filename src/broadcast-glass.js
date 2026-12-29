@@ -1,5 +1,5 @@
 import { clearAirGLSL } from './sky-radiance.js';
-import { cloudViewGLSL } from './clouds.js';
+import { cloudViewGLSL } from './cloud-view.js';
 
 export const curtainStorey=3.73, curtainDatum=41.05;
 

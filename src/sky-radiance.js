@@ -7,21 +7,30 @@ export const clearAirGLSL = `
 vec3 clearAir(vec3 ray, vec3 sun, float cover, float haze, float dusk, float night, vec3 fogTint){
   float up=max(0.,ray.y), forward=max(0.,dot(ray,sun));
   float aloft=smoothstep(350.,4700.,cameraPosition.y);
-  float horizon=exp(-up*mix(5.,8.,aloft));
-  float warm=1.-smoothstep(.025,.39,sun.y);
+  // A short marine boundary layer below the clearer blue sky. At low
+  // elevations aerosols scatter warm light towards the sun, while the
+  // antisolar horizon still receives short wavelengths from above.
+  float horizon=exp(-up*mix(8.4,11.5,aloft));
+  float warm=1.-smoothstep(.018,.38,sun.y);
   float glow=pow(forward,5.);
-  vec3 blue=mix(vec3(.036,.172,.478),vec3(.019,.094,.305),aloft);
-  vec3 zenith=mix(blue,vec3(.078,.14,.32),warm);
-  vec3 rim=mix(vec3(.58,.77,.94),vec3(.75,.47,.38),warm*(.46+.54*forward));
-  vec3 day=mix(zenith,rim,horizon);
-  day+=vec3(.12,.14,.15)*pow(forward,3.)*(1.-.55*warm);
-  day=mix(day,mix(vec3(.043,.077,.19),vec3(.32,.27,.36),horizon),dusk);
-  day+=vec3(.88,.255,.055)*warm*glow*exp(-up*4.)*(1.-.72*dusk);
   float gray=smoothstep(.46,.96,cover)*(1.-aloft);
-  day=mix(day,mix(vec3(.21,.29,.39),fogTint,horizon),.79*gray);
-  float halo=smoothstep(-.021,.015,sun.y)*(1.-.76*haze)*(1.-.74*gray);
-  vec3 sunlight=mix(vec3(1.18,.33,.073),vec3(1.36,1.12,.76),smoothstep(-.005,.28,sun.y));
-  day+=sunlight*.64*exp(-length(ray-sun)*16.)*halo;
+  vec3 blue=mix(vec3(.019,.119,.375),vec3(.011,.061,.227),aloft);
+  vec3 zenith=mix(blue,vec3(.043,.103,.235),warm);
+  vec3 marine=mix(vec3(.115,.389,.681),vec3(.181,.206,.323),warm);
+  vec3 rim=mix(vec3(.53,.752,.90),vec3(.537,.345,.264),warm);
+  vec3 day=mix(zenith,marine,exp(-up*3.2)*(1.-.64*aloft));
+  day=mix(day,rim,horizon);
+  day+=vec3(.16,.175,.18)*pow(forward,3.)*(1.-.66*warm);
+  day=mix(day,mix(vec3(.021,.058,.151),vec3(.294,.204,.272),horizon),dusk);
+  // Extend the last sunlit band to the horizon without painting a full
+  // orange ring around the camera or a line through the solar disc.
+  float band=exp(-abs(up-.038)*8.);
+  day+=warm*(1.-.82*dusk)*band*(vec3(.293,.064,.006)+vec3(1.07,.353,.012)*glow);
+  day=mix(day,mix(vec3(.17,.24,.36),fogTint,horizon),.84*gray);
+  float halo=smoothstep(-.028,.017,sun.y)*(1.-.85*haze)*(1.-.88*gray);
+  vec3 sunlight=mix(vec3(1.55,.47,.064),vec3(1.42,1.19,.885),smoothstep(.022,.36,sun.y));
+  float offset=length(ray-sun);
+  day+=sunlight*(.65*exp(-offset*12.)+1.06*exp(-offset*48.))*halo;
   vec3 dark=mix(vec3(.003,.009,.028),vec3(.027,.043,.084),horizon);
   return mix(mix(day,dark,night),fogTint,haze*(.20+.68*horizon));
 }`;
