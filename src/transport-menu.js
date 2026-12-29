@@ -123,6 +123,7 @@ export function bindTransportMenu(byId, stops, brtViews, getGame, visit, follow)
     const info = [];
     if (current) {
       if (current.route) info.push(current.route);
+      if (current.rotorcraft) info.push(current.place);
       if (current.nextStop) info.push('下一站 ' + current.nextStop);
       if(current.berth)info.push(current.berth);
       if (current.status) info.push(current.status);
@@ -134,7 +135,7 @@ export function bindTransportMenu(byId, stops, brtViews, getGame, visit, follow)
     }
     byId('transport-status').textContent = info.join(' · ');
     byId('transport-clock').textContent = game.atmosphere.state.day.localDate+' '+game.trafficClock;
-    let ids = placeIds[type] ?? [];
+    let ids = current?.rotorcraft ? ['yanwu-sea','bridge','campus','island','ferry','zengcuoan-fish'] : placeIds[type] ?? [];
     if (type === 'bus' || type === 'taxi') {
       ids = current && route.value ? roadViews[current.corridor] ?? [] : Object.values(roadViews).flat();
     }

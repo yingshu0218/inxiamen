@@ -40,7 +40,7 @@ export function createPublicTransport() {
   };
 }
 
-export function createAirTransportProvider(traffic) {
+export function createAirTransportProvider(traffic, helicopter) {
   function flightRow(flight) {
     return {
       ...flight,
@@ -50,9 +50,14 @@ export function createAirTransportProvider(traffic) {
     };
   }
   return {
-    getVehicles: () => traffic.getActiveAircraft().filter(flight => flight.phase !== 'parked').map(flightRow),
+    getVehicles() {
+      const rows = traffic.getActiveAircraft().filter(flight => flight.phase !== 'parked').map(flightRow);
+      if (helicopter) rows.unshift({ ...helicopter.target });
+      return rows;
+    },
     getTimetable: () => traffic.getTimetable().map(flightRow),
     getTarget(id) {
+      if (helicopter && id === helicopter.target.id) return { ...helicopter.target };
       const flight = traffic.getTarget(id);
       return flight && flight.phase !== 'parked' ? flightRow(flight) : null;
     },

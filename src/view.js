@@ -3,7 +3,7 @@ import { clamp } from './flight.js';
 import { FreeCamera } from './free-camera.js';
 
 export const cameraNames = { chase: '机外跟拍', cockpit: '驾驶舱', aerial: '稳定航拍',
-  rightWindow: '右侧舷窗', leftWindow: '左侧舷窗' };
+  front: '迎面跟拍', nose: '机头航拍', rightWindow: '右侧舷窗', leftWindow: '左侧舷窗' };
 export class FlightCamera {
   constructor(camera, aircraft, geo, canvas, obstacleHeight) {
     this.camera = camera;
@@ -53,8 +53,8 @@ export class FlightCamera {
         this.yaw = this.windowSide * clamp(this.windowSide * this.yaw, .36, 2.78);
       }
       this.tilt = clamp(
-        this.tilt + (this.mode === 'chase' ? -1 : 1) * dy * k,
-        this.mode === 'chase' ? -0.32 : -1.47,
+        this.tilt + (this.chasing ? -1 : 1) * dy * k,
+        this.chasing ? -0.32 : -1.47,
         1.43
       );
     });
@@ -75,12 +75,15 @@ export class FlightCamera {
     );
     canvas.addEventListener('dblclick', () => this.resetLook());
   }
+  get chasing() {
+    return this.mode === 'chase' || this.mode === 'front';
+  }
   get windowSide() {
     return this.mode === 'rightWindow' ? 1 : this.mode === 'leftWindow' ? -1 : 0;
   }
   zoom(delta) {
     if (this.free.active) this.free.zoom(delta);
-    else if (this.mode === 'chase') this.distance = clamp(this.distance * Math.exp(delta * 0.0014), this.aircraft?.windowAnchor ? 6.8 : 9, 74);
+    else if (this.chasing) this.distance = clamp(this.distance * Math.exp(delta * 0.0014), this.aircraft?.windowAnchor ? 6.8 : 9, 74);
     else this.fov = clamp(this.fov + delta * 0.035, 28, 88);
   }
   resetLook() {
@@ -100,6 +103,13 @@ export class FlightCamera {
     this.tilt = this.mode === 'chase' ? 0.2 : this.mode === 'cockpit' ? -0.07 : -0.19;
     this.distance = 17.2;
     this.fov = this.mode === 'cockpit' ? 67 : 55;
+    if (this.aircraft?.rotorcraft) {
+      const front = this.mode === 'front', nose = this.mode === 'nose';
+      this.yaw = front ? -2.44 : 0;
+      this.tilt = nose ? -.16 : front ? .094 : .16;
+      this.distance = front ? 13.2 : 15;
+      this.fov = nose ? 66 : 47;
+    }
     if (jet && this.mode === 'chase') {
       this.yaw = offset || 1.02;
       this.tilt = .20;
@@ -126,7 +136,22 @@ export class FlightCamera {
     this.lastHeading = flight.heading;
     const camera = this.camera;
     const portrait = clamp((0.92 - camera.aspect) / 0.5, 0, 1);
-    if (this.mode === 'chase') {
+    if (flight.rotorcraft && this.chasing) {
+      // Centre the whole silhouette, including the boom, even on portrait screens.
+      const az = flight.heading + this.yaw + (this.mode === 'chase' ? flight.chaseYaw : 0);
+      const d = this.distance * Math.max(1, (1.54 - .38 * portrait) / camera.aspect);
+      const planar = Math.cos(this.tilt) * d;
+      this.target.set(flight.x - Math.sin(flight.heading) * 1.15, flight.altitude + .42,
+        flight.z + Math.cos(flight.heading) * 1.15);
+      camera.position.set(this.target.x - Math.sin(az) * planar,
+        this.target.y + Math.sin(this.tilt) * d, this.target.z + Math.cos(az) * planar);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(this.target);
+    } else if (this.mode === 'nose') {
+      camera.position.set(flight.x + Math.sin(flight.heading) * 3.45, flight.altitude - .35,
+        flight.z - Math.cos(flight.heading) * 3.45);
+      camera.rotation.set(this.tilt, -flight.heading - this.yaw, 0, 'YXZ');
+    } else if (this.mode === 'chase') {
       const scale = this.aircraft.chaseScale || 1;
       const framing = flight.airliner ? Math.max(1, 1 / camera.aspect) : 1 + .42 * portrait;
       const az = flight.heading + this.yaw,
@@ -168,7 +193,7 @@ export class FlightCamera {
     camera.getWorldDirection(this.look);
     const near = this.mode === 'cockpit' ? .085 : this.windowSide ? .55 :
       this.free.outdoorNear(camera.position, Math.atan2(this.look.x, -this.look.z));
-    const fov = Math.min(94, this.fov + portrait * (this.mode === 'chase' ? 8 : 14));
+    const fov = Math.min(94, this.fov + portrait * (this.chasing ? 8 : 14));
     if (camera.fov !== fov || camera.near !== near) {
       camera.fov = fov;
       camera.near = near;

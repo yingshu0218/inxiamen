@@ -206,13 +206,13 @@ let watchOptions = '', timetableRows = '';
 function renderTraffic() {
   if (activePanel === 'transport') return renderTransport();
   if (mapIsOpen()) {
-    const aircraft = game.traffic.getActiveAircraft().filter(plane => plane.phase !== 'parked');
+    const aircraft = game.transport.getVehicles('air');
     const signature = (game.flight ? 'flight|' : 'free|') + aircraft.map(plane => plane.id).join('|');
     if (watchOptions !== signature || watchSelect.disabled !== !aircraft.length) {
       watchOptions = signature;
       const placeholder = aircraft.length ? (game.flight ? '原飞行视角' : '自由摄影') : '暂无活动飞机';
       watchSelect.replaceChildren(new Option(placeholder, ''), ...aircraft.map(plane =>
-        new Option(aircraftLabel(plane) + ' · ' + plane.route, plane.id)));
+        new Option(plane.label + ' · ' + plane.route, plane.id)));
       watchSelect.disabled = !aircraft.length;
     }
     const watchedAir = game.watched?.mode === 'air' ? game.watchId : '';
@@ -340,13 +340,14 @@ function updateHUD() {
   const nearby = nearest.gap < 3000 ? nearest.station.name : '厦门近海';
   // A raw camera point identifies the eye, not the nearest POI or what
   // the user is looking at. Only show a name on an explicit station visit.
-  const place = exploring ? free.name ?? '自由机位' : watched ? watched.airportName ?? nearby : f?.airliner ? f.place :
+  const place = exploring ? free.name ?? '自由机位' : watched ? watched.place ?? watched.airportName ?? nearby : f?.airliner ? f.place :
     lightFlightPlace(f, game.departurePlace, nearby);
   byId('location').textContent = watched && watched.mode !== 'air' ? watched.route || nearby : place;
   byId('detach-camera').hidden = !watched || !f;
   hud.querySelector('.instruments').hidden = exploring;
   byId('phase').textContent =
     game.orbiting ? '自动环绕 · 可环顾和缩放' : exploring ? (!f ? '自由摄影' : f.arrived ? '自由移动 · 原航班已停稳' : '自由移动 · 原航班继续') :
+      watched?.rotorcraft ? watched.label + ' · ' + watched.status :
       watched ? '观看' + modeNames[watched.mode] + ' · ' + watched.label + (watched.underground ? ' · 地下段地表跟随' : '') :
       f?.airliner ? getAirline(f.airline).name + ' 787-9 · ' + phases[f.phase] :
       (f.assisted ? '飞行辅助' : phases[f.phase]) + ' · ' + (f?.autopilot ? '自动驾驶' : '手动驾驶');
@@ -369,12 +370,12 @@ function updateHUD() {
   byId('autopilot').setAttribute('aria-pressed', String(f?.autopilot));
   byId('autopilot').hidden = detached || !!f?.airliner;
   const rate=game.playbackRate;
-  byId('play-rate').hidden = detached || rate===null;
-  if (rate!==null) byId('play-rate-label').textContent = (f?.airliner?'播放 ':'航拍 ')+rate+'×';
+  byId('play-rate').hidden = rate === null || (detached && (!watched?.rotorcraft || !!f));
+  if (rate!==null) byId('play-rate-label').textContent = (f?.airliner || watched?.rotorcraft ? '播放 ' : '航拍 ')+rate+'×';
   byId('camera-name').textContent = cameraNames[game.rig.mode];
-  byId('camera').hidden = detached;
+  byId('camera').hidden = detached && !watched?.rotorcraft;
   const explore = byId('explore');
-  explore.setAttribute('aria-pressed', String(detached));
+  explore.setAttribute('aria-pressed', String(exploring || (!!f && detached)));
   const exploreLabel = f ? (detached ? '返回飞行' : '自由摄影') : (watched || game.orbiting ? '自由摄影' : '返回大厅');
   explore.title = exploreLabel + '（F）';
   byId('explore-label').textContent = exploreLabel;
@@ -507,7 +508,8 @@ byId('copy-view').onclick = async () => {
 async function launch(id, lightPreset, { deferAudio = false, restart = false, cameraPoint, localWeather, panoramaView, still = false, celestialEvent } = {}) {
   if (starting) return;
   const panoramic = id === 'panorama';
-  const independent = panoramic || id === 'free';
+  const helicopter = id === 'helicopter';
+  const independent = panoramic || helicopter || id === 'free';
   const station = allStops.find(s => s.id === (independent ? 'yundang-west-theatre' : id)) || stations[0];
   const airline = airlineSelect.value;
   airlineSelect.disabled = routeSelect.disabled = true;
@@ -527,7 +529,7 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
       window.addEventListener(gesture, enableAudio, { signal: pending.signal });
   }
   status.classList.remove('error');
-  status.textContent = independent ? '正在准备自由摄影…' : '正在准备飞行…';
+  status.textContent = helicopter ? '正在准备直升机低空巡游…' : independent ? '正在准备自由摄影…' : '正在准备飞行…';
   for (const button of lobby.querySelectorAll('.depart-actions button')) button.disabled = true;
   try {
     const sim = await ensureGame();
@@ -548,7 +550,8 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     const departure = trafficDemo ? stations.find(stop => stop.id === 'wuyuan') :
       station.distance === undefined ? stations[0] : station;
     const light = lightPreset ?? (!inFlight ? station.entryLight : undefined);
-    if (independent) sim.launchFree(cameraPoint ?? { station }, light, panoramic ? {
+    if (helicopter) sim.launchFree({helicopter:true}, lightPreset ?? '1615');
+    else if (independent) sim.launchFree(cameraPoint ?? { station }, light, panoramic ? {
       seconds: Object.hasOwn(panoramaViews, panoramaView) ? panoramaViews[panoramaView] : 0, play: !still,
     } : undefined);
     else await sim.launch(departure, restart || !inFlight, light, airline, { trafficDemo, initialView:station.view ? station : null });
@@ -560,7 +563,7 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     } else if (independent) {
       url.searchParams.delete('cam');
       url.searchParams.delete('place');
-      if (!panoramic && !cameraPoint) lastPose = encodeCamera(sim.rig.free);
+      if (!panoramic && !helicopter && !cameraPoint) lastPose = encodeCamera(sim.rig.free);
       url.searchParams.set('tour', cameraPoint?.station?.commute ? cameraPoint.station.id : id);
       if (!celestialEvent) url.searchParams.delete('sky');
       url.searchParams.delete('airline');
@@ -592,6 +595,9 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     else if (sim.orbiting) showHint(coarse.matches
       ? '单指环顾 · 双指缩放 · 自动环绕持续进行'
       : '拖动环顾 · 滚轮缩放 · F 接管为自由摄影', 7200);
+    else if (helicopter) showHint(coarse.matches
+      ? '自动巡游中 · 点视角换机位 · 拖动环顾，双指缩放'
+      : '自动巡游中 · C 切换机位 · 拖动环顾 · 滚轮缩放 · F 自由摄影', 7200);
     else if (independent || station.view) showExploreHint();
     else showHint(
       station.airliner
@@ -669,9 +675,12 @@ function toggleExplore() {
     return showExploreHint();
   }
   if (!game.flight && game.rig.free.active) return toLobby();
+  const leavingHelicopter = game.watched?.rotorcraft;
   game.toggleExplore();
-  if (game.rig.free.active) showExploreHint();
-  else {
+  if (game.rig.free.active) {
+    if (leavingHelicopter) rememberView(true);
+    showExploreHint();
+  } else {
     if (flightURL) history.pushState(null,'',flightURL);
     flightURL = null;
     showHint('已返回原飞行视角', 2300);
@@ -781,11 +790,13 @@ function openPanel(name) {
   clearInput();
   const jet = inFlight && game.flight?.airliner;
   const exploring = inFlight && (game.rig.free.active || game.watched);
+  const helicopter = inFlight && game.watched?.rotorcraft;
   activePanel = name;
   game?.setMapOpen(inFlight && isLivePanel(name));
   syncPause();
   for (const el of sheet.querySelectorAll('[data-panel]')) el.hidden = el.dataset.panel !== (name === 'city' ? 'map' : name);
   byId('sheet-title').textContent = name === 'arrived' && jet ? '已抵达厦门' :
+    name === 'pause' && helicopter ? '直升机巡游已暂停' :
     name === 'pause' && exploring ? '自由移动已暂停' : panelTitles[name];
   if (!sheet.open) sheet.showModal();
   sheet.scrollTop = 0;
@@ -797,25 +808,25 @@ function openPanel(name) {
   }
   if (name === 'help') {
     for (const el of sheet.querySelectorAll('.pilot-help')) el.hidden = !!exploring;
-    byId('help-cameras').parentElement.hidden = !!exploring;
+    byId('help-cameras').parentElement.hidden = !!exploring && !helicopter;
     byId('help-action').textContent = inFlight && !game.flight ? '自由摄影 / 返回大厅' : '自由摄影 / 返回飞行';
-    byId('help-cameras').textContent = jet ? '机外 / 右窗 / 左窗 / 航拍' : '机外 / 座舱 / 航拍';
+    byId('help-cameras').textContent = helicopter ? '机外 / 迎面 / 机头航拍' : jet ? '机外 / 右窗 / 左窗 / 航拍' : '机外 / 座舱 / 航拍';
     byId('jet-reset-help').hidden = !jet;
-    byId('help-note').textContent = exploring ? '松手悬停。按 M 或点航线图，可前往地标或任意地图位置。' : jet ? '客机自动进场。拖动环顾，双指或滚轮缩放。点播放速度可切换 1×、2× 和 4×。' :
+    byId('help-note').textContent = helicopter ? '直升机沿厦门南岸和鼓浪屿自动巡游。拖动环顾，双指或滚轮缩放，双击回正。' : exploring ? '松手悬停。按 M 或点航线图，可前往地标或任意地图位置。' : jet ? '客机自动进场。拖动环顾，双指或滚轮缩放。点播放速度可切换 1×、2× 和 4×。' :
       '触屏可拖动方向杆驾驶，滑动画面环顾，双指缩放。自动驾驶可以接管起飞、观光和着陆。';
   }
   if (name === 'environment') {
-    byId('return-from-environment').textContent = exploring ? '继续自由移动' : '返回飞行';
+    byId('return-from-environment').textContent = helicopter ? '继续跟拍直升机' : exploring ? '继续自由移动' : '返回飞行';
     syncEnvironment();
   }
   if (name === 'pause') {
-    byId('resume-session').textContent = exploring ? '继续自由移动' : '继续飞行';
+    byId('resume-session').textContent = helicopter ? '继续低空巡游' : exploring ? '继续自由移动' : '继续飞行';
     byId('cabin-settings').hidden = !jet;
     byId('paused-info').textContent =
       byId('location').textContent +
       ' · ' +
       clockText(game.atmosphere.state.minute) +
-      (game.flight ? ' · 已飞行 ' + game.flight.km.toFixed(1) + ' 公里' : ' · 自由摄影');
+      (helicopter ? ' · ' + game.watched.label : game.flight ? ' · 已飞行 ' + game.flight.km.toFixed(1) + ' 公里' : ' · 自由摄影');
   }
 }
 function closePanel() {
@@ -868,6 +879,7 @@ byId('replay-speech').onclick = () => {
 };
 byId('free-flight').onclick = () => launch('free');
 byId('tour').onclick = () => launch('panorama');
+byId('helicopter').onclick = () => launch('helicopter');
 byId('night-tour').onclick = () => launch('bridge', 'night');
 byId('autopilot').onclick = togglePilot;
 byId('explore').onclick = toggleExplore;
@@ -1254,7 +1266,7 @@ async function openDeepLink(entry) {
     if (Number.isFinite(astronomyDay()[event])) await launch('free', undefined, { deferAudio:true, celestialEvent:event });
     else status.textContent = '厦门今天没有' + celestialEvents[event] + '。';
   } else if (tour === 'night') await launch('bridge', 'night', { deferAudio: true });
-  else if (tour === 'panorama' || tour === 'free' || (tour && allStops.some(station => station.id === tour)))
+  else if (tour === 'panorama' || tour === 'helicopter' || tour === 'free' || (tour && allStops.some(station => station.id === tour)))
     await launch(tour, readViewTime(entry), { deferAudio: true, panoramaView: entry.get('view'), still: entry.get('still') === '1' });
   if (requestedMap === 'city' || requestedMap === 'route') openPanel(requestedMap === 'city' ? 'city' : 'map');
 }
@@ -1281,7 +1293,7 @@ async function restoreNavigation() {
   // A history transition to another valid view does not enter an idle
   // lobby. Keep the resident geometry until the actual new eye is known.
   const next=params.get('tour');
-  const retarget=!params.has('sky') && (['free','panorama','night','brt'].includes(next) ||
+  const retarget=!params.has('sky') && (['free','panorama','helicopter','night','brt'].includes(next) ||
     allStops.some(s=>s.id===next));
   if (inFlight || sheet.open) toLobby(false,retarget);
   airlineSelect.value = AIRLINES.find(item => item.id === params.get('airline'))?.id || 'xiamenair';

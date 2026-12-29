@@ -48,6 +48,17 @@ export const aircraftLightProfiles = {
       lamp(beacon, red, [0, -2.34, -8], 'lower'),
     ],
   },
+  helicopter: {
+    span: 10.92,
+    period: { beacon: 1.32, strobe: 1.13 },
+    lamps: [
+      lamp(nav, red, [-1.65, .66, 5.36], 'port'),
+      lamp(nav, green, [1.65, .66, 5.36], 'starboard'),
+      lamp(nav, white, [0, .78, 7.455], 'aft'),
+      lamp(beacon, red, [0, 2.449, 7.571], 'upper'),
+      lamp(strobe, white, [0, -.87, .34], 'lower'),
+    ],
+  },
   touring: {
     span: 10.58,
     stopsOnRunway: true,

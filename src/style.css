@@ -1336,8 +1336,27 @@ legend {
 
 .depart-actions #tour { background: #f4dfae; border-color: #f8e9c0; color: #192f32; }
 .depart-actions #tour:hover { background: #fff1cd; }
+@media (min-width: 1151px) {
+  .depart-actions { gap: 1vw; }
+  .depart-actions .cover-button { min-width: 0; padding-inline: .73em; }
+  #lobby-chart { width: min(14vw, 270px); right: 1.8%; }
+}
+@media (min-width: 601px) and (max-height: 395px) {
+  .flight-title h1 { font-size: clamp(30px, 9.8vh, 39px); }
+  .flight-title p { margin: 5px 0 8px; font-size: 14px; }
+  .arrival-options { margin-top: 8px; }
+}
+@media (min-width: 601px) and (max-width: 1150px) {
+  #lobby-chart { width: min(15vw, 170px); }
+  .depart-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 730px; gap: 10px; }
+  .depart-actions .cover-button { min-width: 0; padding-inline: .5em; font-size: clamp(15px, 2.38vw, 18px); }
+}
 @media (max-width: 600px) {
-  .depart-actions #tour { grid-column: 1 / -1; }
+  .depart-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 404px; }
+  .depart-actions .cover-button { padding-inline: 4px; font-size: clamp(14px, 3.85vw, 17px); }
+}
+@media (max-width: 374px), (min-width: 601px) and (max-width: 700px) {
+  #jet-arrival [data-icon] { display: none; }
 }
 
 /* The sightseeing rate control adds a seventh button. At laptop widths

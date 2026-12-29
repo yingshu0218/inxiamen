@@ -13,6 +13,7 @@ const symbols = {
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>',
   moon: '<path d="M20.5 14.1A8.9 8.9 0 0 1 9.9 3.5a8.8 8.8 0 1 0 10.6 10.6Z"/>',
+  helicopter: '<path d="M7 4h14m-7 0v4m-5 3H4L2 7v6l7 .8A4 4 0 0 0 13 17h6c4 0 3.5-4 0-7a7 7 0 0 0-5-2h-2q-3 0-3 3ZM16 8.5V13h5M12 17v3m6-3v3m-9 0h11l2-1"/>',
   landing: '<path d="m3 7 2 .4 2.5 3.3 4.2 1.1-2.3-6.7 2 .4 4.4 7.4 4.2 1.2c2 .6 1.6 2.8-.6 2.3l-13.6-3.6L3 7Z"/><path d="M3 20h18"/>',
   rate: '<path d="m3.5 6.5 7.5 5.5-7.5 5.5zM12.5 6.5 20 12l-7.5 5.5z"/>',
   pilot:
@@ -204,9 +205,10 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
     ctx.stroke();
   }
   if(large&&!airliner)drawExpoChart(ctx,tx,ty,scale,w,h,display?.kind==='city');
-  const line = display?.kind === 'city' ? null : airliner ? arrivalMap : mapRoute;
+  const circuit = flight?.rotorcraft && (!large || display?.kind === 'city');
+  const line = circuit ? flight.track : display?.kind === 'city' ? null : airliner ? arrivalMap : mapRoute;
   if (line) {
-    ctx.strokeStyle = airliner ? '#9fe4ee' : large ? '#f0c882' : '#f6d8a3';
+    ctx.strokeStyle = circuit ? '#82ffda' : airliner ? '#9fe4ee' : large ? '#f0c882' : '#f6d8a3';
     ctx.lineWidth = large ? 1.5 : 1.05;
     ctx.setLineDash(large ? [3.8, 3.4] : [2.5, 3]);
     ctx.beginPath();

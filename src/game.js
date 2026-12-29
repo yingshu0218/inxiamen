@@ -14,6 +14,7 @@ import { createIslandPanorama } from './island-panorama.js';
 import { fitIslandView } from './free-camera.js';
 import { routeHeading, routePoint, runway, selectedFlightPlace } from './route.js';
 import { createNightBloom } from './night-bloom.js';
+import { createHelicopter, helicopterViews } from './helicopter.js';
 import { createAirTraffic, formatTrafficTime } from './air-traffic.js';
 import { aircraftLightPhase, aircraftLightProfiles, createAircraftLights } from './aircraft-lights.js';
 import { createPublicTransport, createAirTransportProvider } from './public-transport.js';
@@ -116,9 +117,12 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   }
   host.replaceChildren(canvas);
   const traffic = createAirTraffic(scene);
+  const helicopter = createHelicopter(scene, atmosphere.facadeSky);
+  atmosphere.shadeSurfaces(helicopter.group);
+  const helicopterPhase = aircraftLightPhase(helicopter.target.id);
   const aircraftLights = createAircraftLights(scene);
   const transport = createPublicTransport();
-  transport.register('air', createAirTransportProvider(traffic));
+  transport.register('air', createAirTransportProvider(traffic, helicopter));
   for(const mode of ['ferry','train','walk','vessel'])transport.register(mode,scenery[mode]);
   for (const mode of ['bus', 'taxi']) transport.register(mode, scenery.roadTraffic[mode]);
   for (const mode of ['metro', 'brt']) transport.register(mode, scenery.railTraffic[mode]);
@@ -188,8 +192,11 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     orbitHeading = pose.heading;
   }
   let watchMode = null, watchId = null, watched = null, returnView = null, mapOpen = false, clockDay = 0;
+  const helicopterCamera = { rotorcraft: true, setCameraMode() {} };
   const chaseAircraft = { chaseScale: 5, setCameraMode() {} };
   const away = () => rig.free.active || watchId !== null;
+  let tourRate = 1;
+  const helicopterTour = () => !flight && watched?.rotorcraft;
   const inFlyby=()=>flybyEnd>0 && flight.autopilot && (returnView?.mode ?? rig.mode)==='aerial' && flight.progress<flybyEnd;
   const localSeconds = () => clockDay * 86400 + atmosphere.state.minute * 60;
   function syncAutonomy() {
@@ -263,6 +270,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       aircraft.group.position.set(flight.x, flight.altitude, flight.z);
       aircraft.group.rotation.set(flight.pitch, -flight.heading, -flight.bank, 'YXZ');
     }
+    helicopter.update(atmosphere.state.time + dt);
+    if (watched?.rotorcraft) watched = transport.getTarget(watchMode, watchId);
     const minuteBefore = atmosphere.state.minute;
     const viewer = away() ? camera.position : aircraft.group.position;
     // Update the live camera before the atmosphere computes view-dependent effects.
@@ -290,17 +299,21 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     if(diagnostics)phases.trafficPart('air');
     scenery.update(dt, atmosphere.state.time, atmosphere.state.darkness, viewer, atmosphere.state.minute, now,
       overviewWeather && camera.position.y > 2400 ? panorama.centre : null, atmosphere.state.day.localDate, atmosphere.state, diagnostics ? phases.trafficPart : null);
-    if (watchId !== null) {
+    if (watchId !== null && !watched?.rotorcraft) {
       watched = transport.getTarget(watchMode, watchId);
       if (watched && watched.active !== false) updateWatchCamera(watched);
       else startFreeCamera();
     }
     if(diagnostics){phases.trafficPart('follow');phases.mark('traffic');}
+    helicopter.detail(camera.position, watched?.rotorcraft && rig.mode === 'nose');
     scenery.updateView(dt,camera,canvas.height);
     if(diagnostics)phases.mark('stream');
     const darkness = atmosphere.state.darkness;
     aircraft?.update(dt, flight, darkness);
-    aircraftLights.begin(camera, canvas.height, lightSeconds, darkness, traffic.activeCount + Number(!!aircraft));
+    aircraftLights.begin(camera, canvas.height, lightSeconds, darkness, traffic.activeCount + Number(!!aircraft) + Number(helicopter.group.visible));
+    if (helicopter.group.visible) {
+      aircraftLights.add(helicopter.group, aircraftLightProfiles.helicopter, helicopter.target, helicopterPhase);
+    }
     if (aircraft) {
       const profile = flight.airliner ? aircraftLightProfiles.dreamliner : aircraftLightProfiles.touring;
       aircraftLights.add(aircraft.group, profile, flight, aircraftLightPhase(aircraft.group.name), aircraft.wingFlex);
@@ -375,7 +388,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       // Close flybys slow the aircraft while the independent scenery clock keeps moving.
       const flightStep = dt / n * (inFlyby() ? flybyRate : 1);
       for (let i = 0; flight && i < n; i++) flight.update(flightStep, input, atmosphere.state.wind);
-      render(dt * (flight?.playback || 1), now / 1000);
+      render(dt * (helicopterTour() ? tourRate : flight?.playback || 1), now / 1000);
       if(diagnostics){
         const submitted=performance.now();
         if(measured && lastSubmit){
@@ -450,9 +463,9 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     watchId = id;
     watched = target;
     chaseAircraft.chaseScale = target.chaseScale ?? { train:2.4, walk:.43, vessel:5, bus: 1.35, taxi: .85, metro: 4, brt: 1.5, ferry: 3.2, air: 5 }[mode];
-    rig.aircraft = chaseAircraft;
+    rig.aircraft = target.rotorcraft ? helicopterCamera : chaseAircraft;
     rig.setMode('chase', target);
-    rig.yaw = .7;
+    if (!target.rotorcraft) rig.yaw = .7;
     if (mode !== 'air') rig.tilt = .42;
     syncAutonomy();
     preview();
@@ -525,6 +538,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     aircraft = flight = rig.aircraft = returnView = null;
     departureStation = null;
     flybyEnd = 0;
+    tourRate = 1;
     watchMode = watchId = watched = null;
     mapOpen = paused = cabinOnly = false;
     lastTime = clockDay = tick = 0;
@@ -543,7 +557,10 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     running = true;
     overviewWeather = panoramaStart !== undefined;
     setWeather(chosenWeather);
-    if (!overviewWeather) visit(point);
+    if (point.helicopter) {
+      helicopter.update(0);
+      watchTransport('air', helicopter.target.id);
+    } else if (!overviewWeather) visit(point);
     else {
       startFreeCamera();
       orbiting = panoramaStart.play;
@@ -644,9 +661,10 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     get trafficClock() { return formatTrafficTime(localSeconds()); },
     traffic,
     get departurePlace() { return selectedFlightPlace(departureStation, flight, inFlyby()); },
-    get playbackRate() { return flight?.airliner ? flight.playback : inFlyby() ? flybyRate : null; },
+    get playbackRate() { return helicopterTour() ? tourRate : flight?.airliner ? flight.playback : inFlyby() ? flybyRate : null; },
     cyclePlayback() {
-      if (flight?.airliner) flight.playback=flight.playback===4 ? 1 : flight.playback*2;
+      if (helicopterTour()) tourRate = tourRate === 4 ? 1 : tourRate * 2;
+      else if (flight?.airliner) flight.playback=flight.playback===4 ? 1 : flight.playback*2;
       else if (inFlyby()) flybyRate=flybyRate===1 ? .25 : flybyRate*2;
     },
     input,
@@ -691,6 +709,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       running=false;
       observer.disconnect();
       lifecycle.dispose();
+      helicopter.dispose();
       outer.dispose();
       scenery.streaming.dispose();
       renderer.dispose();
@@ -713,9 +732,9 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     },
     preview,
     cycleCamera() {
-      if (away()) return;
-      const modes = flight.airliner ? ['chase', 'rightWindow', 'leftWindow', 'aerial'] : ['chase', 'cockpit', 'aerial'];
-      rig.setMode(modes[(modes.indexOf(rig.mode) + 1) % modes.length], flight);
+      if (away() && !watched?.rotorcraft) return;
+      const modes = watched?.rotorcraft ? helicopterViews : flight.airliner ? ['chase', 'rightWindow', 'leftWindow', 'aerial'] : ['chase', 'cockpit', 'aerial'];
+      rig.setMode(modes[(modes.indexOf(rig.mode) + 1) % modes.length], watched ?? flight);
       if (paused || cabinOnly) render(0);
       onFrame();
     },
