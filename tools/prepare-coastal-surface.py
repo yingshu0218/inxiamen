@@ -485,7 +485,7 @@ def south_terraces():
     """)
     # Colour the planting beds below the canopy samples, preserving access
     # to each row. Do not instantiate another set of trees here.
-    stems = np.fromfile(GEO/'hill-canopies-9aa3b54f9c6a.bin', '<i2').reshape(-1,3)
+    stems = np.fromfile(GEO/'hill-canopies-d8347b039aa8.bin', '<i2').reshape(-1,3)
     for x,z,bits in stems.tolist():
         if site.x <= x < site.x+512 and site.z <= z < site.z+858:
             r = (bits & 255)/16

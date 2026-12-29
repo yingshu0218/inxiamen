@@ -57,7 +57,7 @@ export function prepareScenery(bakeStreets, maxTextureSize) {
     readCityBase(),
     readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
-    readGroves('/scenery/canopies.bin','/geo/hill-canopies-9aa3b54f9c6a.bin'),
+    readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin'),
     readBinary('/scenery/gulangyu-cover.bin'),
     readGroves('/geo/lake-canopies.bin','/geo/bay-canopies.bin'),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),

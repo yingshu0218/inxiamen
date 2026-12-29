@@ -1,4 +1,8 @@
 export const ordinaryBuildingViews = [
+  {id:'ordinary-tapu-south',name:'观音山南 · 塔埔路楼群',kind:'思明区 · 方顶和圆角塔楼西侧的两排街巷',
+    aliases:['观音山南','塔埔路','塔埔楼群','环岛东路辅路'],
+    x:6524,z:-664,focusHeight:47,fov:57,
+    view:{x:6580,y:342,z:-321},portraitView:{x:6653,y:425,z:-170}},
   {id:'ordinary-hubin-sanli',name:'湖滨三里 · 回迁住宅与街巷',kind:'思明区 · 湖滨南路',
     aliases:['湖滨三里','湖滨三里回迁房','B15','B22'],
     x:-2248,z:297,focusHeight:30,fov:49,portraitFovBoost:22,

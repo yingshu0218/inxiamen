@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "district": "思明",
+  "label": "西堤东路厂棚与跑道西侧街巷",
+  "source": {
+    "surveyDate": "2026-12-29",
+    "originalCapture": "2025-03-20",
+    "imagery": "Esri World Imagery / Vantor LG04",
+    "coverageXZ": [
+      -5391,
+      761,
+      -4445,
+      1962
+    ],
+    "reference": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/0/query?geometry=118.0719522,24.4718632&geometryType=esriGeometryPoint&inSR=4326&outFields=*&returnGeometry=false&f=json",
+    "limits": "只核对可见屋盖、间隔、路面与立面投影。遮挡墙线、楼高、设备、屋顶标线及功能为估计。范围按各轮廓并集，详见 district-09。"
+  },
+  "buildings": [
+    {"id":"xm-032-xidi-01","rings":[[[-5314.99,770.39],[-5314.52,779.38],[-5319.01,779.61],[-5319.48,770.62]]],"height":4.8,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-02","rings":[[[-5288.3,769.84],[-5287.83,778.83],[-5313.3,780.16],[-5313.77,771.17]]],"height":4.8,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-03","rings":[[[-5288.17,762.31],[-5287.86,768.3],[-5306.83,769.29],[-5307.14,763.3]]],"height":4.8,"heightSource":1,"use":4,"roofTone":2},
+    {"id":"xm-032-xidi-04","rings":[[[-5363.14,806.98],[-5362.77,814.17],[-5371.46,814.62],[-5371.83,807.43]]],"height":4.8,"heightSource":1,"use":4,"roofTone":2},
+    {"id":"xm-032-xidi-05","rings":[[[-5350.17,804.66],[-5349.64,814.64],[-5359.23,815.14],[-5359.76,805.16]]],"height":4.8,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-06","rings":[[[-5344.74,804.38],[-5342.96,838.34],[-5348.26,838.62],[-5350.04,804.66]]],"height":7.2,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-07","rings":[[[-5341.94,840.37],[-5341.47,849.36],[-5350.46,849.83],[-5350.93,840.84]]],"height":4.8,"heightSource":1,"use":4,"roofTone":2},
+    {"id":"xm-032-xidi-08","rings":[[[-5285.19,804.37],[-5284.42,815.34],[-5288.61,815.63],[-5289.38,804.66]]],"height":4.8,"heightSource":1,"use":4,"roofTone":2},
+    {"id":"xm-032-xidi-09","rings":[[[-5264.76,803.19],[-5264.27,810.18],[-5273.24,810.81],[-5273.73,803.82]]],"height":4.8,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-10","rings":[[[-5281.48,869.24],[-5279.54,906.19],[-5290.52,906.76],[-5292.46,869.81]]],"height":7.2,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-11","rings":[[[-5301.51,893.71],[-5299.0,941.64],[-5311.49,942.29],[-5314.0,894.36]]],"height":7.2,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-12","rings":[[[-5279.17,935.79],[-5278.44,949.77],[-5286.83,950.21],[-5287.56,936.23]]],"height":4.8,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-xidi-13","rings":[[[-5352.65,872.07],[-5349.4,933.99],[-5386.35,935.93],[-5389.6,874.01]]],"height":7.2,"heightSource":1,"use":4,"roofTone":0},
+    {"id":"xm-032-run-01","rings":[[[-4475.76,1851.04],[-4473.72,1857.74],[-4484.24,1860.96],[-4486.28,1854.26]]],"height":9,"heightSource":1,"use":2,"roofTone":0},
+    {"id":"xm-032-run-02","rings":[[[-4461.62,1843.65],[-4458.99,1852.26],[-4472.38,1856.35],[-4475.01,1847.74]]],"height":7,"heightSource":1,"use":2,"roofTone":0},
+    {"id":"xm-032-run-03","rings":[[[-4447.05,1949.41],[-4445.63,1956.06],[-4466.95,1960.59],[-4468.37,1953.94]]],"height":10.4,"heightSource":1,"use":0,"roofTone":0}
+  ],
+  "retire": []
+}

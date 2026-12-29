@@ -1,3 +1,4 @@
+import pool from './qianpu-pool.json' with {type:'json'};
 import { addEastRoof, drawParkCourts, drawPlazaNorth, drawPlazaFront, windowMullions } from './east-office-details.js';
 import { groundPaving, localFrame, rect } from './landmark-forms.js';
 import { measuredPath, ribbon } from './old-town-layout.js';
@@ -198,7 +199,45 @@ export function buildSoftwareTwo(batch, geo, lamps, index) {
   groundPaving(batch,geo,localFrame([5231,-1291],.29),[-25,25,-22,27],'#bbb8a8');
 }
 
+// Keep the water horizontal. A low stone coping closes the gap to the
+// surrounding sloping path, with a lighter shallow shelf inside the rim.
+function qianpuPool(batch, geo) {
+  const grades = pool.map(([x,z]) => geo.roadTerrainAt(x,z));
+  const top = Math.max(...grades)+.49;
+  const inset = scale => pool.map(([x,z]) => [5165+(x-5165)*scale,138+(z-138)*scale]);
+  const water = inset(.947);
+  prism(batch,pool,Math.min(...grades)-.3,top,'#a59f93','#ded6c0',0,0,0,0,[water]);
+  prism(batch,water,top-.23,top-.17,'#b7d0c8','#6eb7bc');
+  prism(batch,inset(.85),top-.17,top-.145,'#71abb2','#4795a4');
+
+  // The terrain drops just over two metres across the pool. Tie a narrow
+  // level deck to the path with a planted verge instead of a tall exposed wall.
+  const rows = pool.map(([x,z],i) => {
+    const a = pool[(i+pool.length-1)%pool.length], b = pool[(i+1)%pool.length];
+    const length = Math.hypot(b[0]-a[0],b[1]-a[1]);
+    const dx = (b[1]-a[1])/length, dz = (a[0]-b[0])/length;
+    const point = (d,y) => [x+d*dx,y,z+d*dz];
+    const outer = 2.86;
+    const ground = geo.roadTerrainAt(x+outer*dx,z+outer*dz)+.27;
+    return [point(0,top),point(.86,top),point(.86,top-.16),
+      point(1.22,top-.16),point(outer,ground),point(outer,ground-.32)];
+  });
+  const stone = '#beb49f';
+  const finishes = ['#d1c7b4',stone,'#83965f','#758854',stone];
+  for (const [i,a] of rows.entries()) {
+    const b = rows[(i+1)%rows.length];
+    for (const [j,color] of finishes.entries()) {
+      if (j===1 || j===4) batch.face([a[j+1],a[j],b[j],b[j+1]],color);
+      else {
+        batch.top([a[j],b[j],b[j+1]],color);
+        batch.top([a[j],b[j+1],a[j+1]],color);
+      }
+    }
+  }
+}
+
 export function buildGuanyinBusiness(batch, geo, lamps, index) {
+  qianpuPool(batch, geo);
   drawBuildings(batch,geo,index,guanyinBuildings);
   // The tower courts are inland of Huandao East Road. The road, promenade and
   // sand bridge have their own coastal scene, including the Taipadong connection.

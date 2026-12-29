@@ -20,6 +20,11 @@ export function ordinaryBuildingSurvey(canPlace) {
           !Number.isFinite(roof.axisDeg) || !Number.isFinite(roof.rise) || roof.rise<=0 || roof.rise>=height)) {
         throw new Error('普通建筑测绘屋面数据无效 ' + id);
       }
+      if (roof?.crown != null && (roof.kind !== 'flat' || rings.length !== 1 ||
+          !Number.isFinite(roof.axisDeg) || height < 10 || base || roof.openBays != null ||
+          !['band','grid','round','square','slab','school'].includes(roof.crown))) {
+        throw new Error('沿海楼顶数据无效 ' + id);
+      }
       if (roof?.openBays != null && (roof.kind !== 'flat' || rings.length !== 1 ||
           rings[0].length !== 4 || base <= 0 || !Number.isInteger(roof.openBays) || roof.openBays < 1)) {
         throw new Error('开敞长棚数据无效 ' + id);

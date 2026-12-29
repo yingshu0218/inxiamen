@@ -20,6 +20,7 @@ npm run dev
 ## 地图、模型和音频来源
 
 - 地形使用 Copernicus GLO-30，包含经过修改的 Sentinel 数据。道路、岸线和建筑轮廓包含 © OpenStreetMap contributors、OpenMapTiles 与 OpenFreeMap 数据，建筑还参考 CMAB 和 Overture。[地理来源与许可](public/geo/credits.json) · [场景和地标来源](public/scenery/credits.json)
+- 在城市地图搜索“观音山南”或“塔埔路”，可从南侧查看楼群、庭院和楼间支巷。[观音山南与前埔池畔复查](docs/acceptance/district-09.md)列出机位、实际影像时相和估绘范围。
 - [东渡与自贸片区港口](docs/port-yards.md)记录了七段岸线、仓储与装卸区的影像时相、测绘范围和复查方法。
 - 787 模型、引擎、反推及轮胎声源自 FlightGear 787-9。客机空中航程参考高崎 05 跑道公开进场、进近航图，地面滑行按游戏场景模拟。[模型与音效上游](https://github.com/IskenderWang/787-family/tree/02626b5b659d89b9399943ee167bbb0b46f0c871) · [作者](public/aircraft/787/Authors.md) · [GPL 2 许可](public/aircraft/787/LICENSE) · [可编辑模型、原始贴图及转换脚本](public/aircraft/787/model-source.tar.xz)
 - 客舱广播使用游戏自写词和 Kokoro 合成语音。《鹭岛登机》《海湾归航》为游戏原创编配，钢琴采样来自 Alexander Holm 的 Salamander Grand Piano，吉他采样来自 Meta Steel Guitar。游戏亦保留《鼓浪屿之波》《假日时光》《蓝天白鹭之歌》《きっとまたいつか》的器乐编配，项目内未找到这四首的发行授权凭证。[Kokoro 中文](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) · [Kokoro 英文](https://huggingface.co/hexgrad/Kokoro-82M) · [Salamander Grand Piano](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) · [Meta Steel Guitar CC0](https://github.com/facebookincubator/Meta-open-sound/blob/514c926efecdb3c7812bf00eedf8e5c8d61dd681/systems/instruments/meta-steel-guitar/LICENSE)

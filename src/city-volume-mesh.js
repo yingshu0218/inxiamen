@@ -1,3 +1,4 @@
+import { drawCoastalTower } from './coastal-towers.js';
 import { drawPorch } from './haicang-avenue/porch.js';
 import { drawSiliHome } from './sili-community.js';
 import { box, litSurface, prism, signedArea, inRing, ringRect, supportsHipRoof } from './scenery-mesh.js';
@@ -104,6 +105,11 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
   const base=b.datum??ground[ground.length>>1];
   const top=base+h, bottom=b.base>0?base+b.base:Math.min(lowest,ground[0])-.65;
   if(top<=bottom)return;
+  if (b.roof?.crown) {
+    drawCoastalTower(batch, b, bottom, base, top, level, seed);
+    index.add(ring, top);
+    return;
+  }
   if (b.roof?.openBays) {
     openCanopy(batch, b, geo, level, bottom, top);
     index.add(ring, top);
