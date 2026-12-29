@@ -1,3 +1,4 @@
+import {courtFinish} from '../residential/court-finish.js';
 import {BufferAttribute,BufferGeometry,Mesh,Sphere,Vector3} from 'three';
 import {addGroveCell} from '../scenery-groves.js';
 import catalog from './court-base.json' with {type:'json'};
@@ -47,7 +48,7 @@ export async function unpackCourt(buffer,source,context,group,checkpoint){
   for(let i=0;i<count;i++){
     normal[i*3+1]=127;
     uv[i*2]=position[i*3];uv[i*2+1]=position[i*3+2];
-    surface[i*2]=kind[i];
+    surface[i*2]=courtFinish(kind[i]);
   }
   const g=new BufferGeometry();
   g.setAttribute('position',new BufferAttribute(position,3));

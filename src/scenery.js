@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cityRelief } from './city-relief.js';
 import { buildBayYards } from './coast/bay-yards.js';
 import { approachCityDarkness, updateStreetClimate } from './city-night-lighting.js';
 import { MeshBatch, LampBatch, ObstacleIndex, archMaterial } from './scenery-mesh.js';
@@ -52,9 +53,10 @@ async function readGroves(first, second) {
   return stems;
 }
 
-export function prepareScenery(bakeStreets, maxTextureSize) {
+export function prepareScenery(bakeStreets, maxTextureSize, mobile=false) {
+  const base=readCityBase();
   return Promise.all([
-    readCityBase(),
+    base,
     readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
     readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin'),
@@ -66,31 +68,34 @@ export function prepareScenery(bakeStreets, maxTextureSize) {
     new THREE.TextureLoader().loadAsync('/scenery/hubin-reflection.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/sunlight-inscriptions.png'),
     new THREE.TextureLoader().loadAsync('/scenery/sunlight-granite.webp'),
+    base.then(city=>cityRelief(city,mobile,maxTextureSize)),
   ]);
 }
 
-export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(undefined,maxTextureSize), stage = () => {}, prepareMaterials, bakeCourts }) {
+export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(undefined,maxTextureSize,mobile), stage = () => {}, prepareMaterials, bakeCourts }) {
   const group = new THREE.Group();
   group.name = '厦门城市与滨海地标';
   const darkness = { value: 0 }, minute = { value: 0 };
   const climate={value:new THREE.Vector4(1,1,1,0)};
   const lamps = new LampBatch(),
     obstacles = new ObstacleIndex();
-  const [cityBase, roofAtlas, streets, trees, coastalCover, bankTrees, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail] = await assets;
+  const [cityBase, roofAtlas, streets, trees, coastalCover, bankTrees, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail, relief] = await assets;
   stage('assetsReady');
   inscriptionMask.anisotropy = 4;
   graniteDetail.wrapS = graniteDetail.wrapT = THREE.RepeatWrapping;
   graniteDetail.anisotropy = 4;
   const roofRelief = roofAtlas?.supports(cityBase.manifest,maxTextureSize) ? roofAtlas : null;
-  const material = applyGulangyuMaterials(archMaterial(darkness, minute, undefined, climate, roofRelief?.texture, occlusion), inscriptionMask, graniteDetail);
+  const facade = {facadeView: {value: reflection}};
+  const cityLight = {relief, sky:facade, seconds:{value:0}};
+  const material = applyGulangyuMaterials(archMaterial(darkness, minute, undefined, climate, roofRelief?.texture, occlusion, cityLight), inscriptionMask, graniteDetail);
   reflection.colorSpace = THREE.SRGBColorSpace;
   reflection.wrapS = THREE.RepeatWrapping;
   reflection.anisotropy = 4;
-  const facade = {facadeView: {value: reflection}};
   const broadcastMaterial = archMaterial(darkness, minute, facade, climate);
   // Three's AO shader only reads .r. Let WebGL upload this image as R8.
   occlusion.format=THREE.RedFormat;
   const groundMaterials = new Map();
+  if(geo.uniforms)geo.uniforms.cityRelief=relief;
   if (geo.group)
     geo.group.traverse((node) => {
       const mat = node.material;
@@ -131,7 +136,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   if (rocks) rocks.castShadow = rocks.receiveShadow = true;
   const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) ||
     approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding);
-  context.groveMaterial = addGroves(group, geo, trees, islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked);
+  context.groveMaterial = addGroves(group, geo, trees, islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked, relief);
   context.vegetationBlocked = vegetationBlocked;
   if(bakeCourts)await bakeCourts(context,cityProvider.tiles);
   vegetate(group, geo, frame, obstacles, material, vegetationBlocked);
@@ -180,6 +185,8 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
     bindFacadeSky(sky) { Object.assign(facade, sky); },
     obstacleHeight: (x, z) => Math.max(obstacles.heightAt(x, z), expoProvider.heightAt(x, z)),
     update(dt, simSeconds, night, viewer, localMinute=minute.value, localSeconds=localMinute*60, overview = null, localDate, weather, part) {
+      if(facade.facadeSun)relief.citySun.value.copy(facade.facadeSun.value);
+      cityLight.seconds.value=simSeconds;
       const target = THREE.MathUtils.clamp(night, 0, 1);
       darkness.value = firstLightingFrame ? target : approachCityDarkness(darkness.value, target, dt);
       updateStreetClimate(climate.value,localMinute,weather?.rain??0,dt,firstLightingFrame);
@@ -233,6 +240,8 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
           mat.needsUpdate = true;
         }
       }
+      if(geo.uniforms?.cityRelief===relief)delete geo.uniforms.cityRelief;
+      relief.cityHeights.value.dispose();
       occlusion.dispose();
       roofAtlas?.texture.dispose();
       const geometries = new Set(),

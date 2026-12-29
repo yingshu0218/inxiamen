@@ -1,3 +1,4 @@
+import {courtFinish} from './court-finish.js';
 import { BufferAttribute, BufferGeometry, Color, Mesh } from 'three';
 import { readCityPacket } from '../city-blocks.js';
 import { addGroveCell, clearedIslandStem } from '../scenery-groves.js';
@@ -47,7 +48,7 @@ export async function addResidentialGround(tile,group,context,signal,checkpoint)
       const shade=.97+.075*Math.cos(x*.17+z*.13)+.085*Math.sin(x*.29-z*.38);
       for(let j=0;j<3;j++)colors[v*3+j]=Math.round(rgb[j]*shade);
     }else colors.set(rgb,v*3);
-    surface[2*v]=style;
+    surface[2*v]=courtFinish(style);
     uv[v*2]=x;uv[v*2+1]=z;
     v++;
   }

@@ -66,7 +66,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   try {
     stage('renderer');
     // Overlap skyline decompression and district textures with terrain work.
-    const assets=prepareScenery(undefined,renderer.capabilities.maxTextureSize), skyAssets=prepareAtmosphere(scene,renderer);
+    const assets=prepareScenery(undefined,renderer.capabilities.maxTextureSize,mobile), skyAssets=prepareAtmosphere(scene,renderer);
     skyAssets.catch(()=>{});
     assets.catch(()=>{}); // createScenery awaits the same promise and reports the error.
     geo = await loadGeography(renderer, runway,{packed:true});

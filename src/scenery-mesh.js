@@ -1,4 +1,7 @@
 import { terminalGLSL } from './coast/terminal-surfaces.js';
+import { shadeStreetLevel } from './city-relief.js';
+import { cityReflectionGLSL, glazeCityWindows, rainReflections, shadePool } from './city-reflections.js';
+import { garden, apron, gardenGLSL } from './residential/court-finish.js';
 import { islandShadeGLSL } from './island-shade.js';
 import { roofGLSL } from './residential/roof-shader.js';
 import {packedNormal,surfaceAttribute} from './render-memory.js';
@@ -17,7 +20,7 @@ const toColor = (value) => {
 export const TAU = 2 * Math.PI;
 export const litSurface = {
   bayGlass: 99, bayFrame: 100, bayRim: 101,
-  residentialRoof: 93, sideLane: 102,
+  residentialRoof: 93, sideLane: 102, poolWater: 103,
   terminalRoof: 94, terminalPanels: 95, terminalGlass: 96, terminalTrim: 97, standID: 98,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
   sunlightStone: 82, sunlightSteel: 83, sunlightTread: 84, sunlightLamp: 85,
@@ -304,7 +307,7 @@ export function cylinder(
   if (rt > 0.001) batch.top(ring, topColor);
 }
 
-export function archMaterial(darkness, minute, facade, climate={value:new THREE.Vector4(1,1,1,0)}, roofField, islandShade) {
+export function archMaterial(darkness, minute, facade, climate={value:new THREE.Vector4(1,1,1,0)}, roofField, islandShade, cityLight) {
   const material = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.76,
@@ -313,10 +316,15 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
   });
   material.name = '海岸建筑表面';
   material.customProgramCacheKey = () => [
-    facade?'broadcast':'coastal', !!roofField, !!islandShade,
+    facade?'broadcast':'coastal', !!roofField, !!islandShade, !!cityLight,
   ].join('-');
   material.onBeforeCompile = (shader) => {
     if (facade) Object.assign(shader.uniforms, facade);
+    const reflectedCity=cityLight?.sky.facadeSun;
+    if(reflectedCity){
+      Object.assign(shader.uniforms,cityLight.sky);
+      shader.uniforms.rippleSeconds=cityLight.seconds;
+    }
     shader.uniforms.sceneryDarkness = darkness;
     shader.uniforms.sceneryMinute = minute;
     shader.uniforms.streetClimate=climate;
@@ -327,13 +335,13 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         '#include <common>',
         `#include <common>
       attribute vec2 surfaceData;
-      varying vec2 surfaceUV; varying vec2 surfaceKind;
+      varying vec2 surfaceUV; varying vec2 surfaceKind; flat varying float windowSeed;
       varying vec3 scenePos; varying vec3 sceneNormal;`
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-      surfaceUV=uv; surfaceKind=surfaceData;
+      surfaceUV=uv; surfaceKind=surfaceData; windowSeed=surfaceData.y;
       scenePos=(modelMatrix*vec4(transformed,1.)).xyz;
       sceneNormal=normalize(mat3(modelMatrix)*normal);`
       );
@@ -343,9 +351,10 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         `#include <common>
       uniform float sceneryDarkness; uniform float sceneryMinute; uniform vec4 streetClimate;
       ${facade ? facadeSkyGLSL : ''}
+      ${reflectedCity ? cityReflectionGLSL : ''}
       ${roofField ? roofGLSL : ''}
       ${islandShade ? 'uniform sampler2D islandShade;'+islandShadeGLSL : ''}
-      varying vec2 surfaceUV; varying vec2 surfaceKind;
+      varying vec2 surfaceUV; varying vec2 surfaceKind; flat varying float windowSeed;
       varying vec3 scenePos; varying vec3 sceneNormal;
       float shash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float scGauss(float x){return exp(-x*x);}
@@ -360,14 +369,27 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         '#include <color_fragment>',
         `#include <color_fragment>
       float kind=surfaceKind.x; float seed=surfaceKind.y;
+      bool gardenSurface=abs(kind-${garden}.)<.25;
+      bool courtApron=abs(kind-${apron}.)<.25;
+      bool courtGround=gardenSurface || courtApron;
+      bool streetLevel=sceneNormal.y>.62 && (courtGround || abs(kind-17.)<.25 ||
+          abs(kind-${litSurface.sideLane}.)<.25 || abs(kind-11.)<.25 ||
+          abs(kind-29.)<.25 || abs(kind-49.)<.25 || abs(kind-86.)<.25 ||
+          abs(kind-31.)<.25 || abs(kind-53.)<.25 || abs(kind-87.)<.25);
       float wetPaving=0.;
       float glass=0.; float lamp=0.; vec3 reflection=vec3(0.);
+      // Fins and decorative lights can replace accent or fade with the
+      // building schedule. Glazing must retain its own outdoor radiance.
+      vec3 glazingRadiance=vec3(0.);
       vec3 lampTint=vec3(1.35,.69,.28), accent=vec3(0.);
       ${terminalGLSL}
       bool islandHouse=abs(kind-${litSurface.islandHouse}.)<.25;
       bool ordinaryHome=kind>${residentialFacades.low-.5} && kind<${residentialFacades.tower+.5};
       bool residentialFacade=ordinaryHome || islandHouse || abs(kind-20.)<.25 || abs(kind-1.)<.25;
       if(ordinaryHome || kind>.5 && kind<4.5 || kind>5.5 && kind<6.5 || abs(kind-20.)<.25 || abs(kind-27.)<.25 || islandHouse) {
+        // A perspective-interpolated constant can vary by an ulp. Keep it
+        // out of the per-room hash so windows do not sparkle when turning.
+        seed=windowSeed;
         bool curtain=(kind>1.5 && kind<2.5)||(kind>5.5 && kind<6.5)||abs(kind-27.)<.25;
         bool villa=(kind>3.5 && kind<4.5)||islandHouse;
         vec2 scale=curtain ? vec2(2.0,3.85) : villa ? vec2(3.2,3.7) : vec2(3.8,3.1);
@@ -394,12 +416,13 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         }
         if(villa) pane*=1.-smoothstep(.77,.89,f.y+abs(f.x-.5)*.34);
         vec2 roomSeed=vec2(seed*67.13,seed*19.37);
-        if(ordinaryHome) roomSeed+=sceneNormal.xz*vec2(19.37,31.71);
+        if(ordinaryHome) roomSeed+=round(sceneNormal.xz*256.)*vec2(19.37,31.71)/256.;
         float occupied=shash(cell+roomSeed);
         float distantGlass=ordinaryHome ? (compactHome?.13:walkup?.19:slab?.32:.25) : (curtain?.71:.28);
         glass=mix(distantGlass,pane,d);
         vec3 rd=reflect(normalize(scenePos-cameraPosition),normalize(sceneNormal));
-        float glare=pow(max(0.,dot(rd,normalize(vec3(-.87,.13,.45)))),5.);
+        vec3 lightDirection=${reflectedCity?'citySun':'normalize(vec3(-.87,.13,.45))'};
+        float glare=pow(max(0.,dot(rd,lightDirection)),5.);
         reflection=mix(vec3(.21,.36,.46),vec3(.92,.56,.29),glare);
         reflection*=.65+.35*clamp(rd.y*1.8+.4,0.,1.);
         reflection=mix(reflection,vec3(.045,.085,.16),sceneryDarkness*.87);
@@ -471,6 +494,7 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         lamp=glass*switchOn*mix(distantOccupancy,occupiedLight,d)*(curtain?.84:.75);
         if(ordinaryHome) lamp*=mix((compactHome?.58:slab?.74:.69),1.-.28*balcony,d);
         ${windowScheduleGLSL}
+        ${reflectedCity ? glazeCityWindows : ''}
         // Window blinds and the lit upper part of an office ceiling break up
         // the broad panes behind the ferry. Blend back to the city treatment
         // beyond the historic waterfront.
@@ -533,7 +557,18 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float seam=lightLine(panel,.043);
         diffuseColor.rgb*=1.+(.11*seam-.026)*(1.-smoothstep(.1,.72,fwidth(panel)));
       }
-      if(abs(kind-22.)<.25){
+      ${gardenGLSL}
+      ${reflectedCity ? `
+      if(abs(kind-${litSurface.poolWater}.)<.25){${shadePool}}
+      if(abs(kind-${litSurface.graniteFacing}.)<.25){
+        vec2 bay=surfaceUV/vec2(1.65,.82);
+        float fine=1.-smoothstep(.11,.64,length(fwidth(bay)));
+        float seam=max(lightLine(bay.x,.019),lightLine(bay.y,.026));
+        float stone=shash(floor(bay)+seed*23.);
+        float underside=1.-smoothstep(.08,.92,surfaceUV.y);
+        diffuseColor.rgb*=.82+.13*stone*fine-.22*seam-.23*underside;
+      }` : ''}
+      if(abs(kind-22.)<.25 || courtApron){
         vec2 panels=surfaceUV/(4.4+seed*2.6);
         float joins=max(lightLine(panels.x,.012),lightLine(panels.y,.012));
         float detail=1.-smoothstep(.15,.90,max(fwidth(panels.x),fwidth(panels.y)));
@@ -1065,20 +1100,17 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
       }
       if(abs(kind-35.)<.25 || abs(kind-34.)<.25)accent*=streetClimate.z;
       ${islandShade ? `
-      if(sceneNormal.y>.62 && (abs(kind-${litSurface.sideLane}.)<.25 ||
-         abs(kind-17.)<.25 || abs(kind-49.)<.25 || abs(kind-29.)<.25 || abs(kind-86.)<.25)){
+      if(streetLevel){
         vec2 loc=islandShadeUV(scenePos.xz);
         float occlusion=1.-texture2D(islandShade,loc).r;
-        diffuseColor.rgb*=1.-.78*occlusion;
+        diffuseColor.rgb*=1.-(courtGround?.96:.78)*occlusion;
       }` : ''}
-      if(streetClimate.w>.001 && sceneNormal.y>.72 && (abs(kind-11.)<.25 ||
-         abs(kind-${litSurface.sideLane}.)<.25 ||
-         abs(kind-29.)<.25 || abs(kind-31.)<.25 || abs(kind-49.)<.25 ||
-         abs(kind-53.)<.25 || abs(kind-86.)<.25 || abs(kind-87.)<.25)){
+      if(streetClimate.w>.001 && sceneNormal.y>.72 && streetLevel && !gardenSurface){
         wetPaving=streetClimate.w*(1.-smoothstep(420.,1350.,distance(cameraPosition,scenePos)));
         diffuseColor.rgb*=1.-.24*wetPaving;
         accent*=1.+.23*wetPaving;
-      }`
+      }
+      ${reflectedCity ? rainReflections : ''}`
       )
       .replace(
         '#include <roughnessmap_fragment>',
@@ -1088,12 +1120,13 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-       totalEmissiveRadiance+=lampTint*lamp+accent+reflection*glass*(.04+.06*sceneryDarkness);
+       totalEmissiveRadiance+=lampTint*lamp+accent+glazingRadiance+reflection*glass*(.04+.06*sceneryDarkness);
        if(kind>5.5 && kind<6.5){
          float edgeGold=pow(max(dot(normalize(sceneNormal.xz),normalize(vec2(-.84,.54))),0.),15.);
          totalEmissiveRadiance+=vec3(.17,.060,.016)*edgeGold*(1.-sceneryDarkness);
        }`
       );
+    if(cityLight)shadeStreetLevel(shader,cityLight.relief);
   };
   return material;
 }

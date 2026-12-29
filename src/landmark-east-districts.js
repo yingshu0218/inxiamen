@@ -207,8 +207,8 @@ function qianpuPool(batch, geo) {
   const inset = scale => pool.map(([x,z]) => [5165+(x-5165)*scale,138+(z-138)*scale]);
   const water = inset(.947);
   prism(batch,pool,Math.min(...grades)-.3,top,'#a59f93','#ded6c0',0,0,0,0,[water]);
-  prism(batch,water,top-.23,top-.17,'#b7d0c8','#6eb7bc');
-  prism(batch,inset(.85),top-.17,top-.145,'#71abb2','#4795a4');
+  prism(batch,water,top-.23,top-.17,'#b7d0c8','#63aeb1',0,0,0,litSurface.poolWater);
+  prism(batch,inset(.85),top-.17,top-.145,'#71abb2','#358393',0,0,0,litSurface.poolWater);
 
   // The terrain drops just over two metres across the pool. Tie a narrow
   // level deck to the path with a planted verge instead of a tall exposed wall.

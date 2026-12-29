@@ -17,6 +17,8 @@ npm run dev
 
 点击时间打开「时间与天气」。选择「无云」可清空所有云层。「随机天气」每次抽取另一种手动天气，结果会保持到下次选择。需要随飞行时间变化时，选择「自然演变」。直达链接可加 `&weather=cloudless`、`&weather=cumulus` 或 `&weather=random`，随机结果会写回当前链接，方便分享同一机位。
 
+从地图进入「观音山南」后，可在塔埔路沿街低飞，切换积云、无云、中雨或傍晚，观察玻璃反光、树影和路面的变化。[直接查看各个机位](docs/acceptance/visual-31.md)。
+
 ## 地图、模型和音频来源
 
 - 地形使用 Copernicus GLO-30，包含经过修改的 Sentinel 数据。道路、岸线和建筑轮廓包含 © OpenStreetMap contributors、OpenMapTiles 与 OpenFreeMap 数据，建筑还参考 CMAB 和 Overture。[地理来源与许可](public/geo/credits.json) · [场景和地标来源](public/scenery/credits.json)

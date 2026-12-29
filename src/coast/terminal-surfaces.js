@@ -1,7 +1,9 @@
 // MeshBatch surface IDs. UV units are metres on the quay, ISO container
 // widths / lengths and tiers on cargo. Share an exterior across adjoining
 // boxes, and filter away small ribs, bars and locks before they alias.
-export const quaySlab=101, cargoSide=102, cargoDoor=103, cargoTop=104, cargoShed=105, quayLight=106, obstructionLight=107;
+// Quay and cargo are built at runtime. Keep the baked 101/102 codes
+// reserved for the waterfront rim and neighbourhood lanes.
+export const quaySlab=120, cargoSide=121, cargoDoor=122, cargoTop=123, cargoShed=124, quayLight=125, obstructionLight=126;
 export const terminalGLSL=`
   if(abs(kind-${quaySlab}.)<.25) {
     vec2 p=surfaceUV;
@@ -29,7 +31,7 @@ export const terminalGLSL=`
     wetPaving=streetClimate.w;
   }
   if(abs(kind-${quayLight}.)<.25 || abs(kind-${obstructionLight}.)<.25) {
-    accent=(kind>106.5?vec3(3.,.06,.015):vec3(2.3,1.84,1.19))*smoothstep(.15,.84,sceneryDarkness);
+    accent=(abs(kind-${obstructionLight}.)<.25?vec3(3.,.06,.015):vec3(2.3,1.84,1.19))*smoothstep(.15,.84,sceneryDarkness);
   }
   if(kind>${cargoSide-.5} && kind<${cargoTop+.5}) {
     vec2 q=surfaceUV, f=fract(q), w=fwidth(q);

@@ -1,3 +1,4 @@
+import {packetFinish} from '../src/residential/court-finish.js';
 import {openWorld} from './streaming-headless-world.mjs';
 import {storeCourt,prepareCourtCatalog} from './court-output.mjs';
 import {existsSync,statSync,mkdirSync,readFileSync as read} from 'node:fs';
@@ -75,7 +76,7 @@ try{
       }
       put(attrs.position.array,12);put(attrs.color.array);
       const kind=new Uint8Array(count);
-      for(let i=0;i<count;i++)kind[i]=attrs.surfaceData.getX(i);
+      for(let i=0;i<count;i++)kind[i]=packetFinish(attrs.surfaceData.getX(i));
       put(kind);put(g.index.array,g.index.array.BYTES_PER_ELEMENT);
       if(grove){put(grove.geometry.attributes.treeCenter.array);put(grove.geometry.attributes.form.array);}
       const sphere=[...g.boundingSphere.center.toArray(),g.boundingSphere.radius];

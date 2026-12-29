@@ -1,4 +1,5 @@
 import { bayTracks } from './coast/bay-tracks.js';
+import { shadeStreetLevel } from './city-relief.js';
 import { islandShadeGLSL } from './island-shade.js';
 import { groundMaterials } from './ground-materials.js';
 import { lotSelection } from './coast/lot-sampling.js';
@@ -479,6 +480,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
           totalEmissiveRadiance+=nightGround*mapGain*gNight*smoothstep(0.,9.,coastMetres);
         }`
       );
+    if(uniforms.cityRelief)shadeStreetLevel(shader,uniforms.cityRelief,true);
   };
   // Draw only the shoreline strip after the opaque sea. Subpixel land then
   // covers its actual water colour, including the moving sunset reflection.

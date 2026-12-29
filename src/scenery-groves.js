@@ -17,6 +17,7 @@ import { siliReserved } from './sili-layout.js';
 import { airportWorksReserved } from './airport-layout.js';
 import { landmarkReserved } from './scenery-landmarks.js';
 import { oldTownReserved } from './old-town-layout.js';
+import { reliefGLSL } from './city-relief.js';
 import { cloudShadowGLSL } from './clouds.js';
 import { hubinTrees, plan as hubin } from './hubin-layout.js';
 
@@ -31,9 +32,52 @@ export function clearedIslandStem(x,z) {
 // Original canopy coordinates are signed 16-bit metre pairs.
 const bayTreeGaps = new Set(bayRoad.canopyGaps?.map(([x,z]) => x*65536+z));
 
+// The directional shadow camera is orthographic. Draw the projected
+// crown there, not the quad facing the main viewer. Its shadow remains
+// attached to the tree as the camera flies past or rolls. The same instance
+// buffers and alpha atlas serve static groves and streamed courtyards.
+const treeShape=`
+  attribute vec3 treeCenter;
+  attribute vec3 form;
+  float spread(float shrub){
+    return form.x*(.97+.19*fract(form.y*.373)+step(3.5,form.y)*.22+.16*shrub);
+  }
+`;
+
+function canopyShadow(leaf) {
+  return new THREE.ShaderMaterial({
+    uniforms:{ uLeaf:leaf },
+    colorWrite:false,
+    vertexShader:`
+      ${treeShape}
+      varying vec2 st;
+      varying vec2 radial;
+      void main(){
+        float shrub=step(7.5,form.y);
+        float width=spread(shrub);
+        float altitude=clamp(viewMatrix[1].z,0.,1.);
+        float side=form.x*mix(.72,.48,shrub);
+        float height=sqrt(mix(side*side,width*width,altitude*altitude));
+        vec4 centre=modelViewMatrix*vec4(treeCenter+vec3(0.,form.x*mix(.65,.30,shrub),0.),1.);
+        radial=vec2(position.x,position.y-.5);
+        centre.xy+=radial*vec2(width,height);
+        st=vec2((uv.x+mod(form.y,4.))*.25,.33+.67*uv.y);
+        gl_Position=projectionMatrix*centre;
+      }`,
+    fragmentShader:`
+      uniform sampler2D uLeaf;
+      varying vec2 st;
+      varying vec2 radial;
+      void main(){
+        if(dot(radial,radial)>.248 || texture2D(uLeaf,st).a<.42)discard;
+        gl_FragColor=vec4(1.);
+      }`,
+  });
+}
+
 // These positions were sampled from the optical tree cover and cleared of streets and footprints.
 // Distant individual crowns use a depth-tested cutout; nearby palms and large banyans remain meshes.
-export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, darkness, frame, obstacles, plantings, roadVegetationBlocked) {
+export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, darkness, frame, obstacles, plantings, roadVegetationBlocked, relief) {
   atlas.colorSpace = THREE.SRGBColorSpace;
   atlas.anisotropy = 4;
   const tileSize = 2050,
@@ -81,6 +125,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
   ]);
   uniform.uDark = darkness;
   uniform.uLeaf.value = atlas;
+  Object.assign(uniform,relief);
   uniform.coverageSamples = { value: false };
   const shader = new THREE.ShaderMaterial({
     uniforms: uniform,
@@ -98,9 +143,10 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       #include <fog_pars_vertex>
       #include <logdepthbuf_pars_vertex>
       ${cloudShadowGLSL}
-      attribute vec3 treeCenter;attribute vec3 form;
+      ${reliefGLSL}
+      ${treeShape}
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
-      varying vec2 crownPosition;varying vec3 crownLight;
+      varying vec2 crownPosition;varying vec3 crownLight;varying float leafTone;
       void main(){
         vec3 cam=normalize(cameraPosition-treeCenter);
         above=clamp(cam.y,0.,1.);
@@ -108,7 +154,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         // Viewed from above, project the crown around its centre. Looking
         // across the street, let the existing trunk meet the planting point.
         float cap=smoothstep(.27,.91,above);
-        float width=form.x*(.97+.19*fract(form.y*.373)+step(3.5,form.y)*.22+.16*shrub);
+        float width=spread(shrub);
         float height=mix(form.x*mix(1.04,.60,shrub),width*.93,cap);
         float lift=mix(mix(.42,.23,shrub),mix(.64,.31,shrub),cap);
         vec3 center=treeCenter+vec3(0.,lift*form.x,0.);
@@ -132,7 +178,13 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         crownPosition=vec2(position.x*2.,(position.y-.5)*mix(2.95,2.,cap)-.56*(1.-cap)*(1.-shrub));
         vec3 sun=mat3(viewMatrix)*airSun;
         crownLight=vec3(dot(sun.xy,right),dot(sun.xy,up),sun.z)*smoothstep(.0,.18,airSun.y);
-        shade=form.z*mix(.76,1.19,directSunAt(treeCenter+vec3(0.,form.x*.65,0.)));eyeDistance=-mvPosition.z;gl_Position=projectionMatrix*mvPosition;
+        vec3 canopy=treeCenter+vec3(0.,form.x*.65,0.);
+        float shelter=blockShelter(canopy);
+        leafTone=fract(dot(treeCenter.xz,vec2(.3819,.7183))+.16*form.x);
+        crownLight*=1.-.92*shelter;
+        shade=form.z*mix(.76,1.19,directSunAt(canopy))*(1.-.39*shelter);
+        eyeDistance=-mvPosition.z;
+        gl_Position=projectionMatrix*mvPosition;
         #include <logdepthbuf_vertex>
         #include <fog_vertex>
       }`,
@@ -142,7 +194,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       #include <logdepthbuf_pars_fragment>
       uniform sampler2D uLeaf;uniform float uDark;uniform bool coverageSamples;
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
-      varying vec2 crownPosition;varying vec3 crownLight;
+      varying vec2 crownPosition;varying vec3 crownLight;varying float leafTone;
       void main(){
         #include <logdepthbuf_fragment>
         vec4 tree=texture2D(uLeaf,sampleUV);
@@ -161,7 +213,11 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         // minifies. Darken the underside, retaining the sun-facing edge.
         vec3 softLeaf=mix(tree.rgb,vec3(.081,.119,.069),.67*farCrown);
         float topLight=1.-.34*smoothstep(155.,710.,eyeDistance)*cap;
-        softLeaf*=topLight;
+        // Vary the leaf tone per stem, never with the camera or clock.
+        vec3 tint=mix(vec3(.65,.88,.91),vec3(1.03,1.08,.84),leafTone);
+        float underside=smoothstep(-.95,.36,crownPosition.y);
+        float ambient=mix(.59,1.05,underside)*(1.-.20*smoothstep(.53,1.,r2));
+        softLeaf*=topLight*mix(tint*ambient,vec3(1.),max(farCrown,uDark));
         vec3 lighting=mix(vec3(.82,.87,.89),vec3(1.37,1.26,1.05),key);
         gl_FragColor=vec4(softLeaf*shade*sky*lighting,coverage);
         #include <tonemapping_fragment>
@@ -178,6 +234,9 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
     }
   };
   shader.userData.cloudFoliage = true;
+  const shadow=canopyShadow(uniform.uLeaf);
+  shader.userData.canopyShadow=shadow;
+  shader.addEventListener('dispose',()=>shadow.dispose());
   for (const data of cells.values()) addGroveCell(parent,shader,data);
   return shader;
 }
@@ -201,5 +260,9 @@ export function addGroveCell(parent,shader,data,name='山坡与庭院 · 树冠'
   geometry.boundingSphere = geometry.boundingBox.getBoundingSphere(new THREE.Sphere());
   const mesh = new THREE.Mesh(geometry, shader);
   mesh.name = name;
+  if(shader.userData?.canopyShadow){
+    mesh.castShadow=true;
+    mesh.customDepthMaterial=shader.userData.canopyShadow;
+  }
   parent.add(mesh);
 }
