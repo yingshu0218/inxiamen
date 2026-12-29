@@ -6,6 +6,7 @@ import { MeshBatch, LampBatch, ObstacleIndex, archMaterial } from './scenery-mes
 import { buildAirport } from './scenery-airport.js';
 import { buildLandmarks } from './scenery-landmarks.js';
 import { vegetate, maritime } from './scenery-life.js';
+import { buildOutcrops } from './island-outcrops.js';
 import { addGroves } from './scenery-groves.js';
 import { bridgeCorridors } from './scenery-streets.js';
 import { createStreetProvider, readStreetManifest } from './streaming/streets.js';
@@ -45,11 +46,14 @@ async function readBinary(path) {
   return response.arrayBuffer();
 }
 
-async function readGroves(first, second) {
-  const [a,b]=await Promise.all([readBinary(first),readBinary(second)]);
-  const stems=new Int16Array((a.byteLength+b.byteLength)/2);
-  stems.set(new Int16Array(a));
-  stems.set(new Int16Array(b),a.byteLength/2);
+async function readGroves(...paths) {
+  const sources=await Promise.all(paths.map(readBinary));
+  const stems=new Int16Array(sources.reduce((sum,b)=>sum+b.byteLength/2,0));
+  let offset=0;
+  for(const buffer of sources){
+    stems.set(new Int16Array(buffer),offset);
+    offset+=buffer.byteLength/2;
+  }
   return stems;
 }
 
@@ -59,7 +63,8 @@ export function prepareScenery(bakeStreets, maxTextureSize, mobile=false) {
     base,
     readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
-    readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin'),
+    readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin',
+      '/geo/understorey-f11066b92fc1.bin'),
     readBinary('/scenery/gulangyu-cover.bin'),
     readGroves('/geo/lake-canopies.bin','/geo/bay-canopies.bin'),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),
@@ -135,8 +140,9 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   islandForeshore(shoreline, islandCover, geo, obstacles);
   const rocks = shoreline.finish(group, material, '鼓浪屿岸礁');
   if (rocks) rocks.castShadow = rocks.receiveShadow = true;
+  const rockGap=buildOutcrops(group,geo,material,obstacles);
   const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) ||
-    approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding);
+    approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding) || rockGap(x,z);
   context.groveMaterial = addGroves(group, geo, trees, islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked, relief);
   context.vegetationBlocked = vegetationBlocked;
   if(bakeCourts)await bakeCourts(context,cityProvider.tiles);

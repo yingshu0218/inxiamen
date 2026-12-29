@@ -96,6 +96,16 @@ def prepare(city, stems, out, streets, cache):
                 weight = (1-np.abs(u-a))*(1-np.abs(v-b))
                 np.add.at(cover, (b, a), weight*np.minimum(25, size)**2)
         shade += np.minimum(96, gaussian_filter(cover, 1.03 if large else .60)*1.88)
+    # Ground contact below exposed granite. Use the same oriented axes as
+    # the surveyed patches, with a soft edge under the buried lower rim.
+    for group in read(ROOT/'src/island-outcrops.json'):
+        for x, z, rx, rz, degrees in group:
+            u, v = (x-X[1])/5-.5, (z-Z[1])/5-.5
+            oy, ox = np.mgrid[int(v)-6:int(v)+7, int(u)-6:int(u)+7]
+            c, s = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
+            a = 5*((ox-u)*c+(oy-v)*s)/(rx+1)
+            b = 5*((oy-v)*c-(ox-u)*s)/(rz+1)
+            shade[oy, ox] += 118*np.exp(-.73*(a*a+b*b))
     field = base_field()
     region = field[V[1]:V[2], U[1]:U[2]]
     area = rasterize([(island.buffer(6), 1)], out_shape=(h,w),

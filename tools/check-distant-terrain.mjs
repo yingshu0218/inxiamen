@@ -52,7 +52,8 @@ function check(y,fov,px,enabled,high){
   assert.equal(changed,high?state.meshes:0);
   // The previous 2,192,664 faces included the 850 m cargo yard.
   // Seven quay sections now use shore patches in place of the coarse DEM.
-  assert.equal(faces,high?state.triangles:2_192_664+315_150);
+  // Each of the 16,641 forest cells replaces its diagonal with a fan.
+  assert.equal(faces,high?state.triangles:2_192_664+315_150+2*16_641);
   checkYard(high);
   if(report.length<10)report.push({y,fov,px,enabled,high,faces,changed});
 }

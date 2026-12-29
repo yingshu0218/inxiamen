@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { elevationField, reliefCoverage } from '../src/geography.js';
+import { elevationField, reliefCoverage, readRidgeCells, ridgeFile } from '../src/geography.js';
 import { gradeOldTown } from '../src/old-town-layout.js';
 import { gradeShapoweiBank } from '../src/shapowei-bank.js';
 import { gradeAirport } from '../src/airport-layout.js';
@@ -52,9 +52,10 @@ export function loadMainlandRoadGeography() {
     const z = relief.zmin + Math.floor(i / relief.width) * step;
     return waterAt(x, z) ? y : .88;
   });
-  const islandHeight = elevationField(relief, samples, relief.metresPerUnit);
+  const ridges = readRidgeCells(relief, i16(ridgeFile).buffer);
+  const islandHeight = elevationField(relief, samples, relief.metresPerUnit, ridges);
   const outerHeight = elevationField(bounds, outer);
-  const islandTerrain = elevationField(relief, islandDisplay);
+  const islandTerrain = elevationField(relief, islandDisplay, 1, ridges);
   const inRelief = reliefCoverage(relief);
   const rendered = (x, z) => inRelief(x, z) ? islandTerrain(x, z) : outerHeight(x, z);
   const refinements = refineShoreTerrain(lakes, coastDistance, rendered, elevationField);

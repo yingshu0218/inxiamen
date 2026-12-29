@@ -1,6 +1,7 @@
 import { bayTracks } from './coast/bay-tracks.js';
 import { shadeStreetLevel } from './city-relief.js';
 import { islandShadeGLSL } from './island-shade.js';
+import { hillField, hillDefaults, hillVertex } from './hill-light.js';
 import { groundMaterials } from './ground-materials.js';
 import { lotSelection } from './coast/lot-sampling.js';
 import {readTerrainBase} from './streaming/terrain-base.js';
@@ -35,7 +36,25 @@ async function resource(name, format) {
   return response[format]();
 }
 
-export function elevationField(bounds, samples, scale = 1) {
+export const ridgeFile = 'island-ridges-969ad01086c9.bin';
+
+// Sparse 5 cm offsets from the original NE–SW diagonal. Shared by terrain
+// packing, live height queries and offline street/volume construction.
+export function readRidgeCells(grid, buffer) {
+  const cells=new Int8Array(grid.width*grid.height);
+  const bytes=new DataView(buffer);
+  let last=-1;
+  for(let offset=0;offset<bytes.byteLength;offset+=4){
+    const value=bytes.getInt32(offset,true), index=value & 0xffffff, delta=value>>24;
+    if(index<=last || index>=cells.length-grid.width || index%grid.width===grid.width-1 ||
+       !delta || Math.abs(delta)>50)throw Error('山地网格不匹配');
+    cells[index]=delta;
+    last=index;
+  }
+  return cells;
+}
+
+export function elevationField(bounds, samples, scale = 1, centers) {
   const { xmin, xmax, zmin, zmax, width, height } = bounds;
   const sx = (width - 1) / (xmax - xmin),
     sz = (height - 1) / (zmax - zmin);
@@ -50,9 +69,12 @@ export function elevationField(bounds, samples, scale = 1) {
       a = u - col,
       b = v - row;
     // Use the same diagonal as the rendered triangles on steep slopes.
-    if(a+b<=1)return scale*(samples[i]+a*(samples[i+1]-samples[i])+b*(samples[i+width]-samples[i]));
     const opposite=samples[i+width+1];
-    return scale*(opposite+(1-a)*(samples[i+width]-opposite)+(1-b)*(samples[i+1]-opposite));
+    const y=a+b<=1
+      ? samples[i]+a*(samples[i+1]-samples[i])+b*(samples[i+width]-samples[i])
+      : opposite+(1-a)*(samples[i+width]-opposite)+(1-b)*(samples[i+1]-opposite);
+    // The four faces form a tent with zero weight on every outside edge.
+    return centers?.[i] ? scale*y + .1*centers[i]*Math.min(a,b,1-a,1-b) : scale*y;
   };
 }
 
@@ -80,7 +102,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     ground, bayGround,
     coastSource, terrainMasks,
     nightMap,
-    islandGround, relief, reliefBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround, coastalLots,
+    islandGround, relief, reliefBuffer, ridgeBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround, coastalLots,
   ] = await Promise.all([
     boundsRequest,
     boundsRequest.then((m) => resource(m.gulangyuDetail.file, 'arrayBuffer')),
@@ -98,6 +120,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     textureLoader.loadAsync('/scenery/gulangyu-ground.webp'),
     resource('xiamen-relief.json','json'),
     resource('xiamen-relief.bin','arrayBuffer'),
+    resource(ridgeFile,'arrayBuffer'),
     resource('inland-water.json','json'),
     textureLoader.loadAsync('/geo/urban-surface.webp'),
     textureLoader.loadAsync('/scenery/hubin-ground.webp'),
@@ -138,7 +161,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
   gradeCampusPlayingFields(relief, terrainPatch);
   gradeTradeSites(relief, terrainPatch);
   gradePortAprons(relief,terrainPatch);
-  const xiamenHeight=elevationField(relief,terrainPatch,relief.metresPerUnit);
+  const ridges=readRidgeCells(relief,ridgeBuffer);
+  const xiamenHeight=elevationField(relief,terrainPatch,relief.metresPerUnit,ridges);
   const inXiamen=reliefCoverage(relief);
   const {lakes,waterAt,isletAt}=readLakes([...waterRecords.water,mazeWater]);
   const baseHeightAt=(x,z)=>inDetail(x,z)?localHeight(x,z):inXiamen(x,z)?xiamenHeight(x,z):mainHeight(x,z);
@@ -192,7 +216,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     return waterAt(x, z) ? y : .88;
   });
   const outerRendered = elevationField(bounds, outerDisplay);
-  const islandRendered = elevationField(relief, islandDisplay);
+  const islandRendered = elevationField(relief, islandDisplay, 1, ridges);
   const renderedHeight = (x, z) => inXiamen(x, z) ? islandRendered(x, z) : outerRendered(x, z);
   const refinements = refineShoreTerrain(lakes, coastDistance, renderedHeight, elevationField);
   const refinementAt = (x, z) => refinements.find(patch => patch.contains(x, z));
@@ -218,6 +242,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
   const material = new THREE.MeshStandardMaterial({ map: ground, roughness: 1, metalness: 0 });
   material.onBeforeCompile = (shader) => {
     shader.uniforms.gNight = uniforms.night;
+    shader.uniforms.hillSun = uniforms.cityRelief?.citySun ?? {value:new THREE.Vector3(0,-1,0)};
     shader.uniforms.gUrbanSurface={value:urbanSurface};
     shader.uniforms.gTerrainMasks={value:terrainMasks};
     shader.uniforms.gParkBounds={value:parkGroundAtlas.sites.map(site=>new THREE.Vector4(...site.bounds))};
@@ -247,6 +272,9 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
         ${islandShadeGLSL}
+        ${hillVertex}
+        uniform vec3 hillSun;
+        varying vec4 vHillside;
         uniform vec4 gBounds;
         varying vec2 gXZ; varying float gElevation;
         #ifdef EXPO_NATIVE_COAST
@@ -263,6 +291,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         #endif`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         gXZ=position.xz; gElevation=position.y;
+        vHillside=vec4(hillExposure(hillSun),hillForm.x);
         #ifdef EXPO_NATIVE_COAST
           vNativeShore=nativeShore;
         #endif`);
@@ -270,6 +299,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       .replace(
         '#include <common>',
         `#include <common>
+      varying vec4 vHillside;
       varying vec2 gXZ; varying float gElevation; uniform sampler2D gBayGround; uniform sampler2D gCoast; uniform vec4 gBounds;
       #ifdef EXPO_NATIVE_COAST
         varying float vNativeShore;
@@ -361,6 +391,19 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
             grain,thicket,urban.r,reach);
         }
       #endif
+      // Understorey darkens in the hollows. Leave paths and mapped park
+      // details to the higher-priority layers below.
+      if(vHillside.w>.001){
+        float trees=max(plot.r,urban.r);
+        #ifdef USE_AOMAP
+          trees=max(trees,smoothstep(.55,.91,context.x));
+        #endif
+        float heath=geoNoise(gXZ*.026+.42*thicket);
+        float warmth=clamp(.39+.46*vHillside.y+.38*(heath-.5),0.,1.);
+        vec3 floorTint=mix(vec3(.48,.70,.81),vec3(1.05,1.,.79),warmth);
+        float light=1.+.51*vHillside.x+.21*vHillside.y-.28*vHillside.z;
+        diffuseColor.rgb*=mix(vec3(1.),floorTint*(.81+.31*heath),trees*vHillside.w)*light;
+      }
       ${bayTracks}
       vec2 maskDx=dFdx(gXZ)*vec2(1.,-1.);
       vec2 maskDy=dFdy(gXZ)*vec2(1.,-1.);
@@ -578,7 +621,12 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
             )
               continue;
             if(!cuts && !civicCuts){
-              indices.push(a,c,b,b,c,d);
+              const delta=isMain && ridges[(startZ+rz)*grid.width+startX+cx];
+              if(delta){
+                const m=positions.length/3;
+                positions.push(x+.5*stepX, .5*(positions[b*3+1]+positions[c*3+1])+.05*delta, z+.5*stepZ);
+                indices.push(a,c,m,a,m,b,b,m,d,m,c,d);
+              }else indices.push(a,c,b,b,c,d);
               continue;
             }
             for(const tri of [[a,c,b],[b,c,d]]){
@@ -663,7 +711,11 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     for(const { grid, data, nativeCoast, name } of refinements) addTerrain(grid,data,1,'shore',nativeCoast,name);
     bake?.({group,materials,coast:distanceField,width:coastWidth,height:coastHeight,outer:outerDisplay});
   }
+  const attachHills=hillField(relief,islandDisplay,inXiamen);
+  for(const mat of materials)mat.defaultAttributeValues=hillDefaults;
+  for(const mesh of group.children)if(mesh.name==='厦门本岛山地与平原')attachHills(mesh.geometry);
   const geography = {
+    attachHills, inXiamen,
     bounds,
     islands,
     coastTexture, urbanSurface, urbanBounds, lakes, waterAt, isletAt,

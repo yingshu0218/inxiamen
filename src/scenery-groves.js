@@ -17,6 +17,7 @@ import { siliReserved } from './sili-layout.js';
 import { airportWorksReserved } from './airport-layout.js';
 import { landmarkReserved } from './scenery-landmarks.js';
 import { oldTownReserved } from './old-town-layout.js';
+import { hillDefaults, hillVertex } from './hill-light.js';
 import { reliefGLSL } from './city-relief.js';
 import { cloudShadowGLSL } from './clouds.js';
 import { hubinTrees, plan as hubin } from './hubin-layout.js';
@@ -114,9 +115,13 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
     const dx = (geo.heightAt(x + 25, z) - geo.heightAt(x - 25, z)) * 0.02,
       dz = (geo.heightAt(x, z + 25) - geo.heightAt(x, z - 25)) * 0.02;
     const slope = Math.min(1, Math.max(0, (0.29 + 0.88 * dx - 0.44 * dz) / Math.hypot(1, dx, dz)));
+    // On the main island the horizon field supplies the moving solar
+    // direction. Retain the old tone outside its low-altitude blend.
+    const blend=h>23 && geo.inXiamen?.(x,z) ? THREE.MathUtils.smoothstep(h,23,70) : 0;
+    const tone=slope+blend*(.31-slope);
     const lowPlanting=inSignForeground(x,z);
     const form=lowPlanting ? 8+(bits>>8)%4 : (bits>>8)+(island?4:0);
-    place(x,h,z,lowPlanting?Math.min(4.5,size):size,form,(island ? .37 : .24) + .28*slope + .13*se);
+    place(x,h,z,lowPlanting?Math.min(4.5,size):size,form,(island ? .37 : .24) + .28*tone + .13*se);
   }
   for(const planting of plantings) place(...planting);
   const uniform = THREE.UniformsUtils.merge([
@@ -144,9 +149,11 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       #include <logdepthbuf_pars_vertex>
       ${cloudShadowGLSL}
       ${reliefGLSL}
+      ${hillVertex}
       ${treeShape}
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
       varying vec2 crownPosition;varying vec3 crownLight;varying float leafTone;
+      varying vec3 hillTint;
       void main(){
         vec3 cam=normalize(cameraPosition-treeCenter);
         above=clamp(cam.y,0.,1.);
@@ -182,7 +189,20 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         float shelter=blockShelter(canopy);
         leafTone=fract(dot(treeCenter.xz,vec2(.3819,.7183))+.16*form.x);
         crownLight*=1.-.92*shelter;
-        shade=form.z*mix(.76,1.19,directSunAt(canopy))*(1.-.39*shelter);
+        float beam=directSunAt(canopy);
+        shade=form.z*mix(.76,1.19,beam)*(1.-.39*shelter);
+        hillTint=vec3(1.);
+        if(hillForm.x>0.){
+          vec3 slope=hillExposure(airSun);
+          // Keep the solar key and broad hillside shading in agreement;
+          // cloud diffusion suppresses contrasts without reversing them.
+          float key=beam*(1.-.83*overcast());
+          float light=1.+key*(.91*slope.x-.35*slope.z)+.23*slope.y;
+          float dry=clamp(.48+.48*slope.y+.17*hillForm.z,0.,1.);
+          vec3 tint=mix(vec3(.52,.81,.94),vec3(1.09,1.08,.82),dry);
+          hillTint=mix(vec3(1.),tint,hillForm.x)*max(.39,light);
+          crownLight*=1.-.86*slope.z;
+        }
         eyeDistance=-mvPosition.z;
         gl_Position=projectionMatrix*mvPosition;
         #include <logdepthbuf_vertex>
@@ -195,6 +215,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       uniform sampler2D uLeaf;uniform float uDark;uniform bool coverageSamples;
       varying vec2 sampleUV;varying float shade;varying float above;varying float eyeDistance;
       varying vec2 crownPosition;varying vec3 crownLight;varying float leafTone;
+      varying vec3 hillTint;
       void main(){
         #include <logdepthbuf_fragment>
         vec4 tree=texture2D(uLeaf,sampleUV);
@@ -219,7 +240,7 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         float ambient=mix(.59,1.05,underside)*(1.-.20*smoothstep(.53,1.,r2));
         softLeaf*=topLight*mix(tint*ambient,vec3(1.),max(farCrown,uDark));
         vec3 lighting=mix(vec3(.82,.87,.89),vec3(1.37,1.26,1.05),key);
-        gl_FragColor=vec4(softLeaf*shade*sky*lighting,coverage);
+        gl_FragColor=vec4(softLeaf*shade*sky*lighting*hillTint,coverage);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
@@ -233,17 +254,18 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
       shader.uniformsNeedUpdate = true;
     }
   };
+  Object.assign(shader.defaultAttributeValues,hillDefaults);
   shader.userData.cloudFoliage = true;
   const shadow=canopyShadow(uniform.uLeaf);
   shader.userData.canopyShadow=shadow;
   shader.addEventListener('dispose',()=>shadow.dispose());
-  for (const data of cells.values()) addGroveCell(parent,shader,data);
+  for (const data of cells.values()) addGroveCell(parent,shader,data,undefined,geo.attachHills);
   return shader;
 }
 
 // Streamed compounds own only their instance buffers. The atlas and shader
 // stay with the world when the camera travels to another neighbourhood.
-export function addGroveCell(parent,shader,data,name='山坡与庭院 · 树冠') {
+export function addGroveCell(parent,shader,data,name='山坡与庭院 · 树冠',attachHills) {
   if (!data.p.length) return;
   const positions = [-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0],
     uvs = [0, 0, 1, 0, 1, 1, 0, 1];
@@ -253,6 +275,7 @@ export function addGroveCell(parent,shader,data,name='山坡与庭院 · 树冠'
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   const centers = new THREE.InstancedBufferAttribute(new Float32Array(data.p), 3);
   geometry.setAttribute('treeCenter', centers);
+  attachHills?.(geometry, centers);
   geometry.setAttribute('form', new THREE.InstancedBufferAttribute(new Float32Array(data.v), 3));
   geometry.instanceCount = data.p.length / 3;
   geometry.boundingBox = new THREE.Box3().setFromBufferAttribute(centers);

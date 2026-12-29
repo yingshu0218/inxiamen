@@ -16,6 +16,9 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           groups: [
+            // The hill attributes share a GPU buffer. Keep its three classes
+            // with the renderer instead of the lobby's maths and geometry.
+            {name: 'interleaved', priority: 11, test: /\/three\/src\/core\/(?:Instanced)?InterleavedBuffer(?:Attribute)?\.js$/},
             {...shared, name: 'three', priority: 10, test: /\/three\/src\//},
             {name: 'astronomy', priority: 10, test: /\/astronomy-engine\//},
             {...shared, name: 'survey', priority: 10, test: /\/src\/.*\.json$/,

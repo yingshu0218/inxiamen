@@ -1,5 +1,29 @@
 export const islandScenicViews = [
   {
+    id:'yunding-ridge', name:'云顶岩 · 东南山脊', aliases:['云顶山','东坪山','岛内山地'],
+    kind:'从东南望向主峰，沿着山谷看到东坪山',
+    x:2350,z:1600,lookAt:{x:2025,z:1425},focusHeight:177,fov:38,portraitFovBoost:19,
+    view:{x:3240,y:525,z:2330},portraitView:{x:3340,y:640,z:2460},
+  },
+  {
+    id:'yunding-granite', name:'云顶岩 · 花岗岩东坡', aliases:['云顶岩露头','山地裸岩','岛内山地'],
+    kind:'沿坡面近看林间岩块和向海一侧的山脚',
+    x:2825,z:1975,focusHeight:184,fov:40,portraitFovBoost:21,
+    view:{x:3200,y:398,z:2030},portraitView:{x:3250,y:453,z:2040},
+  },
+  {
+    id:'wanshi-hillside', name:'厦门园林植物园 · 东部山脊', aliases:['万石山','植物园山脊','岛内山地'],
+    kind:'近看山脊上的花岗岩和林间小路',
+    x:-1380,z:3340,focusHeight:211,fov:39,portraitFovBoost:23,
+    view:{x:-1600,y:352,z:3485},portraitView:{x:-1655,y:379,z:3510},
+  },
+  {
+    id:'xianyue-ridge', name:'仙岳山 · 南坡林谷', aliases:['仙岳山公园','仙岳山步道','岛内山地'],
+    kind:'从南坡看山林、谷地与曲折的步道',
+    x:-3080,z:-2160,focusHeight:124,fov:40,portraitFovBoost:19,
+    view:{x:-2310,y:332,z:-1420},portraitView:{x:-2240,y:415,z:-1385},
+  },
+  {
     id:'nanputuo-courts', name:'南普陀寺 · 双池前院', aliases:['南普陀','放生池','莲花池','荷花池'],
     kind:'从思明南路一侧看莲花池、放生池、双塔与依山四殿',
     x:-3354,z:4095,focusHeight:28,fov:47,portraitFovBoost:19,
