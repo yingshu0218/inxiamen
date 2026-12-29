@@ -210,7 +210,14 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
           float key=sunlight;
           float light=1.+key*(.91*slope.x-.35*slope.z)+.23*slope.y;
           float dry=clamp(.48+.48*slope.y+.17*hillForm.z,0.,1.);
-          vec3 tint=mix(vec3(.52,.81,.94),vec3(1.09,1.08,.82),dry);
+          // Broad stands share soil moisture and exposure. Two scales in
+          // world metres keep related crowns together across cell borders.
+          vec2 stand=treeCenter.xz+vec2(.34,-.75)*treeCenter.y;
+          float grove=sin(.038*stand.x+.9*sin(.052*stand.y))*
+                      cos(dot(stand,vec2(.016,.029)))+.43*sin(dot(stand,vec2(.10,-.075)));
+          dry=clamp(dry+.21*grove+.15*(leafTone-.5),0.,1.);
+          vec3 tint=mix(vec3(.48,.73,.93),vec3(1.14,1.06,.78),dry);
+          tint*=.99+.096*grove;
           hillTint=mix(vec3(1.),tint,hillForm.x)*max(.39,light);
           crownLight*=1.-.86*slope.z;
         }
@@ -239,6 +246,15 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         float alpha=tree.a*mix(smoothstep(-.06,.035,sampleUV.y),edge,cap);
         float width=max(fwidth(alpha),.001);
         float coverage=coverageSamples?smoothstep(.36-width*.65,.36+width*.65,alpha):step(.36,alpha);
+        // Luminance and coverage encode the clumps within each sprite.
+        // Sample the sunward neighbour before the alpha discard so the
+        // mip derivatives are defined along the outside of a crown too.
+        vec2 delta=vec2(.007,.021)*crownLight.xy;
+        float reach=1.-smoothstep(270.,1150.,eyeDistance);
+        vec2 sunward=sampleUV+delta*reach;
+        vec4 nextLeaf=texture2D(uLeaf,sunward);
+        if(floor(4.*sunward.x)!=floor(4.*sampleUV.x))nextLeaf=vec4(0.);
+        float relief=clamp((tree.g-nextLeaf.g)*3.2+(tree.a-nextLeaf.a)*.36,-.32,.43);
         if(coverage<.01)discard;
         vec3 sky=mix(vec3(.88,1.015,.92),vec3(.14,.21,.23),uDark);
         float farCrown=smoothstep(420.,1800.,eyeDistance);
@@ -253,7 +269,11 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
         float underside=smoothstep(-.95,.36,crownPosition.y);
         float ambient=mix(.59,1.05,underside)*(1.-.20*smoothstep(.53,1.,r2));
         softLeaf*=topLight*mix(tint*ambient,vec3(1.),max(farCrown,uDark));
-        vec3 lighting=mix(vec3(.82,.87,.89),vec3(1.37,1.26,1.05),key);
+        float rim=max(0.,tree.a-nextLeaf.a)*max(0.,-crownLight.z);
+        float flecks=relief*reach*(.46+.54*key);
+        vec3 lighting=mix(vec3(.79,.86,.90),vec3(1.42,1.31,1.08),key);
+        lighting*=1.+flecks;
+        lighting+=vec3(.67,.65,.24)*rim*reach;
         gl_FragColor=vec4(softLeaf*shade*sky*lighting*hillTint*leafAir.a+leafAir.rgb,coverage);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

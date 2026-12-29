@@ -20,12 +20,21 @@ function clipRoof(points, signedDistance) {
       cut.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
     }
   }
-  return cut;
+  // A plane through a corner can produce two copies of that corner,
+  // separated only by rounding. A zero-area first triangle causes the
+  // whole remaining roof facet to be skipped by MeshBatch.face.
+  return cut.filter((p,i)=>{
+    const q=cut[(i+cut.length-1)%cut.length];
+    return Math.abs(p[0]-q[0])+Math.abs(p[1]-q[1])>1e-7;
+  });
 }
 
 // Intersect each roof plane with the surveyed footprint. This also covers L-shaped
 // houses without extending the roof across their open courtyards.
 export function tiledRoof(batch, ring, cx, cz, ax, az, eaves, rise, color, seed, hip, raisedGable, ridgeCap=true) {
+  // Exact cardinal bearings are common in surveyed terraced rows.
+  if(Math.abs(ax)<1e-12)ax=0;
+  if(Math.abs(az)<1e-12)az=0;
   const local = ring.map(([x, z]) => [(x - cx) * ax + (z - cz) * az, (z - cz) * ax - (x - cx) * az]);
   const us = local.map((p) => p[0]),
     vs = local.map((p) => p[1]);

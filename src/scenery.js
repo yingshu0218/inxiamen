@@ -3,6 +3,7 @@ import { cityRelief } from './city-relief.js';
 import { buildBayYards } from './coast/bay-yards.js';
 import { approachCityDarkness, updateStreetClimate } from './city-night-lighting.js';
 import { MeshBatch, LampBatch, ObstacleIndex, archMaterial } from './scenery-mesh.js';
+import { buildGaoqiRoad } from './gaoqi-portals.js';
 import { buildAirport } from './scenery-airport.js';
 import { buildLandmarks } from './scenery-landmarks.js';
 import { vegetate, maritime } from './scenery-life.js';
@@ -64,7 +65,7 @@ export function prepareScenery(bakeStreets, maxTextureSize, mobile=false) {
     readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
     readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin',
-      '/geo/understorey-f11066b92fc1.bin'),
+      '/geo/understorey-f11066b92fc1.bin','/geo/ridge-gardens.bin'),
     readBinary('/scenery/gulangyu-cover.bin'),
     readGroves('/geo/lake-canopies.bin','/geo/bay-canopies.bin'),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),
@@ -113,6 +114,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
     });
   prepareMaterials?.(material,broadcastMaterial,facade);
   const frame = buildAirport(group, geo, runway, material, lamps, obstacles);
+  buildGaoqiRoad(group, geo, material, lamps, obstacles);
   const signs = [], cliffPlantings = [];
   const roads = buildLandmarks(group, geo, material, lamps, obstacles, signs, broadcastMaterial, cliffPlantings);
   buildJinyuanStreet(group,geo,material,obstacles,signs,cliffPlantings);

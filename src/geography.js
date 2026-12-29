@@ -2,6 +2,7 @@ import { bayTracks } from './coast/bay-tracks.js';
 import { shadeStreetLevel } from './city-relief.js';
 import { islandShadeGLSL } from './island-shade.js';
 import { hillField, hillDefaults, hillVertex } from './hill-light.js';
+import { parcelGLSL } from './parcel-material.js';
 import { groundMaterials } from './ground-materials.js';
 import { lotSelection } from './coast/lot-sampling.js';
 import {readTerrainBase} from './streaming/terrain-base.js';
@@ -102,7 +103,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     ground, bayGround,
     coastSource, terrainMasks,
     nightMap,
-    islandGround, relief, reliefBuffer, ridgeBuffer, waterRecords, urbanSurface, hubinGround, wucunGround, bridgeCourtGround, coastalLots,
+    islandGround, relief, reliefBuffer, ridgeBuffer, waterRecords, urbanSurface, districtGround, parcels, bridgeCourtGround, coastalLots,
   ] = await Promise.all([
     boundsRequest,
     boundsRequest.then((m) => resource(m.gulangyuDetail.file, 'arrayBuffer')),
@@ -123,8 +124,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     resource(ridgeFile,'arrayBuffer'),
     resource('inland-water.json','json'),
     textureLoader.loadAsync('/geo/urban-surface.webp'),
-    textureLoader.loadAsync('/scenery/hubin-ground.webp'),
-    textureLoader.loadAsync('/scenery/wucun-ground.webp'),
+    textureLoader.loadAsync('/geo/district-paving.webp'),
+    textureLoader.loadAsync('/geo/island-parcels.webp'),
     textureLoader.loadAsync('/scenery/bridge-court-ground.webp'),
     textureLoader.loadAsync('/geo/coast-lots-v2.webp'),
   ]);
@@ -231,8 +232,12 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
   ground.colorSpace = THREE.NoColorSpace;
   ground.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   nightMap.anisotropy = islandGround.anisotropy = terrainMasks.anisotropy = urbanSurface.anisotropy = ground.anisotropy;
-  coastalLots.colorSpace = bridgeCourtGround.colorSpace = hubinGround.colorSpace = wucunGround.colorSpace = THREE.SRGBColorSpace;
-  coastalLots.anisotropy = bridgeCourtGround.anisotropy = hubinGround.anisotropy = wucunGround.anisotropy = ground.anisotropy;
+  coastalLots.colorSpace = bridgeCourtGround.colorSpace = districtGround.colorSpace = THREE.SRGBColorSpace;
+  coastalLots.anisotropy = bridgeCourtGround.anisotropy = districtGround.anisotropy = ground.anisotropy;
+  parcels.format = THREE.RGFormat;
+  parcels.generateMipmaps = false;
+  parcels.flipY = false;
+  parcels.minFilter = parcels.magFilter = THREE.NearestFilter;
   bayGround.colorSpace = THREE.NoColorSpace;
   bayGround.anisotropy = ground.anisotropy;
   // The emissive branch is not sampled in daylight. Reuse an existing
@@ -246,10 +251,10 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     shader.uniforms.gUrbanSurface={value:urbanSurface};
     shader.uniforms.gTerrainMasks={value:terrainMasks};
     shader.uniforms.gParkBounds={value:parkGroundAtlas.sites.map(site=>new THREE.Vector4(...site.bounds))};
-    shader.uniforms.gHubin={value:hubinGround};
+    shader.uniforms.gDistrict={value:districtGround};
     const [hx,hz,he,hs]=hubin.groundBounds;
     shader.uniforms.gHubinBounds={value:new THREE.Vector4(hx,hz,he-hx,hs-hz)};
-    shader.uniforms.gWucun={value:wucunGround};
+    shader.uniforms.gParcels={value:parcels};
     shader.uniforms.gBridgeCourts={value:bridgeCourtGround};
     shader.uniforms.gCoastalLots={value:coastalLots};
     const [wx,wz,we,ws]=wucun.groundBounds;
@@ -304,8 +309,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       #ifdef EXPO_NATIVE_COAST
         varying float vNativeShore;
       #endif
-      uniform sampler2D gHubin; uniform vec4 gHubinBounds; uniform vec4 gTidalSite;
-      uniform sampler2D gCoastalLots; uniform sampler2D gBridgeCourts; uniform sampler2D gWucun; uniform vec4 gWucunBounds;
+      uniform sampler2D gDistrict; uniform vec4 gHubinBounds; uniform vec4 gTidalSite;
+      uniform sampler2D gCoastalLots; uniform sampler2D gBridgeCourts; uniform vec4 gWucunBounds;
       uniform sampler2D gUrbanSurface;uniform vec4 gUrbanBounds; uniform float gNight; uniform sampler2D gNightMap; uniform sampler2D gIsland; uniform vec4 gIslandBounds;
       ${terrainMaskUniforms}
       ${parkGroundUniforms}
@@ -319,6 +324,11 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       }
       #endif
       ${groundMaterials}
+      ${parcelGLSL}
+      vec4 districtPaving(vec2 uv,vec2 size,float top){
+        vec2 px=vec2(32.,top)+size*uv;
+        return texture2D(gDistrict,vec2(px.x/1408.,1.-px.y/2048.));
+      }
       `
       )
       .replace(
@@ -390,6 +400,9 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
           diffuseColor.rgb=islandPaving(diffuseColor.rgb,plot,context,gXZ,footprint,
             grain,thicket,urban.r,reach);
         }
+        if(footprint<4.6 && !lakeDistrict && cityArea){
+          diffuseColor.rgb=parcelGround(diffuseColor.rgb,gXZ,context,footprint,grain,thicket,urban.r);
+        }
       #endif
       // Understorey darkens in the hollows. Leave paths and mapped park
       // details to the higher-priority layers below.
@@ -417,10 +430,9 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
         vec2 texels=vec2(textureSize(gCoastalLots,0));
         vec2 uv=lotPixel/texels;
         vec4 lot=textureGrad(gCoastalLots,vec2(uv.x,1.-uv.y),maskDx/texels,maskDy/texels);
-        float fine=(1.-smoothstep(.38,1.65,footprint))*(geoNoise(gXZ*.87)-.5);
-        float mottling=(thicket-.5)*.16+(grain-.5)*.34+fine*.31;
         float details=1.-smoothstep(12.,44.,footprint);
-        diffuseColor.rgb=mix(diffuseColor.rgb,lot.rgb*(1.+mottling),lot.a*details);
+        vec3 finish=lotFinish(lot.rgb,gXZ,footprint,grain,thicket);
+        diffuseColor.rgb=mix(diffuseColor.rgb,finish,lot.a*details);
       }
       ${parkGroundFragment}
       #ifdef EXPO_NATIVE_COAST
@@ -435,12 +447,12 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
       vec2 hubinUV=(gXZ-gHubinBounds.xy)/gHubinBounds.zw;
       vec4 hubinBlock=vec4(0.);
       if(all(greaterThan(hubinUV,vec2(0.))) && all(lessThan(hubinUV,vec2(1.)))){
-        hubinBlock=texture2D(gHubin,vec2(hubinUV.x,1.-hubinUV.y));
+        hubinBlock=districtPaving(hubinUV,vec2(1080.,674.),32.);
         diffuseColor.rgb=mix(diffuseColor.rgb,hubinBlock.rgb*(.84+.17*thicket),hubinBlock.a);
       }
       vec2 wucunUV=(gXZ-gWucunBounds.xy)/gWucunBounds.zw;
       if(all(greaterThan(wucunUV,vec2(0.))) && all(lessThan(wucunUV,vec2(1.)))){
-        vec4 district=texture2D(gWucun,vec2(wucunUV.x,1.-wucunUV.y));
+        vec4 district=districtPaving(wucunUV,vec2(1345.,1255.),752.);
         diffuseColor.rgb=mix(diffuseColor.rgb,district.rgb*(.90+.10*thicket),district.a*.92);
       }
       bool lehaiCourt=gXZ.x<0.;

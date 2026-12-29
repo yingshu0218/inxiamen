@@ -1,3 +1,5 @@
+import {addIslandLinks} from './island-links.js';
+import {islandStreetFloors} from './island-street-floors.js';
 import {buildOuterStreets,outerPavement} from './outer-streets.js';
 import {addBayStreets} from './bay-streets.js';
 import bayRoad from './bay-road.json' with {type:'json'};
@@ -12,6 +14,7 @@ import { roadVegetationMask } from '../mainland-street-surface.js';
 import { buildLocalLaneJoins, isPinnedStreetRecord, pinnedStreetRecords } from '../street-frontages.js';
 
 const path = '/geo/street-stream/';
+const pavingFile='lanes-808f92720812.gz';
 const text = new TextDecoder();
 async function packet(file, signal) {
   signal?.throwIfAborted();
@@ -35,8 +38,8 @@ export async function readStreetManifest(bake) {
   const manifest=await res.json();
   if(manifest.version!==1)throw new Error('道路目录版本不兼容');
   if(!bake && base.core===manifest.core && base.mask===manifest.mask){
-    const [bytes,mask,bay]=await Promise.all([packet(base.file),packet(manifest.mask),packet(bayRoad.file)]);
-    return {manifest,bytes,mask,bay};
+    const [bytes,mask,bay,paving]=await Promise.all([packet(base.file),packet(manifest.mask),packet(bayRoad.file),packet(pavingFile)]);
+    return {manifest,bytes,mask,bay,paving};
   }
   const [records, mask] = await Promise.all([packet(manifest.core), packet(manifest.mask)]);
   return {manifest,bake, core:JSON.parse(text.decode(records)), mask};
@@ -57,7 +60,7 @@ function clearanceCoordinates(data,count) {
   return values;
 }
 
-export async function createStreetProvider({group,geo,frame,material,lamps,roads,darkness,climate}, {manifest,core,mask,bytes,bake,bay}) {
+export async function createStreetProvider({group,geo,frame,material,lamps,roads,darkness,climate}, {manifest,core,mask,bytes,bake,bay,paving}) {
   const tiles=new Map(manifest.tiles.map(t=>[t.id,{...t,barriers:[]}]));
   const reserved=bridgeCorridors(roads);
   const packed=clearanceCoordinates(mask,manifest.coordinates);
@@ -105,8 +108,10 @@ export async function createStreetProvider({group,geo,frame,material,lamps,roads
   if(!bake){
     const cells=JSON.parse(text.decode(bay ?? await packet(bayRoad.file)));
     await addBayStreets(cells,group,geo,material,nextTask);
+    addIslandLinks(group,geo,material,vegetation.add);
   }
   const provider={
+    setLevel:paving?islandStreetFloors(paving,manifest,group,material):undefined,
     id:'streets',tiles:[...tiles.values()],
     async load(tile,level,{signal,checkpoint}){
       const rows=tile.file?JSON.parse(text.decode(await packet(tile.file,signal))).filter(row=>!isPinnedStreetRecord(row)):[];

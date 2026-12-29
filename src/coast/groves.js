@@ -35,8 +35,19 @@ const belts = [
 ];
 
 export function coastalGroves() {
-  const trees=[], rnd=randomSource(315);
+  const trees=[], shared=randomSource(315), east=randomSource(3701);
+  let advanced=false;
   for(const [width,...points] of [...belts, ...lotBelts]){
+    // Isolate the revised eastern worksite. Its original four belts consumed
+    // four draws for each of 204 candidates. Preserve the other sites and
+    // their point-specific trunk clearances independently of this retrace.
+    const [x0,z0]=points[0];
+    const site=x0>=6015 && x0<6655 && z0>=-585 && z0<55;
+    if(site && !advanced){
+      for(let draw=0;draw<204*4;draw++)shared();
+      advanced=true;
+    }
+    const rnd=site?east:shared;
     for(let i=1;i<points.length;i++){
       const [x,z]=points[i-1], dx=points[i][0]-x, dz=points[i][1]-z;
       const n=Math.round(Math.hypot(dx,dz)*width/78);

@@ -174,8 +174,16 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     const yanwuContinuation = !bridge && kind === 4 && reachesYanwuFromLujiang(flat);
     const island = kind <= 1 && inIslandBounds(flat[0], flat[1])
       && (inRing(flat[0],flat[1],geo.islands.gulangyu) || inRing(flat.at(-2),flat.at(-1),geo.islands.gulangyu));
-    const sideLane = options.visualOnly && !bridge && !island && !layer && kind <= 1 &&
-      inRing(flat[0],flat[1],geo.islands.xiamen);
+    // Xiamen stream records carry the mainland flag even when the first
+    // station lies outside the simplified island ring beside a seawall.
+    const sideLane = options.visualOnly && mainland && !bridge && !island && !layer && kind <= 1;
+    // Two walks start at the eastern abutment and diverge immediately.
+    // The inner one continues as a third record south of the last pier.
+    let quay = 0;
+    if (sideLane && kind === -1) {
+      if (flat[0] === 5203 && flat[1] === -6529) quay = flat[2] === 5203 ? 1.766 : 1.798;
+      if (flat[0] === 5309 && flat[1] === -5731) quay = 1.798;
+    }
     const singleLane = lulingConnector(kind, flags, layer, flat);
     const surveyedIsland = island && !bridge && layer === 0;
     const points = surveyedIsland ? gulangyuStreetPoints(flat) : [],
@@ -395,7 +403,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
           if(!bridge && (road.endApron || prev.endApron)){
             batch.top(corners,color,style,seed,uv);
             vegetation.add?.(corners);
-          } else if (mainland && !bridge && !graded && !prev.graded) layMainlandStrip(batch, geo, corners, color, style, seed, uv, vegetation.add);
+          } else if (mainland && !bridge && !graded && !prev.graded) layMainlandStrip(batch, geo, corners, color, style, seed, uv, vegetation.add, quay);
           else batch.top(corners, color, style, seed, uv);
         };
         if (kind >= 2) {

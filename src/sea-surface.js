@@ -78,8 +78,13 @@ export const seaBandsGLSL = `
       vec2 w2=(band2.rg*2.-1.)*crossSea;
       vec4 band3=texture2D(waves,ruffle*(p+waveDrift)*.132+vec2(-.036,.027)*t,waveBias);
       vec2 w3=(band3.rg*2.-1.)*ruffle;
+      // Streaks of short wind ripples ride across the longer swells. Carry
+      // the varying amplitude into the unresolved slope variance as well.
+      vec2 windCoord=mat2(.8,-.6,.6,.8)*(p+waveDrift);
+      float breeze=noise2(windCoord*vec2(.008,.051)+vec2(-.021,.016)*t+w0*.31);
+      float chop=mix(.69,1.38,breeze);
       float fetch=(.74+.52*waveGroup)*rough;
-      vec4 amplitude=vec4(.084,.109,.085*detail,.060*detail)*fetch;
+      vec4 amplitude=vec4(.082,.111,.094*detail*chop,.068*detail*chop)*fetch;
       amplitude*=mix(vec4(1.),vec4(.31,.36,.37,.44),sheltered);
       vec2 slope=w0*amplitude.x+w1*amplitude.y+w2*amplitude.z+w3*amplitude.w;
       vec4 moment=2.*vec4(band0.b,band1.b,band2.b,band3.b);

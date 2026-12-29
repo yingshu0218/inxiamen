@@ -22,7 +22,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 const acrossSamples = [0, .075, .25, .5, .75, .925, 1];
 const alongSamples = [0, .25, .5, .75, 1];
 
-export function layMainlandStrip(batch, geo, corners, color, style, kind, uv, occupied) {
+export function layMainlandStrip(batch, geo, corners, color, style, kind, uv, occupied, quay = 0) {
   // The input quad is a strip with the two lateral corners at each station.
   const acrossAt = u => [
     mix(corners[0][0], corners[1][0], u), mix(corners[0][2], corners[1][2], u),
@@ -75,6 +75,13 @@ export function layMainlandStrip(batch, geo, corners, color, style, kind, uv, oc
     } else if (!anyWet) {
       const tex = uv && [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]
         .map(([s, t]) => [mix(uv[0][0], uv[1][0], s), mix(uv[0][1], uv[3][1], t)]);
+      // The inner marina's DEM falls below the tide under two walks.
+      // Grade the clipped vertices last, preserving the exact shoreline
+      // cuts, original subdivision and matching fallback triangle keys.
+      if (quay) for (const p of quad) {
+        const ramp = Math.min(1, (p[2]+6250)/38, (-5554-p[2])/65);
+        if (ramp > 0) p[1] = Math.max(p[1], .9+(quay-.9)*ramp);
+      }
       batch.top(quad, color, style, kind, tex);
       occupied?.(quad);
     }
@@ -86,14 +93,17 @@ export function roadVegetationMask(geo, packed = []) {
   const step = 32, cells = new Map();
   // The vegetation mask needs only XZ. Keep offsets in the spatial bins so
   // they don't retain the temporary 3D road quads during scenery startup.
-  let corners = [];
+  // The packed core is a fixed-size typed array. Runtime joins are appended
+  // in a separate tail without copying the core or invalidating bin offsets.
+  let core = [];
+  const corners = [];
   // 32 m cells on a 38 by 32 km map fit within 4096 rows.
   const key = (x, z) => x * 4096 + z;
   function add(quad) {
     const [a, b, c, d] = quad;
     const offset = corners.length;
     corners.push(a[0], a[2], b[0], b[2], c[0], c[2], d[0], d[2]);
-    index(corners, offset, packed.length + offset);
+    index(corners, offset, packed.length + core.length + offset);
   }
   function index(source, i, idOffset) {
     const xmin = Math.floor(Math.min(source[i], source[i+2], source[i+4], source[i+6]) / step);
@@ -111,8 +121,15 @@ export function roadVegetationMask(geo, packed = []) {
   }
   function includes(offset, x, z, margin) {
     // Convex road quads. Apply the margin along each edge to keep crowns clear.
-    const source = offset < packed.length ? packed : corners;
-    if (source === corners) offset -= packed.length;
+    let source=packed;
+    if(offset>=packed.length){
+      offset-=packed.length;
+      source=core;
+      if(offset>=core.length){
+        offset-=core.length;
+        source=corners;
+      }
+    }
     let positive = true, negative = true;
     for (let i = 0; i < 8; i += 2) {
       const a = offset + i, b = offset + (i + 2) % 8;
@@ -136,7 +153,8 @@ export function roadVegetationMask(geo, packed = []) {
     return false;
   }
   return { add, blocks, seedCore(data) {
-    corners=data;
-    for(let i=0;i<corners.length;i+=8)index(corners,i,packed.length+i);
+    if(core.length || corners.length)throw Error('道路净空底图须在接线前载入');
+    core=data;
+    for(let i=0;i<core.length;i+=8)index(core,i,packed.length+i);
   }, seed(from, to) { for(let i=from;i<to;i+=8)index(packed,i,i); } };
 }

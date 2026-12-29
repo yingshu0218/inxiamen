@@ -1,5 +1,7 @@
 // Capture the actual streamed display streets, separate from the fixed road base.
 // Usage: node tools/export-island-alleys.mjs /tmp/alleys.bin [checkout]
+// Optional third argument writes the fallback paving packet, to a new file.
+import {floorWriter} from './pack-island-street-floors.mjs';
 import {openWorld} from './streaming-headless-world.mjs';
 import {closeSync, openSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
@@ -15,7 +17,8 @@ const totals = {near:0, mid:0};
 let fd;
 try {
   const {airportFrame} = await load('src/airport-layout.js');
-  const {LampBatch, ObstacleIndex} = await load('src/scenery-mesh.js');
+  const writer=process.argv[4] ? floorWriter() : null;
+  const {LampBatch, ObstacleIndex, litSurface} = await load('src/scenery-mesh.js');
   const {buildLandmarks} = await load('src/scenery-landmarks.js');
   const {createStreetProvider, readStreetManifest} = await load('src/streaming/streets.js');
   const material = new three.MeshBasicMaterial();
@@ -28,12 +31,14 @@ try {
   const context = {signal:new AbortController().signal, checkpoint:async () => {}};
   fd = openSync(output, 'wx');
   for (const tile of provider.tiles) {
+    const layers={near:[],mid:[]};
     for (const level of ['near', 'mid']) {
       if (!tile[level]) continue;
       const asset = await provider.load(tile, level, context);
       try {
         for (const mesh of asset.group.children) {
           if (!mesh.isMesh || mesh.name.includes('防撞墙') || mesh.material !== material) continue;
+          writer?.capture(mesh.geometry,litSurface.sideLane,layers[level]);
           const {attributes, index} = mesh.geometry;
           const p = attributes.position;
           assert.equal(index.count % 3, 0);
@@ -54,7 +59,9 @@ try {
         asset.dispose();
       }
     }
+    writer?.add(tile.id,layers);
   }
+  writer?.finish(process.argv[4],packed.manifest);
   assert.ok(totals.near && totals.mid);
   console.log('Streamed street triangles', totals);
 } finally {

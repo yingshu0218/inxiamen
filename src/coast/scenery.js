@@ -4,6 +4,8 @@ import {survey} from './layout.js';
 import {sections,pointAt,ribbon,wuyuanPaving} from './geometry.js';
 import {pedestrianBridge,beachWorks,wavePlaza,sandBridge} from './landmarks.js';
 import {northernShore} from './northern.js';
+import {buildXiangshanMarina} from './xiangshan-marina.js';
+import {buildWuyuanMarina} from './wuyuan-marina.js';
 import {buildWuyuanBridge,westWaterfront} from './wuyuan-bridge.js';
 
 import {buildBeachEntries} from './beach-access.js';
@@ -87,6 +89,8 @@ export function buildHuandao(group,geo,material,lights,obstacles) {
   sandBridge(details,obstacles);
   northernShore(roads,paths,details,ground,obstacles,shoreGround);
   westWaterfront(paths,details,shoreGround);
+  buildWuyuanMarina(group,geo,material,obstacles);
+  buildXiangshanMarina(group,geo,material,obstacles);
   buildWuyuanBridge(group,ground,material,lights,obstacles,geo.roadTerrainAt,geo);
   roads.finish(group,material,'环岛南路、环岛东路 · 分幅机动车道');
   paths.finish(group,material,'白城至五缘湾 · 滨海步道与骑行线');

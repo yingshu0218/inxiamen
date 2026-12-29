@@ -429,6 +429,33 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         reflection=mix(reflection,vec3(.045,.085,.16),sceneryDarkness*.87);
         vec3 tint=curtain ? mix(diffuseColor.rgb*.72,reflection*(abs(kind-6.)<.25?.57:.80),.49) : mix(diffuseColor.rgb*.28,reflection,.24);
         tint*=.83+.17*mix(.53,occupied,d);
+        if(ordinaryHome || (curtain && abs(kind-27.)>.25)){
+          // A shallow reveal shifts the inner glazing relative to the frame.
+          // Project along the wall, not the eye axes, to keep adjoining bays
+          // stationary in a bank. Fade room details before window minification.
+          vec3 eye=normalize(cameraPosition-scenePos);
+          float front=abs(dot(eye,sceneNormal));
+          vec2 along=vec2(dot(eye.xz,vec2(-sceneNormal.z,sceneNormal.x)),eye.y);
+          vec2 inset=f-along*(curtain?.085:.23)/(scale*max(.28,front));
+          vec2 opening=curtain?vec2(.47,.41):vec2(slab?.39:.32,.285);
+          vec2 gap=opening-abs(inset-vec2(.50,curtain?.52:.55));
+          vec2 inner=smoothstep(-aa,aa,gap);
+          float room=inner.x*inner.y;
+          float clear=1.-smoothstep(.12,.69,max(fw.x,fw.y));
+          // Roller shades tend to follow an office suite. Homes instead
+          // have independently drawn curtains on either side of the glass.
+          float groupShade=shash(vec2(floor(cell.x*.25),cell.y)+roomSeed);
+          float shade=curtain ? smoothstep(.95-.72*groupShade-aa.y,.95-.72*groupShade+aa.y,inset.y)
+              : smoothstep(.08+.34*occupied-aa.x,.08+.34*occupied+aa.x,abs(inset.x-.5));
+          vec3 backing=mix(vec3(.055,.083,.103),vec3(.32,.288,.239),shade);
+          float viewIn=clear*room*(.23+.29*front)*(1.-sceneryDarkness);
+          tint=mix(tint,backing,viewIn*(curtain?.52:.86));
+          tint*=1.-clear*(1.-room)*.39;
+          if(curtain){
+            float mullion=1.-smoothstep(.008,.023+aa.x,abs(f.x-.5));
+            tint*=1.+d*(.20*(groupShade-.5)-.155*mullion*clear);
+          }
+        }
         diffuseColor.rgb=mix(diffuseColor.rgb,tint,glass);
         if(ordinaryHome){
           // Window reveals, balcony fascia and shaded soffits follow each
@@ -451,7 +478,9 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
           diffuseColor.rgb*=1.-d*(.16*reveal + .20*pier);
           diffuseColor.rgb+=d*pier*vec3(.018,.023,.024);
           diffuseColor.rgb+=d*balcony*normBand(.28,.36,f.y,aa.y)*vec3(.16,.155,.134);
-          diffuseColor.rgb*=materialVariation*(1.+d*(.18*floorBand-.31*balcony));
+          float paint=shash(vec2(floor(cell.x*.34),seed+21.));
+          float stackLight=1.+(paint-.5)*.19*(1.-smoothstep(.53,2.4,fw.x));
+          diffuseColor.rgb*=materialVariation*stackLight*(1.+d*(.18*floorBand-.31*balcony));
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.38,.42,.41),d*jamb*balcony*(compactHome?.12:.28));
         }
         if(islandHouse) {
@@ -1007,6 +1036,19 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.59,.48,.28),.56*centre*step(2.5,seed));
         vec3 lanePaint=seed>=100.?vec3(.73,.74,.68):vec3(.67,.65,.55);
         diffuseColor.rgb=mix(diffuseColor.rgb,lanePaint,.66*dash*marker*step(3.5,seed));
+        // Ambient falloff into the two Gaoqi entrance screens. Evaluate
+        // in metres from the packed deck ends, including with PCF disabled.
+        if(scenePos.z< -7865. && scenePos.x>2010. && scenePos.x<2075.){
+          vec2 r=scenePos.xz-vec2(2024.,-7909.);
+          vec2 u=vec2(dot(r,vec2(.949705,-.313146)),dot(r,vec2(.313146,.949705)));
+          vec2 q=scenePos.xz-vec2(2049.,-7917.);
+          vec2 v=vec2(dot(q,vec2(.953186,-.302386)),dot(q,vec2(.302386,.953186)));
+          float into=u.x<15.?u.y:v.y;
+          float w=step(-8.5,u.x)*step(u.x,13.7)*step(-.2,u.y);
+          float e=step(abs(v.x),8.5)*step(-.2,v.y);
+          float screen=.31+.58*smoothstep(0.,17.,into);
+          diffuseColor.rgb*=1.-max(w,e)*(1.-smoothstep(29.,37.,into))*(1.-screen*screen);
+        }
         float pool=pow(.5+.5*cos(surfaceUV.y*.143),2.);
         float stripes=clamp(.65*centre*step(2.5,seed)+dash*marker*step(3.5,seed),0.,1.);
         // The island's arterial network has both warm and neutral fixtures.

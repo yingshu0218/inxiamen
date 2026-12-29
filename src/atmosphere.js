@@ -290,8 +290,18 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       float solar=smoothstep(.02,.39,sunDir.y);
       float direct=directSunAt(wp);
       float beam=direct*smoothstep(-.014,.075,sunDir.y)*(1.-.68*mist);
-      vec3 base=mix(vec3(.009,.068,.104),vec3(.036,.216,.194),shallow);
-      base=mix(base,vec3(.025,.107,.102),sheltered*.9);
+      // Optical water colour, independent of the navigable coastline. Keep
+      // the siltier western channel and northern bays distinct from the
+      // open southeast. The low-frequency streaks drift with the surface.
+      vec2 channel=p*.001;
+      float plume=noise2(channel*vec2(2.7,1.3)+1.15*waveGroup+vec2(.0007,-.0009)*t);
+      float estuary=max(1.-smoothstep(-5.9,1.3,channel.x+.32*channel.y),
+                        1.-smoothstep(-7.6,-2.9,channel.y));
+      float silt=clamp(.08+.68*estuary+.54*(plume-.5),0.,1.);
+      vec3 deep=mix(vec3(.009,.068,.096),vec3(.034,.092,.088),silt);
+      vec3 littoral=mix(vec3(.042,.175,.157),vec3(.114,.159,.113),silt);
+      vec3 base=mix(deep,littoral,shallow*(.73+.27*plume));
+      base=mix(base,vec3(.029,.093,.083),sheltered*.82);
       base*=daylight*(.85+.29*waveGroup)*mix(.58,1.10,beam);
       // More light passes through the thinner crests than the troughs.
       float through=clamp(.52+elevation-2.3*dot(slope,sunDir.xz),0.,1.);
@@ -368,7 +378,11 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       float peak=mix(pow(.5+.5*cos(swell),8.),.1963806,smoothstep(.6,4.,phaseSpan));
       float breaks=mix(smoothstep(.29,.71,noise2(p*.081+w0*.58)),.5,smoothstep(.45,1.6,.081*metresPerPixel));
       float wash=1.-smoothstep(0.,4.5,abs(shore-.9-1.8*elevation));
-      float crest=peak*breaks+.36*wash*(.42+breaks)*detail;
+      float trail=(.5+.5*cos(swell-1.6))*(.41+.59*breeze);
+      float lace=smoothstep(.41,.83,band2.a+.46*(band1.a-.5));
+      float spindrift=mix(lace,.28,smoothstep(.51,2.8,metresPerPixel));
+      float crest=(peak+.28*trail*spindrift)*breaks+.36*wash*(.42+breaks)*detail;
+      crest*=mix(.42,1.,1.-estuary);
       col+=vec3(.22,.31,.285)*crest*(1.-smoothstep(2.5,32.,shore))*(1.-sheltered)*(.36+detail*.52)*daylight;
       #endif
       float haze=1.-exp(-pow(dist*fogDensity*.87,1.52));
