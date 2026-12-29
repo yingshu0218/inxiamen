@@ -1,23 +1,24 @@
+import { buildStraitsWaterfront } from './straits-waterfront.js';
+import { apartmentSail, hotelSail, crownInset, courseStart, coursePitch } from './straits-glass.js';
 import { drawLandmarkPart, landmarkTier, skipLandmarkRegistration } from './landmark-detail.js';
 import { groundY, litSurface, mix, prism, signedArea } from './scenery-mesh.js';
 
 // The survey fixes the orientation of each rounded triangular floor plate. The inclined
 // crown and the bowed outer faces follow Gensler's project views and Shimao's photographs.
 // Shimao describes the pair as 300 m. Use that nominal silhouette above
-// the common podium datum. The outer crest trim projects another 0.25 m.
-// Different published heights and the view references are in district-04.
-const crest = 300 - .25;
+// the common podium datum. The outer crest trim projects another 0.41 m.
+// Different published heights and the view references are in district-04 and twins-02.
+const crest = 300 - 0.412;
 const towers = [
   {
     x: -4224.5,
     z: 4576.3,
     yaw: 0.48,
     crest,
-    shoulder: 248,
-    pitch: 3.85,
+    ...apartmentSail,
     seed: 0.37,
-    belly: 0.21,
-    peakShift: 5.1,
+    belly: 0.14,
+    peakShift: 1.9,
     outline: [
       [-1.5, -32.3],
       [6.5, -28.3],
@@ -43,11 +44,11 @@ const towers = [
     z: 4689.8,
     yaw: 0.69,
     crest,
-    shoulder: 244.5,
-    pitch: 4.2,
+    ...hotelSail,
+    hotel: 'CONRAD',
     seed: 0.78,
-    belly: 0.25,
-    peakShift: 4.2,
+    belly: 0.16,
+    peakShift: 2.1,
     outline: [
       [-13.9, -29.8],
       [-0.9, -27.8],
@@ -92,32 +93,36 @@ const reserve = [
   [-121, 43],
   [-139, 23],
 ];
+// Keep the lower shop fronts inside the mapped service loop. The forecourt
+// pulls in at the hotel entrance and out again around the north-west tower.
 const lowerPlan = [
-  [-130, -12],
-  [-119, -32],
-  [-98, -43],
-  [-65, -42],
+  [-113, -14],
+  [-106, -30],
+  [-93, -38],
+  [-69, -39],
   [-42, -38],
   [-22, -41],
   [11, -43],
   [40, -45],
   [69, -42],
-  [96, -43],
-  [118, -33],
-  [129, -14],
-  [130, 11],
-  [119, 29],
-  [98, 41],
-  [76, 43],
-  [52, 38],
-  [30, 33],
-  [7, 32],
-  [-21, 34],
-  [-52, 40],
-  [-77, 43],
-  [-103, 38],
-  [-120, 29],
-  [-130, 13],
+  [91, -42],
+  [107, -32],
+  [112, -11],
+  [110, 11],
+  [101, 25],
+  [87, 34],
+  [69, 31],
+  [55, 27],
+  [33, 35],
+  [15, 36],
+  [-2, 31],
+  [-18, 32],
+  [-34, 37],
+  [-51, 36],
+  [-68, 33],
+  [-87, 39],
+  [-102, 30],
+  [-112, 14],
 ];
 const hallPlan = [
   [-72, -22],
@@ -193,7 +198,8 @@ function rounded(plan, radius = 3, slices = 3) {
 // A folded section gives the metal a face, a shadow side and an actual reveal.
 // Each station carries its own surface normal so a single extrusion can follow a curved facade.
 function rib(batch, path, width, depth, metal, side = metal, style = 0) {
-  let previous;
+  let previous,
+    highest = path[0].p;
   for (let i = 0; i < path.length; i++) {
     const station = path[i],
       tangent = unit(sub(path[Math.min(i + 1, path.length - 1)].p, path[Math.max(0, i - 1)].p));
@@ -221,8 +227,10 @@ function rib(batch, path, width, depth, metal, side = metal, style = 0) {
       }
     } else batch.face(section, side);
     if (i === path.length - 1) batch.face(section.toReversed(), metal);
+    for (const p of section) if (p[1] > highest[1]) highest = p;
     previous = section;
   }
+  return highest;
 }
 
 // Include projecting mullions and cope with the point-in-polygon test's open boundary.
@@ -247,36 +255,82 @@ function podium(batch, geo, lamps, obstacles, base) {
     prism(batch, ring, low, high, color, top, kind, seed);
     if (top) obstacles.add(offsetFootprint(ring, 0.65), high + 0.44);
   }
-  volume(floor, bottom, base + 1.7, '#857c6a', '#c7bea1');
-  volume(floor, base + 1.64, base + 8.95, '#6a8584', null, 2, 0.62, 0.983, 0.948);
-  volume(floor, base + 8.93, base + 10.05, '#d1c5a5', '#baad90');
-  const second = floor.map(([u, v]) => [u * 0.96, v * 0.89 - 1.2]);
-  volume(second, base + 10.02, base + 19.1, '#788c89', null, 2, 0.32);
-  volume(second, base + 19.04, base + 20.16, '#adad9b', '#b6b09e', 0, 0.38, 1.004, 1.014);
+  volume(floor, bottom, base + 1.12, '#a89c8a', '#d9ccb7');
+  volume(floor, base + 1.09, base + 8.95, '#526d76', null, litSurface.shopfront, 0.62, 0.983, 0.948);
+  volume(floor, base + 8.93, base + 10.05, '#e4d9bf', '#c6bbaa', litSurface.crownMetal);
+  const second = floor.map(([u, v]) => [u * 0.978, v * 0.936 - 1.2]);
 
+  // Folded champagne cladding stops at the central glazed atrium. The
+  // upper ribbon sits above a narrow band of recessed shop windows.
+  function frontage(a, b) {
+    const u = ((a[0] + b[0]) / 2 - siteX) * siteCos + ((a[1] + b[1]) / 2 - siteZ) * siteSin;
+    return Math.abs(u) < 17 || Math.abs(u) > 82 ? 2 : litSurface.crownMetal;
+  }
+  volume(second, base + 10.02, base + 12.56, '#365668', null, 2, 0.32);
+  volume(second, base + 12.54, base + 19.1, '#dcd4c5', null, frontage, 0.32);
+  volume(second, base + 19.04, base + 20.16, '#eee5d5', '#b8b6ad', litSurface.crownMetal, 0.38, 1.004, 1.014);
   const hall = rounded(hallPlan, 9);
-  volume(hall, base + 13, base + 28.82, '#648385', null, 2, 0.47);
-  volume(hall, base + 28.78, base + 30.35, '#c9be9f', '#c9c0a9', 0, 0.45, 1.012, 1.025);
-  const upper = rounded(
-    [
-      [-59, -18],
-      [-55, -28],
-      [-34, -31],
-      [-10, -30],
-      [12, -32],
-      [33, -31],
-      [43, -26],
-      [47, -15],
-      [40, -6],
-      [24, -5],
-      [0, -8],
-      [-23, -4],
-      [-48, -1],
-    ],
-    5
-  );
-  volume(upper, base + 30.31, base + 32.65, '#9d9d88', '#c2b9a1');
+  volume(hall, base + 19, base + 28.82, '#d7cfc0', null, frontage, 0.47);
+  volume(hall, base + 28.78, base + 30.35, '#e6e0d6', '#aaa89f', litSurface.crownMetal, 0.45, 1.012, 1.025);
+  for (const [ring, h] of [
+    [second, 12.54],
+    [second, 19.04],
+    [hall, 28.78],
+  ]) {
+    const path = [...ring, ring[0]].map(([u, v]) => ({
+      p: sitePoint(u * 1.005, v * 1.015, base + h),
+      n: unit([siteCos * u * 0.16 - siteSin * v, 0, siteSin * u * 0.16 + siteCos * v]),
+    }));
+    rib(batch, path, 0.32, 0.29, '#ffeed2', '#baa88d', litSurface.canopyLight);
+  }
 
+  // Follow the actual returns, including the two changes of curvature
+  // next to the atrium. Trim and sign cases should not cut through a bend.
+  function front(ring, u) {
+    for (let i = 0; i < ring.length; i++) {
+      const [x, v] = ring[i],
+        [end, w] = ring[(i + 1) % ring.length];
+      if (end <= u && x > u && v > 0) return mix(v, w, (x - u) / (x - end));
+    }
+    throw Error('Outside mall frontage');
+  }
+  const normal = [-siteSin, 0, siteCos];
+  function panel(ring, u, width, low, high, relief, color, style) {
+    const corners = [
+      [-1, low],
+      [1, low],
+      [1, high],
+      [-1, high],
+    ].map(([side, h]) => {
+      const x = u + (side * width) / 2;
+      return sitePoint(x, front(ring, x) + relief, base + h);
+    });
+    batch.face(corners, color, style, 0.31, [
+      [0, 0],
+      [width, 0],
+      [width, high - low],
+      [0, high - low],
+    ]);
+  }
+  for (const u of [35, 39.3, 43.6]) {
+    panel(second, u, 3.86, 13.09, 18.55, 0.32, '#897f70', 0);
+    panel(second, u, 3.42, 13.3, 18.34, 0.45, '#e4e7df', litSurface.canopyLight);
+  }
+  for (const u of [-31, -24, -17]) {
+    panel(hall, u, 5.3, 22.8, 26.2, 0.45, '#787871', 0);
+    panel(hall, u, 5.01, 23.06, 25.95, 0.57, '#486277', 2);
+  }
+  for (let u = -90; u <= 90; u += 5) {
+    const v = front(floor, u);
+    rib(
+      batch,
+      [1.06, 8.98].map((h) => ({ p: sitePoint(u, v - 1.2, base + h), n: normal })),
+      0.51,
+      0.54,
+      '#d6c9af',
+      '#918570'
+    );
+  }
   // Seaward roof terraces flank a sweeping skylight. Each garden sits on a raised stone edging.
   for (const garden of [
     [
@@ -308,28 +362,84 @@ function podium(batch, geo, lamps, obstacles, base) {
     const planting = patio.map((p) => p.map((n, k) => mix(center[k], n, 0.91)));
     volume(planting, base + 20.67, base + 21.02, '#667452', '#79895a');
   }
-  const skylight = rounded(
-    [
-      [-41, -21],
-      [-34, -25],
-      [20, -25],
-      [30, -22],
-      [23, -16],
-      [-28, -15],
-    ],
-    3
-  );
-  volume(skylight, base + 32.6, base + 33.6, '#647471', '#7a9794');
-  for (let u = -32; u <= 20; u += 5.2) {
-    rib(
-      batch,
-      [
-        { p: sitePoint(u, -24.3, base + 33.61), n: [0, 1, 0] },
-        { p: sitePoint(u + 1.6, -16.3, base + 33.61), n: [0, 1, 0] },
-      ],
-      0.25,
-      0.23,
-      '#c0bdad'
+  // The aerial view resolves a rectangular glazed lightwell, two courts
+  // and rows of plant at the back and front, not a single long roof ridge.
+  const box = (u, v, w, d) => [
+    [u - w / 2, v - d / 2],
+    [u + w / 2, v - d / 2],
+    [u + w / 2, v + d / 2],
+    [u - w / 2, v + d / 2],
+  ];
+  const roof = 30.35;
+  const plant = [
+    [-20, -25, 34, 7],
+    [14, -27, 28, 8],
+    [29, -15, 21, 5],
+    [-30, 9, 19, 5],
+    [-8, 7.5, 20, 5],
+    [20, 9, 18, 5],
+  ];
+  for (const [u, v, w, d] of plant) {
+    volume(box(u, v, w, d), base + roof - 0.05, base + 32.6, '#828482', '#c3c3b9');
+    const cells = Math.floor(w / 5);
+    for (let j = 0; j < cells; j++) {
+      const x = u + (j + 0.5 - cells / 2) * (w / cells);
+      volume(box(x, v, 4, d * 0.72), base + 32.57, base + 33.65, '#66747a', '#d1d0c5');
+      const fan = Array.from({ length: 10 }, (_, i) => {
+        const a = (i * Math.PI) / 5;
+        return sitePoint(x + Math.cos(a) * 1.39, v + Math.sin(a) * 1.39, base + 33.72);
+      });
+      batch.top(fan, '#515e63');
+      const hub = sitePoint(x, v, base + 33.74);
+      batch.top(
+        fan.map((p) => blend3(hub, p, 0.32)),
+        '#a8b3ae'
+      );
+    }
+  }
+  volume(box(-1, -6.5, 19, 23), base + 30.31, base + 31.36, '#789398', '#628696');
+  for (let j = 0; j <= 6; j++) {
+    for (const vertical of [true, false]) {
+      const path = [0, 1].map((t) => ({
+        p: sitePoint(-10.5 + (vertical ? j / 6 : t) * 19, -18 + (vertical ? t : j / 6) * 23, base + 31.37),
+        n: [0, 1, 0],
+      }));
+      rib(batch, path, j % 3 === 0 ? 0.36 : 0.17, 0.19, '#d0d1c7', '#889497');
+    }
+  }
+  for (const [ring, h] of [
+    [second, 20.16],
+    [hall, roof],
+  ]) {
+    for (let i = 0; i < ring.length; i++) {
+      const [u, v] = ring[i],
+        [r, q] = ring[(i + 1) % ring.length];
+      const edge = [
+        [u, v],
+        [r, q],
+        [r * 0.988, q * 0.972],
+        [u * 0.988, v * 0.972],
+      ];
+      batch.face(
+        [
+          sitePoint(u, v, base + h),
+          sitePoint(u, v, base + h + 0.76),
+          sitePoint(r, q, base + h + 0.76),
+          sitePoint(r, q, base + h),
+        ],
+        '#e2ded4'
+      );
+      batch.top(
+        edge.map(([x, z]) => sitePoint(x, z, base + h + 0.76)),
+        '#eae4d6'
+      );
+    }
+    obstacles.add(
+      offsetFootprint(
+        ring.map((p) => site(...p)),
+        0.65
+      ),
+      base + h + 1.12
     );
   }
 
@@ -371,7 +481,7 @@ function podium(batch, geo, lamps, obstacles, base) {
   ];
   obstacles.add(offsetFootprint(sunshades, 0.5), base + 29.05);
   function entrance(u0, u1, side, reach, baysCount) {
-    const inward = side < 0 ? -38.5 : 31;
+    const inward = side < 0 ? -38.5 : 29;
     function section(t) {
       const u = mix(u0, u1, t),
         open = Math.sin(t * Math.PI);
@@ -388,7 +498,7 @@ function podium(batch, geo, lamps, obstacles, base) {
       path.push({ p: add(b.outer, [0, 1, 0], 0.02), n: normal });
       if (i) {
         const panel = [a.back, b.back, b.outer, a.outer];
-        batch.top(panel, i % 4 === 0 ? '#92a9a3' : '#a0b3ab');
+        batch.top(panel, i % 4 === 0 ? '#6d8c91' : '#84a1a5');
         batch.face(panel.map((p) => add(p, [0, 1, 0], -0.31)).reverse(), '#ac9f82');
         batch.face(
           [a.outer, b.outer, add(b.outer, [0, 1, 0], -0.33), add(a.outer, [0, 1, 0], -0.33)],
@@ -409,7 +519,8 @@ function podium(batch, geo, lamps, obstacles, base) {
         cover.push([a.outer[0], a.outer[2]]);
       }
       if (i % 4 === 2) {
-        const heel = sitePoint(b.u, b.v - side * 3.5, base + 0.85);
+        const foot = site(b.u, b.v - side * 3.5);
+        const heel = [foot[0], groundY(geo, ...foot) - 0.15, foot[1]];
         for (const du of [-2.25, 2.25]) {
           rib(
             batch,
@@ -427,12 +538,12 @@ function podium(batch, geo, lamps, obstacles, base) {
       }
       a = b;
     }
-    rib(batch, path, 0.5, 0.28, '#d6c4a0', '#a19782', litSurface.spine);
+    rib(batch, path, 0.5, 0.28, '#e3d2ae', '#ab9a79', litSurface.canopyLight);
     cover.push([a.outer[0], a.outer[2]], site(u1, inward - side * 0.7), site(u0, inward - side * 0.7));
     obstacles.add(offsetFootprint(cover, 0.6), base + 10.95);
   }
-  entrance(-57, 66, -1, 17, 24);
-  entrance(-56, 53, 1, 8.4, 20);
+  entrance(-57, 66, -1, 6.5, 24);
+  entrance(-46, 44, 1, 12.2, 20);
 }
 
 // Intersect the surveyed outline with parallel chords; opposite stations then join the
@@ -473,7 +584,7 @@ function sectionOf(tower) {
   }
   left[0] = right[0] = plan[0];
   left[bays] = right[bays] = plan[bays];
-  return { c, s, plan, left, right, length, high: high[0] };
+  return { c, s, plan, left, right, length, low: low[0] };
 }
 
 function hull(points) {
@@ -527,14 +638,16 @@ function indexShaft(obstacles, panels, base, peak) {
   }
 }
 
-function shaft(batch, lamps, obstacles, base, tower) {
+function shaft(batch, lamps, obstacles, base, tower, signs) {
   const tier = landmarkTier(batch);
-  const { plan, left, right, length, high, c, s } = sectionOf(tower),
+  const { plan, left, right, length, low, c, s } = sectionOf(tower),
     count = plan.length;
   const shell = [];
+  // From the sea the straight luff is on the left (local -u). Both
+  // crowns roll down to the south-east above a level mechanical floor.
+  const sill = tower.shoulder - crownInset;
   function roofHeight(p) {
-    const arch = Math.sin(Math.PI * p.f);
-    return mix(tower.shoulder, tower.crest, p.f) + arch * (4.2 + (3.15 * p.v) / 29);
+    return mix(tower.shoulder, tower.crest, Math.sqrt(1 - p.f * p.f));
   }
   function outside(p) {
     return [p.out[0] * c - p.out[1] * s, 0, p.out[0] * s + p.out[1] * c];
@@ -543,10 +656,10 @@ function shaft(batch, lamps, obstacles, base, tower) {
     const t = clamp(h / tower.crest),
       swell = Math.sin(Math.PI * t),
       turn = clamp((t - 0.53) / 0.47);
-    const width = 1 + tower.belly * swell - 0.34 * Math.pow(turn, 1.62);
-    const depth = 1 + (0.13 + tower.belly * 0.22) * swell - 0.43 * Math.pow(turn, 1.58);
-    const u = high + (p.u - high) * width + tower.peakShift * t + p.out[0] * relief;
-    const v = p.v * depth + (2.6 * swell - 2.1 * turn) * (1 - p.f) + p.out[1] * relief;
+    const width = 1 + tower.belly * swell - 0.29 * Math.pow(turn, 1.85);
+    const depth = 1 + (0.13 + tower.belly * 0.22) * swell - 0.32 * Math.pow(turn, 1.7);
+    const u = low + (p.u - low) * width - tower.peakShift * t + p.out[0] * relief;
+    const v = p.v * depth + (2.6 * swell - 2.1 * turn) * p.f + p.out[1] * relief;
     return [tower.x + c * u - s * v, base + h, tower.z + s * u + c * v];
   }
   function interpolation(side, f) {
@@ -583,15 +696,13 @@ function shaft(batch, lamps, obstacles, base, tower) {
     [188.77, 0, 'edge'],
     [205.5, 0, 'glass'],
     [222, 0, 'glass'],
-    [(p) => mix(222, roofHeight(p) - 14, 0.56), 0, 'glass'],
-    [(p) => roofHeight(p) - 14, 0, 'glass'],
-    [(p) => roofHeight(p) - 13.57, -0.35, 'shade'],
-    [(p) => roofHeight(p) - 12.72, -0.35, 'clerestory'],
-    [(p) => roofHeight(p) - 12.15, 0.16, 'lip'],
-    [(p) => roofHeight(p) - 11.65, -1.12, 'edge'],
-    [(p) => roofHeight(p) - 6.7, -1.28, 'lantern'],
-    [(p) => roofHeight(p) - 1.15, -1.14, 'lantern'],
-    [(p) => roofHeight(p) - 0.82, 0.55, 'shade'],
+    [sill - 1.8, 0, 'glass'],
+    [sill - 1.46, -0.55, 'shade'],
+    [sill - 0.6, -0.55, 'clerestory'],
+    [sill, 0.21, 'lip'],
+    [sill + 0.35, -0.38, 'edge'],
+    ...[0.2, 0.4, 0.6, 0.8, 1].map((t) => [(p) => mix(sill + 0.35, roofHeight(p) - 0.84, t), -0.38, 'lantern']),
+    [(p) => roofHeight(p) - 0.65, 0.5, 'shade'],
     [(p) => roofHeight(p), 0.55, 'crown'],
   ];
   const rings = levels.map(([h, offset]) =>
@@ -648,7 +759,7 @@ function shaft(batch, lamps, obstacles, base, tower) {
     }
   }
 
-  const roofNormal = unit([-c * 0.8, 0.98, -s * 0.8]);
+  const roofNormal = unit([c * 0.8, 0.98, s * 0.8]);
   function roofPoint(i, q) {
     const a = left[i],
       b = right[i];
@@ -678,7 +789,9 @@ function shaft(batch, lamps, obstacles, base, tower) {
       batch.top(panel, color, 2, tower.seed * 0.76, uv);
       shell.push(panel);
     }
-  // Parallel seams form a long lantern. They meet narrow weather caps at both ends.
+  // On the rounded end the high point of the rim can be several metres
+  // from the end of the glazing. Locate the beacon on that actual trim.
+  let peak = roofPoint(0, 0.5);
   for (const q of tier === 2 ? [0, 0.25, 0.5, 0.75, 1] : [0, 1]) {
     const path = [];
     for (let i = 0; i <= bays; i++)
@@ -689,15 +802,16 @@ function shaft(batch, lamps, obstacles, base, tower) {
       });
     const edge = q === 0 || q === 1,
       glazedRidge = q === 0.5;
-    rib(
+    const trim = rib(
       batch,
       path,
       edge ? 1.4 : glazedRidge ? 0.8 : 0.35,
       edge ? 0.45 : 0.2,
       edge ? '#c5c9b9' : '#a9b2ac',
       '#677a7b',
-      edge ? litSurface.spine : 0
+      edge ? litSurface.sailTrim : 0
     );
+    if (edge && trim[1] > peak[1]) peak = trim;
   }
   for (let i = 3; tier === 2 && i < bays - 1; i += 2) {
     const path = [];
@@ -705,44 +819,52 @@ function shaft(batch, lamps, obstacles, base, tower) {
       path.push({ p: add(roofPoint(i, j / across), roofNormal, 0.025), n: roofNormal });
     rib(batch, path, 0.27, 0.16, '#a4aeaa', '#6a7d7d');
   }
-  // The lantern has a recessed glass windscreen behind a crossed, freestanding outer screen.
-  for (let i = 0; tier > 0 && i < count; i += tier === 2 ? 2 : 4) {
-    const a = plan[i],
-      mid = plan[(i + 1) % count],
-      b = plan[(i + 2) % count];
-    const start = { p: surface(a, roofHeight(a) - 12.22, 0.27), n: outside(a) };
-    const end = { p: surface(b, roofHeight(b) - 0.92, 0.39), n: outside(b) };
-    const waist = { p: surface(mid, roofHeight(mid) - 6.5, 0.38), n: outside(mid) };
-    rib(batch, [start, waist, end], 0.37, 0.25, '#a8b7b1', '#748785');
-    rib(
-      batch,
-      [
-        { p: surface(a, roofHeight(a) - 0.92, 0.39), n: outside(a) },
-        waist,
-        { p: surface(b, roofHeight(b) - 12.22, 0.27), n: outside(b) },
-      ],
-      0.29,
-      0.2,
-      '#9caaa5',
-      '#74817e'
-    );
-  }
-  const screenLevels = [-12.22, -6.5, -0.92];
-  for (let j = 1; j < screenLevels.length; j++)
-    for (let i = 0; i < count; i++) {
-      const a = plan[i],
-        b = plan[(i + 1) % count],
-        lo = screenLevels[j - 1],
-        hi = screenLevels[j];
-      shell.push([
-        surface(a, roofHeight(a) + lo, 0.67),
-        surface(a, roofHeight(a) + hi, 0.67),
-        surface(b, roofHeight(b) + hi, 0.67),
-        surface(b, roofHeight(b) + lo, 0.67),
-      ]);
+  // Clip each horizontal rail to the same quarter ellipse as the
+  // curtain. Its two outer ends meet the rim, even at the last course.
+  for (let h = sill + courseStart; h < tower.crest - 0.8; h += coursePitch) {
+    const t = Math.max(0, (h - tower.shoulder) / (tower.crest - tower.shoulder));
+    const stop = Math.sqrt(1 - t * t);
+    const edge = (side) => [...side.filter((p) => p.f < stop - 0.001), interpolation(side, stop)];
+    const row = [...edge(left).reverse(), ...edge(right).slice(1)];
+    if (tier > 0) {
+      const rail = row.map((p) => ({ p: surface(p, h, 0.18), n: outside(p) }));
+      rib(batch, rail, 0.54, 0.26, '#e2e4db', '#89979f', litSurface.sailTrim);
     }
+  }
+  if (tier === 2) {
+    for (const side of [left, right]) {
+      for (let i = 3; i < bays - 1; i++) {
+        const p = side[i],
+          n = outside(p);
+        const path = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
+          p: surface(p, mix(sill, roofHeight(p) - 0.58, t), 0.04),
+          n,
+        }));
+        rib(batch, path, 0.23, 0.37, '#c2ced1', '#6f8592');
+      }
+    }
+  }
+  // The hotel lettering follows the convex glass, one chord per letter.
+  // Only the seaward face of the south-east tower carries this name.
+  if (tower.hotel && signs) {
+    for (const [i, label] of Array.from(tower.hotel).entries()) {
+      const f = 0.231 + i * 0.072;
+      const chord = (fraction) => {
+        const [x, , z] = surface(interpolation(right, fraction), sill - 6.6, 0.92);
+        return [x, z];
+      };
+      signs.push({
+        label,
+        a: chord(f - 0.0355),
+        b: chord(f + 0.0355),
+        y: base + sill - 10.2,
+        height: 7.3,
+        ink: '#fff8ea',
+      });
+    }
+  }
   // Two banks of weather louvres sit in one bay at the heel of the sloping skylight.
-  const ventStart = tower.seed < 0.5 ? 4 : 6;
+  const ventStart = tower.seed < 0.5 ? 12 : 11;
   for (const q of tier === 2 ? [0.31, 0.61] : []) {
     for (let i = ventStart; i < ventStart + 4; i++) {
       const a = roofPoint(i, q),
@@ -761,11 +883,11 @@ function shaft(batch, lamps, obstacles, base, tower) {
   }
 
   // Three main folds pick up the changing radius of the glass. The single leading edge
-  // carries a warm narrow bead; the other creases catch the sky in brushed aluminum.
+  // carries a narrow light strip, the other creases catch the sky in brushed aluminum.
   for (const [side, f, lit] of [
-    [right, 0.992, true],
+    [right, 0.008, true],
     [left, 0.47, false],
-    [right, 0.12, false],
+    [right, 0.97, false],
   ]) {
     const p = interpolation(side, f),
       n = outside(p),
@@ -774,7 +896,7 @@ function shaft(batch, lamps, obstacles, base, tower) {
       (h, i, a) => i >= a.length - 2 || h < hTop - 5
     );
     const path = heights.map((h) => ({ p: surface(p, h, 0.3), n, scale: 0.77 + (0.25 * h) / tower.crest }));
-    rib(batch, path, lit ? 1.34 : 1.04, lit ? 0.77 : 0.62, '#afc1be', '#6b8487', lit ? litSurface.spine : 0);
+    rib(batch, path, lit ? 1.34 : 1.04, lit ? 0.77 : 0.62, '#afc1be', '#6b8487', lit ? litSurface.sailTrim : 0);
   }
 
   // The two lower petal fronts sweep into the mall. Individual blades are deepest at
@@ -799,17 +921,9 @@ function shaft(batch, lamps, obstacles, base, tower) {
         const blade = interpolation(side, f - lowerEdge);
         path.push({ p: surface(blade, h, 0.2), n: outside(blade), scale: mix(1.13, 0.36, v) });
       }
-      rib(
-        batch,
-        path,
-        i % 3 === 0 ? 0.96 : 0.65,
-        0.55,
-        '#adada0',
-        '#798787',
-        i % 3 === 1 ? litSurface.spine : 0
-      );
+      rib(batch, path, i % 3 === 0 ? 0.96 : 0.65, 0.55, '#adada0', '#798787', 0);
     }
-    rib(batch, joint, 0.85, 0.51, '#b1b7ad', '#748585', litSurface.spine);
+    rib(batch, joint, 0.63, 0.45, '#bec8cb', '#718894');
   }
 
   for (const h of tier === 2 ? [102.55, 186.99] : []) {
@@ -833,18 +947,30 @@ function shaft(batch, lamps, obstacles, base, tower) {
       }
     }
   }
-  const peak = roofPoint(bays, 0.5);
-  lamps.add(peak[0], peak[1] + 0.46, peak[2], '#ffe4af', 1.45);
-  const shoulder = roofPoint(0, 0.5);
+  lamps.add(peak[0], peak[1] + 0.27, peak[2], '#ffe4af', 1.45);
+  const shoulder = roofPoint(bays, 0.5);
   lamps.add(shoulder[0], shoulder[1] + 0.3, shoulder[2], '#bcdedd', 1.15);
   if (obstacles) indexShaft(obstacles, shell, base, tower.crest);
 }
 
-export function buildTowers(batch, geo, lamps, obstacles) {
+export function buildTowers(batch, geo, lamps, obstacles, signs = [], plantings = []) {
   const base = groundY(geo, siteX, siteZ);
   podium(batch, geo, lamps, obstacles, base);
+  buildStraitsWaterfront(batch, geo, { site, rounded, offsetFootprint }, lamps, obstacles, plantings);
   for (const [i, tower] of towers.entries()) {
-    drawLandmarkPart(batch, i === 0 ? '西塔' : '东塔', (part, initial) =>
-      shaft(part, initial ? lamps : skipLandmarkRegistration, initial ? obstacles : null, base, tower), 2.2);
+    drawLandmarkPart(
+      batch,
+      i === 0 ? '西塔' : '东塔',
+      (part, initial) =>
+        shaft(
+          part,
+          initial ? lamps : skipLandmarkRegistration,
+          initial ? obstacles : null,
+          base,
+          tower,
+          initial ? signs : null
+        ),
+      2.2
+    );
   }
 }

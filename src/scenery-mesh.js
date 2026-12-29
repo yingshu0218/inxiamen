@@ -1,3 +1,4 @@
+import { straitsGlassGLSL } from './straits-glass.js';
 import { terminalGLSL } from './coast/terminal-surfaces.js';
 import { shadeStreetLevel } from './city-relief.js';
 import { cityReflectionGLSL, glazeCityWindows, rainReflections, shadePool } from './city-reflections.js';
@@ -20,7 +21,7 @@ const toColor = (value) => {
 export const TAU = 2 * Math.PI;
 export const litSurface = {
   bayGlass: 99, bayFrame: 100, bayRim: 101,
-  residentialRoof: 93, sideLane: 102, poolWater: 103,
+  residentialRoof: 93, sideLane: 102, poolWater: 103, sailTrim: 106,
   terminalRoof: 94, terminalPanels: 95, terminalGlass: 96, terminalTrim: 97, standID: 98,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
   sunlightStone: 82, sunlightSteel: 83, sunlightTread: 84, sunlightLamp: 85,
@@ -503,20 +504,9 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         float inside=mix(.55,.94,smoothstep(.18,.89,f.y))*(1.-.31*blind*(1.-smoothstep(.32,.70,f.y)));
         lamp*=mix(1.,(curtain?.49:.72)*mix(.73,inside,d),waterfront);
         lampTint=mix(lampTint,lampTint*vec3(1.06,.95,.81),waterfront*.66);
-        if(kind>5.5 && kind<6.5){
-          float height=clamp(surfaceUV.y/284.,0.,1.);
-          float angle=surfaceUV.x*.02882;
-          float curl=.47+.24*sin(angle+height*2.4+seed);
-          float rim=smoothstep(.77,1.,height);
-          vec3 teal=mix(vec3(.023,.31,.58),vec3(.04,.71,.78),.5+.5*cos(angle+seed*3.));
-          vec3 gold=vec3(2.35,1.04,.30);
-          float veins=lightLine(surfaceUV.x/12.11,.060);
-          float veil=.053+.19*exp(-abs(height-curl)*7.);
-          float thread=exp(-abs(height-curl)*100.);
-          accent=(teal*(veil+.74*veins)+gold*(rim*rim*(.19+.68*veins)+thread*.29))*sceneryDarkness;
-          lamp*=.23;
-        }
+        ${straitsGlassGLSL}
       }
+      if(abs(kind-${litSurface.sailTrim}.)<.25) accent=vec3(.92,1.14,1.36)*sceneryDarkness;
       if(abs(kind-9.)<.3) accent=vec3(1.40,.68,.25)*sceneryDarkness;
       if(abs(kind-10.)<.3){
         float pool=.45+.55*pow(.5+.5*cos(surfaceUV.x*.157),2.);
@@ -1120,11 +1110,7 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
       .replace(
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
-       totalEmissiveRadiance+=lampTint*lamp+accent+glazingRadiance+reflection*glass*(.04+.06*sceneryDarkness);
-       if(kind>5.5 && kind<6.5){
-         float edgeGold=pow(max(dot(normalize(sceneNormal.xz),normalize(vec2(-.84,.54))),0.),15.);
-         totalEmissiveRadiance+=vec3(.17,.060,.016)*edgeGold*(1.-sceneryDarkness);
-       }`
+       totalEmissiveRadiance+=lampTint*lamp+accent+glazingRadiance+reflection*glass*(.04+.06*sceneryDarkness);`
       );
     if(cityLight)shadeStreetLevel(shader,cityLight.relief);
   };

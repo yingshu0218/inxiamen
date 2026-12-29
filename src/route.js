@@ -257,7 +257,6 @@ export const stations = [
   {
     id: 'bridge',
     name: '演武大桥',
-    aliases: ['世茂海峡双子塔','世茂双塔','世茂海峡大厦','双子塔'],
     kind: '海上看双子塔',
     distance: atNode(bridge),
     ...project(118.0838, 24.4374),

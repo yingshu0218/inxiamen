@@ -40,6 +40,19 @@ export function reachesYanwuFromLujiang(way) {
 }
 
 export const yanwuViews = [
+  { id: 'shimao', parent: 'bridge', name: '世茂海峡双子塔', chartName: '世茂双塔',
+    aliases: ['世茂海峡大厦', '双子塔', '双塔', '双子楼', '康莱德', '海峡世茂'],
+    x: -4172, z: 4633, focusHeight: 145, fov: 52, portraitFovBoost: 10,
+    view: { x: -4470, y: 165, z: 4910 }, portraitView: { x: -4590, y: 154, z: 5021 } },
+  { id: 'shimao-crown', parent: 'bridge', name: '世茂双塔 · 帆冠',
+    x: -4180, z: 4633, focusHeight: 242, fov: 56, portraitFovBoost: 14,
+    view: { x: -4265, y: 333, z: 4810 }, portraitView: { x: -4360, y: 366, z: 4956 } },
+  { id: 'shimao-podium', parent: 'bridge', name: '世茂双塔 · 演武路街景',
+    x: -4172, z: 4633, focusHeight: 22, fov: 53, portraitFovBoost: 13,
+    view: { x: -4321, y: 71, z: 4762 }, portraitView: { x: -4380, y: 105, z: 4821 } },
+  { id: 'shimao-east', parent: 'bridge', name: '世茂双塔 · 滨海街区',
+    x: -4036, z: 4782, focusHeight: 20, fov: 52, portraitFovBoost: 15,
+    view: { x: -4090, y: 139, z: 5028 }, portraitView: { x: -4162, y: 205, z: 5120 } },
   { id: 'yanwu-sea', parent: 'bridge', name: '演武大桥 · 海上看弯桥', x: -4103, z: 4767,
     focusHeight: 25, fov: 62, portraitFovBoost: 26,
     view: { x: -4680, z: 5370, y: 154 },
