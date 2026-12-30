@@ -1,3 +1,6 @@
+import { buildShapoweiHouses } from './shapowei-houses.js';
+import { buildShapoweiGround } from './shapowei-ground.js';
+import { buildShapoweiQuays } from './shapowei-quays.js';
 import { drawLandmarkPart, skipLandmarkRegistration } from './landmark-detail.js';
 import { foundation, localFrame, paveFootprint, rect, up } from './landmark-forms.js';
 import { pathTube } from './landmark-haicang.js';
@@ -52,7 +55,10 @@ function renderTerrace(batch,geo,index,near) {
   index.add(terraceHall,roof+.77);
 }
 
-export function buildShapoweiArtWest(batch,geo,lamps,obstacles,signs) {
+export function buildShapoweiArtWest(batch,geo,lamps,obstacles,signs,plantings) {
+  buildShapoweiGround(batch,geo,plantings,lamps);
+  buildShapoweiHouses(batch,geo,lamps,obstacles,signs);
+  buildShapoweiQuays(batch,geo,lamps,obstacles);
   drawLandmarkPart(batch,'艺术西区 · 厂房与厂院',(part,first)=>{
     const near=part.landmarkTier===undefined || part.landmarkTier===2;
     const index=first ? obstacles : skipLandmarkRegistration;
@@ -66,7 +72,7 @@ export function buildShapoweiArtWest(batch,geo,lamps,obstacles,signs) {
     for (const p of posts) pathTube(part,[up(p,y),up(p,top)],.10,'#444a46',5);
     for (const h of [top,top-1.08]) pathTube(part,posts.map(p=>up(p,h)),.065,'#444a46',5);
     if (first) {
-      signs.push({label:'艺术西区',a:frame(2.42,-.07),b:frame(-2.42,-.07),y:top-.9,height:.69});
+      signs.push({label:'艺术西区',a:frame(-2.42,.07),b:frame(2.42,.07),y:top-.9,height:.69});
       lamps.add(gate[0],top-.3,gate[1],'#fbc484',.8);
     }
   },2.3);

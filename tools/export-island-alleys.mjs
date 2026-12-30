@@ -24,6 +24,10 @@ try {
   const material = new three.MeshBasicMaterial();
   const roads = buildLandmarks(new three.Group(), geo, material, new LampBatch(), new ObstacleIndex(), [], material, []);
   const packed = await readStreetManifest(false);
+  // When regenerating the fallback, its previous clearance id can already
+  // be stale. Capture the actual near/mid meshes without installing that
+  // fallback. Normal read-only audits still validate the installed packet.
+  if (writer) packed.paving=undefined;
   const {provider} = await createStreetProvider({
     group:new three.Group(), geo, frame:airportFrame(runway), material, lamps:new LampBatch(), roads,
     darkness:0, climate:{}

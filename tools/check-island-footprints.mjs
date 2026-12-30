@@ -13,6 +13,11 @@ const bytes=path=>{const b=fs.readFileSync(path);return b.buffer.slice(b.byteOff
 const vite=await createServer({configFile:false,logLevel:'error',server:{ws:false,middlewareMode:true,hmr:false,watch:null},
   optimizeDeps:{noDiscovery:true},plugins:[{name:'previous-building-input',enforce:'pre',
     transform(source,id){
+      // The replacement houses share the same footprint as the surveyed
+      // removals. Replay the pre-survey block split without their obstacles.
+      if(beforeOrdinary && id.endsWith('/src/shapowei-art-west.js')){
+        return source.replace('buildShapoweiHouses(batch,geo,lamps,obstacles,signs);','');
+      }
       if(beforeOrdinary && id.endsWith('/src/ordinary-building-surveys.js')){
         const select='const surveys = Object.values(documents);';
         assert(source.includes(select));

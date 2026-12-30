@@ -49,4 +49,18 @@ export const islandScenicViews = [
     x:-4285,z:4357,focusHeight:8,fov:57,portraitFovBoost:29,
     view:{x:-4356,z:4201,y:78},portraitView:{x:-4367,z:4172,y:122},
   },
+  {
+    id:'shapowei-quay', name:'沙坡尾 · 大学路临水店屋',
+    aliases:['大学路','避风坞栈道','沙坡尾店屋'],
+    kind:'沿水面看红瓦、露台、店铺遮棚和通向大学路的巷口',
+    x:-4338,z:4175,focusHeight:6,fov:60,portraitFovBoost:26,
+    view:{x:-4272,z:4290,y:16},portraitView:{x:-4272,z:4290,y:24},
+  },
+  {
+    id:'shapowei-court', name:'沙坡尾 · 艺术西区厂院',
+    aliases:['艺术西区入口','沙坡尾厂房'],
+    kind:'从入口俯瞰红顶厂房、露台和中间的步行通道',
+    x:-4310,z:4432,focusHeight:7,fov:50,portraitFovBoost:24,
+    view:{x:-4257,z:4452,y:42},portraitView:{x:-4257,z:4452,y:53},
+  },
 ];

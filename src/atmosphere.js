@@ -264,7 +264,15 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       float inside=smoothstep(-35.,170.,station)*(1.-smoothstep(1140.,1260.,station));
       float span=abs(dot(basin,vec2(.592,.806)));
       float moorings=inside*(1.-smoothstep(122.,197.,span));
-      sheltered=max(sheltered,max(.94*berthWater,.96*moorings));
+      // The Shapowei fishing basin is screened by the kink at its mouth.
+      // Follow the inner fairway and ease back to sea swell before Yanwu.
+      vec2 inner=p-vec2(-4400.,4160.);
+      vec2 havenAxis=vec2(171.,174.);
+      vec2 delta=inner-havenAxis*clamp(dot(inner,havenAxis)/dot(havenAxis,havenAxis),0.,1.);
+      float haven=1.-smoothstep(56.,88.,length(delta));
+      vec2 inlet=p-vec2(-4443.,4187.);
+      haven=max(haven,1.-smoothstep(34.,92.,length(inlet)));
+      sheltered=max(max(sheltered,haven),max(.94*berthWater,.96*moorings));
       #ifdef COASTAL_WATER
       // Resolve the shore material against colour from the water beneath it.
       // At altitude a 0.5 m sand lip and the sea can share a depth code. Only
@@ -302,6 +310,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       vec3 littoral=mix(vec3(.042,.175,.157),vec3(.114,.159,.113),silt);
       vec3 base=mix(deep,littoral,shallow*(.73+.27*plume));
       base=mix(base,vec3(.029,.093,.083),sheltered*.82);
+      base=mix(base,vec3(.022,.079,.059),haven*.61);
       base*=daylight*(.85+.29*waveGroup)*mix(.58,1.10,beam);
       // More light passes through the thinner crests than the troughs.
       float through=clamp(.52+elevation-2.3*dot(slope,sunDir.xz),0.,1.);

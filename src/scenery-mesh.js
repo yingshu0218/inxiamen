@@ -21,7 +21,7 @@ const toColor = (value) => {
 export const TAU = 2 * Math.PI;
 export const litSurface = {
   bayGlass: 99, bayFrame: 100, bayRim: 101,
-  residentialRoof: 93, sideLane: 102, poolWater: 103, sailTrim: 106,
+  residentialRoof: 93, sideLane: 102, poolWater: 103, sailTrim: 106, limeWash: 107, dockBrick: 108,
   terminalRoof: 94, terminalPanels: 95, terminalGlass: 96, terminalTrim: 97, standID: 98,
   lianqianLED: 86, hubinAvenue: 87, yanwuRail: 88,
   sunlightStone: 82, sunlightSteel: 83, sunlightTread: 84, sunlightLamp: 85,
@@ -894,6 +894,23 @@ export function archMaterial(darkness, minute, facade, climate={value:new THREE.
         if(monumentFace){
           float spill=.42+.58*exp(-abs(surfaceUV.x)*.15);
           accent=diffuseColor.rgb*vec3(.31,.24,.17)*sceneryDarkness*spill;
+        }
+      }
+      if(abs(kind-${litSurface.limeWash}.)<.25 || abs(kind-${litSurface.dockBrick}.)<.25) {
+        vec2 uv=surfaceUV;
+        float span=max(length(dFdx(uv)),length(dFdy(uv)));
+        float wash=.5+.5*sin(1.32*uv.x+seed)*cos(.8*uv.y+seed*4.);
+        float fleck=shash(floor(uv*5.2))-.5;
+        float plinth=smoothstep(.95,2.6,uv.y);
+        diffuseColor.rgb*=mix(.61,.97,plinth)+.065*wash+.10*fleck*(1.-smoothstep(.09,.32,span));
+        if(kind>107.5) {
+          vec2 brick=uv/vec2(.41,.16);
+          brick.x+=.5*mod(floor(brick.y),2.);
+          float mortar=max(lightLine(brick.x,.031),lightLine(brick.y,.076));
+          float fired=shash(floor(brick)+seed*33.);
+          vec3 clay=diffuseColor.rgb*(.82+.35*fired);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(clay,vec3(.45,.36,.29),.43*mortar),
+            1.-smoothstep(.06,.24,span));
         }
       }
       if(abs(kind-36.)<.25){

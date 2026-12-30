@@ -251,6 +251,15 @@ def check(source):
         assert not len(hits), (name, 'inland water clearance', hits)
     manifest = read(GEO/'city-blocks/manifest.json')
     assert bounds.covers(footprint.union(corridor))
+    # The hand-built quayside replaces sixteen of the north sample's
+    # ordinary homes. Keep validating the original lane widths and require
+    # those exact shapes to be absent at every LOD and in collision.
+    superseded = set()
+    if name == 'shapowei-north':
+        review = read(SRC.parent/'ordinary-surveys/xm-038-shapowei.json')
+        cleared = {key(shape(r['rings'])) for r in review['retire'] if not r.get('keep')}
+        superseded = homes.keys() & cleared
+        assert len(superseded) == 16
     nearby = [t for t in manifest['tiles'] if bounds.intersects(s.box(*t['bounds']))]
     for level in ('near', 'mid', 'far', 'collision'):
         seen = Counter()
@@ -271,10 +280,10 @@ def check(source):
                         assert body['verifiedLaneTrim'] and body['correctedResidentialFootprint']
                 elif not body.get('base'):
                     assert not p.intersects(footprint), (name, level, p.bounds)
-        assert seen == Counter(homes.keys()), level
+        assert seen == Counter(homes.keys() - superseded), level
     coverage = check_paving(source, footprint, corridor, axis, streets, lanes)
     print(json.dumps(dict(sample=name, revision=manifest['revision'], originalInputs=len(originals),
-          buildings=len(homes), retired=retired, laneTraces=len(lanes), surfaces=counts, lengthM=round(axis.length, 1),
+          buildings=len(homes)-len(superseded), replacedOnQuay=len(superseded), retired=retired, laneTraces=len(lanes), surfaces=counts, lengthM=round(axis.length, 1),
           pavedPercent=round(100*coverage, 2)), indent=2))
 
 

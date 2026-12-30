@@ -6,6 +6,7 @@ const documents = import.meta.glob('./ordinary-surveys/*.json', {eager:true, imp
 export function ordinaryBuildingSurvey(canPlace) {
   const placed = new Map();
   const retirements = new Map();
+  const trimmed = new Set();
   const ids = new Set();
   const surveys = Object.values(documents);
   for (const survey of surveys) {
@@ -45,18 +46,35 @@ export function ordinaryBuildingSurvey(canPlace) {
       });
     }
   }
+  // A new hand-built frontage may occupy a previous cut piece. Establish
+  // exact, unconditional withdrawals before testing the remaining pieces,
+  // otherwise a retired remnant can resurrect its entire unsplit parent.
+  const withdrawn = new Set();
+  for (const survey of surveys) for (const {rings,base=0,keep=[],requires=[]} of survey.retire) {
+    if (!keep.length && requires.every(id=>placed.has(id))) withdrawn.add(base + ':' + shapeKey(rings));
+  }
   for (const survey of surveys) {
-    for (const {rings,base=0,keep=[],requires=[]} of survey.retire) {
+    for (const {rings,base=0,keep=[],requires=[],afterRoadTrim=false} of survey.retire) {
       if (requires.some(id=>!ids.has(id))) throw new Error('普通建筑测绘缺少替换编号 ' + requires.join(','));
       if (requires.some(id=>!placed.has(id))) continue;
-      if (keep.some(rings=>!canPlace({rings}))) continue;
+      if (keep.some(rings=>!withdrawn.has(base + ':' + shapeKey(rings)) && !canPlace({rings}))) continue;
       const key = base + ':' + shapeKey(rings);
       if (retirements.has(key)) throw new Error('普通建筑测绘重复清退 ' + key);
+      if (afterRoadTrim) {
+        if (keep.length) throw new Error('路边修边后仅可清退完整轮廓');
+        trimmed.add(key);
+      }
       retirements.set(key,keep);
     }
   }
   return {
     volumes:placed.values(),
+    // Some legacy volumes only acquire their surveyed outline after a
+    // courtyard cut or a lane setback. Never match the uncut parent by extent.
+    retiredAfterTrim(body) {
+      if (!trimmed.size || body.lot || body.surveyedVolume || body.neicuoaoRoof) return false;
+      return trimmed.has((body.base??0) + ':' + shapeKey(body.rings));
+    },
     replace(body) {
       if (body.lot || body.surveyedVolume || body.neicuoaoRoof) return;
       if (!retirements.size) return;

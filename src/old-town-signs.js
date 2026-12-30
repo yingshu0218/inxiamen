@@ -37,6 +37,7 @@ export const districtSigns = [
   ['岳鹭广场','#433533','#ffe2a1'], ['NOVOTEL','#192e55','#ffffff'],
   ...[1,2,3,4].map(n => [`地铁 ${n}号口`,'#8a2424','#ffffff']),
   ['人才中心','#124e40','#fff8e6'],
+  ['沙坡尾','#824336','#fff3ce'], ['沙坡尾避风坞','#245955','#f9e5b5'], ['大学路','#385861','#fff1cb'],
 ];
 
 export function addDistrictSigns(parent, signs) {

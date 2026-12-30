@@ -97,6 +97,7 @@ export async function buildCity(parent,geo,frame,material,index,buffer,bridgeFoo
     for(const rings of parts)place({...b,rings,correctedResidentialFootprint:true,verifiedLaneTrim:true});
   }
   function place(b) {
+    if (survey.retiredAfterTrim(b)) return;
     const parts=passageParts(b);
     if (!parts) return collect(b);
     for (const part of parts) collect(part);
@@ -155,7 +156,8 @@ export async function buildCity(parent,geo,frame,material,index,buffer,bridgeFoo
       : pieces.map(rings=>({...building,rings}));
     for (const body of ordinary) {
       let volumes = islandResidencePieces(body) ?? [body];
-      if (volumes.some(volume=>volume.rings!==body.rings && meetsAuthoredFootprint(index,volume.rings,geo)))
+      if (volumes.some(volume=>volume.rings!==body.rings &&
+        meetsAuthoredFootprint(index,volume.rings,geo) && survey.replace(volume)?.length!==0))
         volumes = [body];
       for (const volume of volumes) {
         const replacements=survey.replace(volume);

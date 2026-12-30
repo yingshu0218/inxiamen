@@ -14,7 +14,7 @@ import { roadVegetationMask } from '../mainland-street-surface.js';
 import { buildLocalLaneJoins, isPinnedStreetRecord, pinnedStreetRecords } from '../street-frontages.js';
 
 const path = '/geo/street-stream/';
-const pavingFile='lanes-808f92720812.gz';
+const pavingFile='lanes-7b3d5707cdf2.gz';
 const text = new TextDecoder();
 async function packet(file, signal) {
   signal?.throwIfAborted();

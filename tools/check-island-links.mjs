@@ -45,7 +45,9 @@ for(const m of group.children){
   g.dispose();
 }
 material.dispose();
-assert.deepEqual([seen.size,total,partial],[156,153796,48134]);
+// Easing the dockyard grade in Shapowei removes 198 near triangles
+// (24 also present at mid) from over-subdivided sloping street faces.
+assert.deepEqual([seen.size,total,partial],[156,153598,47960]);
 
 // Exercise static and added quad offsets together. Packed arrays are fixed
 // size, including when only one of the two seed arrays is non-empty.

@@ -62,7 +62,7 @@ def base_field():
     return map_coordinates(old, np.meshgrid(pz, px, indexing='ij'), order=1, mode='nearest')
 
 
-def prepare(city, stems, out, streets, cache):
+def prepare(city, stems, out, streets, cache, authored=None):
     from island_cover import ground_channels
     assert hashlib.sha256(city.read_bytes()).hexdigest() == read(GEO/'city-blocks/manifest.json')['sourceSHA256']
     island = sh.Polygon(read(GEO/'islands.json')['xiamen']).buffer(0)
@@ -77,6 +77,16 @@ def prepare(city, stems, out, streets, cache):
         shape = sh.Polygon(rings[0], rings[1:])
         if sh.contains(island, shape.centroid):
             buildings.append((shape, min(172, 108+int(body['height']*.92))))
+    # Hand-built houses replace the ordinary volumes on the inner harbour.
+    # Use the actual walls, excluding the moored boats, rail and bridge decks.
+    if authored:
+        for body in read(authored):
+            rings = body['rings']
+            shape = sh.Polygon(rings[0], rings[1:])
+            x, z = shape.centroid.coords[0]
+            if (-4510 < x < -4145 and 4090 < z < 4510 and body['height'] > 5 and
+                    body['terrain'] > 1 and shape.area >= 15 and shape.is_valid):
+                buildings.append((shape, min(172, 108+int((body['height']-body['terrain'])*.92))))
     # Supersample before blurring. A narrow passage should retain light
     # between two distinct walls even when both lie in the same 5 m cell.
     h, w = V[2]-V[1], U[2]-U[1]
@@ -131,5 +141,6 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('streets', type=Path)
     parser.add_argument('cache', type=Path)
+    parser.add_argument('--authored', type=Path, help='Include Shapowei landmark footprints')
     args = parser.parse_args()
-    prepare(args.city, args.stems, args.output, args.streets, args.cache)
+    prepare(args.city, args.stems, args.output, args.streets, args.cache, args.authored)

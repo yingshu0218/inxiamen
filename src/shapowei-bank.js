@@ -45,7 +45,7 @@ function renderBank(batch, geo, obstacles) {
   // Join the landward edge to the existing surface even where the shoreline
   // texture and the coarser elevation grid place the bank a few metres apart.
   ribbon(batch, rows, -4.8, -1.3,
-    (x, z, s, lateral) => lateral < -2 ? geo.heightAt(x, z) + .08 : level(x, z), '#a79a88');
+    (x, z, s, lateral) => lateral < -2 ? geo.heightAt(x, z) + .18 : level(x, z), '#a79a88');
   ribbon(batch, rows, -1.3, 1.5, level, '#926956');
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];

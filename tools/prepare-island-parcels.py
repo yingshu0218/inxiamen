@@ -33,13 +33,14 @@ def walls(city, authored):
             ring = np.array(volume['rings'][0], dtype=float)
             if len(ring) < 3:
                 continue
-            # The two pontoons also register low hulls for the camera.
+            # The marinas and fishing basin register low hulls for the camera.
             # Do not align a land parcel to a moored vessel. Upper floors of
             # the waterfront houses remain eligible on both sides of the bay.
             if manual and volume['height'] < 4:
                 east, south = ring.mean(axis=0)
                 if (4900 < east < 5260 and -6400 < south < -5545 or
-                        6330 < east < 6670 and 155 < south < 865):
+                        6330 < east < 6670 and 155 < south < 865 or
+                        -4255 < east < -4220 and 4290 < south < 4335):
                     continue
             # Reduce the orientation modulo 90 degrees. Opposite walls
             # and adjoining sides of a rectilinear block vote together.

@@ -3,7 +3,7 @@ import { islandSportsGrades } from './sports/island-grade.js';
 import {eastPortalGrade,portalTerrain,railEnds} from './parks/south/rail-layout.js';
 import { baichengGrade, islandBeachGrades } from './coast/shore.js';
 import { landscapeGrades } from './parks/bay-fude-layout.js';
-import { xiagangGrade, xiagangGradeBounds } from './xiagang-layout.js';
+import { shapoweiGrade, xiagangGrade, xiagangGradeBounds } from './xiagang-layout.js';
 import { inRing } from './scenery-mesh.js';
 import { portWaterGrades } from './dongdu-port-layout.js';
 import { exhibitionTunnelTerrain } from './coast/exhibition-underpass.js';
@@ -90,7 +90,7 @@ export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationFi
   sites.push(wetlandIsletGrade, wetlandWestShoreGrade(coastDistance), ...islandSportsGrades);
   sites.push(eastPortalGrade, ...portWaterGrades, ...landscapeGrades, baichengGrade(coastDistance), ...islandBeachGrades(coastDistance), {
     bounds: xiagangGradeBounds,
-    grade: (x, z, h) => portalTerrain(railEnds[0],x,z,xiagangGrade(x,z,h,baseHeight,coastDistance)),
+    grade: (x, z, h) => portalTerrain(railEnds[0],x,z,shapoweiGrade(x,z,xiagangGrade(x,z,h,baseHeight,coastDistance))),
   });
   const exhibition = exhibitionTunnelTerrain(baseHeight);
   const xinglinBay = expoTerrainSite(coastDistance);

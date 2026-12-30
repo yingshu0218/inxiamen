@@ -15,7 +15,24 @@ const plantingBeds = [
 const plantedTrees = [[-4924, 3498, 4.8], [-4917, 3510, 4.5], [-4869, 3496, 4.6], [-4856, 3504, 4.3]];
 const inXiagang = (x, z) => x > -4990 && x < -4075 && z > 3310 && z < 4460;
 
-export const xiagangGradeBounds = [-5050, 3250, -4025, 4500];
+export const xiagangGradeBounds = [-5050, 3250, -4025, 4575];
+
+// Use the same dry datum on either side of the inlet. The 25 m elevation
+// raster mixes roof returns in the factory yard with soundings at the quay.
+// The 5 m shore mesh is still clipped by the original signed coastline.
+const innerQuay = measuredPath(plan.basin.slice(7, 44));
+export function shapoweiGrade(x, z, y) {
+  if (x < -4560 || x > -4110 || z < 4035 || z > 4530) return y;
+  const { distance } = innerQuay.nearest(x, z);
+  const dx = x + 4335, dz = z - 4412;
+  const u = (22 * dx - 19 * dz) / Math.hypot(22, 19);
+  const v = (19 * dx + 22 * dz) / Math.hypot(22, 19);
+  const yard = Math.hypot(Math.max(0, -57 - u, u - 70), Math.max(0, -168 - v, v - 59));
+  const weight = Math.min(1, Math.max(0, (92 - distance) / 44, (40 - yard) / 40),
+    Math.max(0, Math.min(x + 4560, -4110 - x, z - 4035, 4530 - z) / 42));
+  const grade = 2.44 + .026 * Math.min(90, distance);
+  return y + (grade - y) * weight * weight * (3 - 2 * weight);
+}
 
 export function xiagangGrade(x, z, height, originalHeight, coastDistance) {
   if (!inXiagang(x, z) || coastDistance(x, z) < -.5 || inRing(x, z, plan.basin)) return height;
@@ -47,13 +64,23 @@ export function replacesXiagangStreet(x, z, ux, uz, kind) {
   });
 }
 
-export const xiagangPavingLevel = (geo, x, z) => geo.heightAt(x, z) + .71;
+export function xiagangPavingLevel(geo, x, z) {
+  // Match streamed pavement at the basin. The higher overlay near the
+  // railway and ferry approach tapers out before the first shop row.
+  const t=Math.min(1,Math.max(0,Math.min(x+4570,z-3850)/56));
+  return geo.heightAt(x,z) + .71 - .32*t*t*(3-2*t);
+}
 
 export function buildXiagang(batch, geo, lamps, obstacles, signs, plantings) {
   const height = (x, z) => xiagangPavingLevel(geo, x, z);
   for (const { path, width } of xiagangStreets) {
     ribbon(batch, path.sections(2.5), -width / 2, width / 2, height, '#73736e', litSurface.streetAsphalt);
   }
+  // Ease the very last bend of Daxue Road onto the streamed junction.
+  const end = xiagangStreets.find(street => street.name === '大学路');
+  const join = measuredPath([end.points.at(-1), [-4207.8, 4419.3], [-4205.7, 4423.4]]);
+  ribbon(batch, join.sections(1), -end.width / 2, end.width / 2,
+    (x, z, s) => height(x, z) - .02 * s / join.length, '#73736e', litSurface.streetAsphalt);
   for (const { name, path, width } of xiagangWalks) {
     const approach = name === xiagangRailSeam.name ? xiagangRailSeam.approach : path;
     // Keep the existing asphalt visible where the park meets public streets.
