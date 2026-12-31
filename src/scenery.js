@@ -1,11 +1,12 @@
 import * as THREE from 'three';
+import { loadBatch } from './launch-progress.js';
 import { cityRelief } from './city-relief.js';
 import { buildBayYards } from './coast/bay-yards.js';
 import { approachCityDarkness, updateStreetClimate } from './city-night-lighting.js';
 import { MeshBatch, LampBatch, ObstacleIndex, archMaterial } from './scenery-mesh.js';
 import { buildGaoqiRoad } from './gaoqi-portals.js';
 import { buildAirport } from './scenery-airport.js';
-import { buildLandmarks } from './scenery-landmarks.js';
+import { landmarkBatches } from './scenery-landmarks.js';
 import { vegetate, maritime } from './scenery-life.js';
 import { buildOutcrops } from './island-outcrops.js';
 import { addGroves } from './scenery-groves.js';
@@ -58,9 +59,9 @@ async function readGroves(...paths) {
   return stems;
 }
 
-export function prepareScenery(bakeStreets, maxTextureSize, mobile=false) {
+export function prepareScenery(bakeStreets, maxTextureSize, mobile=false, onProgress) {
   const base=readCityBase();
-  return Promise.all([
+  return loadBatch([
     base,
     readRoofRelief(maxTextureSize),
     readStreetManifest(bakeStreets),
@@ -75,10 +76,10 @@ export function prepareScenery(bakeStreets, maxTextureSize, mobile=false) {
     new THREE.TextureLoader().loadAsync('/scenery/sunlight-inscriptions.png'),
     new THREE.TextureLoader().loadAsync('/scenery/sunlight-granite.webp'),
     base.then(city=>cityRelief(city,mobile,maxTextureSize)),
-  ]);
+  ], onProgress);
 }
 
-export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(undefined,maxTextureSize,mobile), stage = () => {}, prepareMaterials, bakeCourts }) {
+export async function createScenery({ scene, geo, runway, mobile = false, maxTextureSize, assets = prepareScenery(undefined,maxTextureSize,mobile), stage = () => {}, prepareMaterials, onLandmarks, bakeCourts }) {
   const group = new THREE.Group();
   group.name = '厦门城市与滨海地标';
   const darkness = { value: 0 }, minute = { value: 0 };
@@ -86,7 +87,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const lamps = new LampBatch(),
     obstacles = new ObstacleIndex();
   const [cityBase, roofAtlas, streets, trees, coastalCover, bankTrees, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail, relief] = await assets;
-  stage('assetsReady');
+  await stage('assetsReady');
   inscriptionMask.anisotropy = 4;
   graniteDetail.wrapS = graniteDetail.wrapT = THREE.RepeatWrapping;
   graniteDetail.anisotropy = 4;
@@ -116,7 +117,13 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const frame = buildAirport(group, geo, runway, material, lamps, obstacles);
   buildGaoqiRoad(group, geo, material, lamps, obstacles);
   const signs = [], cliffPlantings = [];
-  const roads = buildLandmarks(group, geo, material, lamps, obstacles, signs, broadcastMaterial, cliffPlantings);
+  const batches = landmarkBatches(group, geo, material, lamps, obstacles, signs, broadcastMaterial, cliffPlantings);
+  let step = batches.next();
+  while (!step.done) {
+    if (onLandmarks) await onLandmarks(step.value);
+    step = batches.next();
+  }
+  const roads = step.value;
   buildJinyuanStreet(group,geo,material,obstacles,signs,cliffPlantings);
   buildSiliGround(group,geo,material,obstacles,signs,cliffPlantings);
   const lightSigns = addOldTownSigns(group, signs, signAtlas);
@@ -134,7 +141,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const { provider:streetProvider, blocks:roadVegetationBlocked } = await createStreetProvider(context,streets);
   stage('streets');
   const cityProvider=await createCityProvider(context,cityBase);
-  stage('skyline');
+  await stage('skyline');
   const expoProvider = createExpoProvider(context);
   const xianganApproach = createXianganApproachProvider(context);
   const streaming=createSpatialStream(group,[streetProvider,cityProvider,expoProvider,xianganApproach],{mobile});

@@ -242,6 +242,87 @@ h1 {
 .jet-entry svg { width: 1.16em; height: 1.16em; }
 .airliner .pilot-help { display: none; }
 .map-routes { margin-bottom: 13px; }
+#lobby:not(.is-loading) .flight-loading,
+#lobby.is-loading :is(.flight-title, .icon-row, #lobby-chart) {
+  display: none;
+}
+#lobby.is-loading .cover-shade {
+  background: linear-gradient(to top, #071f29ee, #0c262daa 21%, transparent 53%);
+}
+.flight-loading {
+  position: absolute;
+  bottom: max(9vh, env(safe-area-inset-bottom) + 24px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(32rem, 82vw);
+  color: var(--cream);
+  text-shadow: 0 2px 9px #051b24;
+}
+.load-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+#load-title {
+  font: 500 clamp(1.3rem, 5.3vw, 2rem)/1.35 var(--serif);
+  letter-spacing: .07em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#load-percent {
+  font: 500 clamp(1.35rem, 5.6vw, 2rem)/1 var(--sans);
+  font-variant-numeric: tabular-nums;
+  color: #ffdfa1;
+}
+#load-track {
+  height: 5px;
+  margin: 1.4rem 0 1.15rem;
+  border-radius: 5px;
+  background: #fff5de47;
+}
+.load-fill {
+  position: relative;
+  height: 100%;
+  width: var(--progress, 0%);
+  color: #ffda94;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #e7a960, currentColor);
+  box-shadow: 0 0 12px #ffbf6355;
+  transition: width .18s ease-out;
+}
+.load-fill svg {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  width: 1.9rem;
+  transform: translate(50%, -50%);
+  filter: drop-shadow(0 1px 3px #0d2b35);
+}
+#load-track[aria-valuenow="100"] .load-fill {
+  transition: none;
+}
+#reload-lobby {
+  display: inline-block;
+  padding: .6rem 0;
+  color: #ffdfa1;
+}
+#load-phase {
+  font-size: clamp(.94rem, 2vw, 1rem);
+  letter-spacing: .06em;
+  color: #f7f5ec;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #load-track:not([aria-valuenow]) .load-fill svg {
+    animation: load-pulse 1s ease-in-out infinite alternate;
+  }
+  @keyframes load-pulse { to { opacity: .4; } }
+}
+@media (max-height: 480px) {
+  .flight-loading { bottom: max(5vh, env(safe-area-inset-bottom) + 10px); }
+  #load-title, #load-percent { font-size: 1.25rem; }
+  #load-track { margin: 1rem 0 .85rem; }
+}
 .load-status {
   position: absolute;
   top: calc(100% + 12px);
@@ -251,6 +332,9 @@ h1 {
   max-width: 90vw;
 }
 .load-status.error {
+  position: static;
+  margin-top: .55rem;
+  width: fit-content;
   color: #ffe0aa;
   background: #263738ed;
   padding: 8px 12px;

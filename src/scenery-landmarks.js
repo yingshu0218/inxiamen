@@ -222,11 +222,21 @@ const streamed = new Set([buildIslandRenewal, buildCommercialSites, buildIslandS
   buildNanputuo, buildXiagangCourts, buildShapoweiBank, buildShapoweiArtWest, buildSucculents, buildBinbeiSkyline, buildLinhai, buildYunhai,
   buildHuliCreativeDistrict, buildXianganExpo, buildJimeiCivicSquare, buildGardenExpoGround, buildNanhuDistrict, buildTalentCenter, buildLujiangBusiness]);
 
-export function buildLandmarks(parent, geo, material, lamps, obstacles, signs, broadcastMaterial = material, plantings) {
+// Offline exporters need the same meshes synchronously. The interactive
+// loader can give the browser a chance to paint between completed sites.
+export function buildLandmarks(...args) {
+  const batches = landmarkBatches(...args);
+  let step = batches.next();
+  while (!step.done) step = batches.next();
+  return step.value;
+}
+
+export function* landmarkBatches(parent, geo, material, lamps, obstacles, signs, broadcastMaterial = material, plantings) {
   buildFreeTrade(parent,geo,material,obstacles);
   registerSports(parent,geo,material,obstacles);
   registerCityGardens(parent,geo,material,plantings,signs);
   const traffic = [];
+  let completed = 0;
   for (const [name, build] of sites) {
     const batch = new MeshBatch();
     const siteMaterial = build === buildBroadcast ? broadcastMaterial : material;
@@ -251,6 +261,7 @@ export function buildLandmarks(parent, geo, material, lamps, obstacles, signs, b
     if (batch.landmarkRegister) mergeLandmarkSilhouette(parent, name, firstPart);
     const mesh = batch.finish(parent, siteMaterial, ground ? name + ' · 桥体及设施' : name);
     if (mesh) mesh.castShadow = mesh.receiveShadow = true;
+    yield ++completed / sites.length;
   }
   for (const inscription of northInscriptions) {
     const batch = new MeshBatch();

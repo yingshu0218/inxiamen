@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {build, preview} from 'vite';
 
-const core = ['full-descent','air-observers','page-renderer','budget','celestial-clock',
+const core = ['full-descent','air-observers','page-renderer','launch-progress','budget','celestial-clock',
   'city-blocks','island-road-network','huandao'];
 const http = ['city-block-abort','city-block-http','city-provider-http'];
 const regression = [...core,'island-crossings','air-traffic','air-traffic-clearance','airport-flight-motion',

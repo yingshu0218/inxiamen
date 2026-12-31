@@ -1,4 +1,5 @@
 import { Vector3 } from 'three';
+import { createLaunchProgress, paintProgress } from './launch-progress.js';
 import { clockText, lightPresetMinute, readViewTime, setViewTime } from './view-clock.js';
 import { cameraLink, decodeCamera, encodeCamera } from './camera-link.js';
 import { unproject, stations, tourStops, islandViews, sunlightView, crossingViews, airportViews, venueViews, nearbyStation, lightFlightPlace } from './route.js';
@@ -430,7 +431,29 @@ function clearInput() {
   stick.firstElementChild.style.transform = '';
   game?.rig.clearPointers();
 }
-async function ensureGame() {
+const loadTrack = byId('load-track'), loadPhase = byId('load-phase');
+let activeProgress;
+function startLoading(title, airliner) {
+  const progress = createLaunchProgress({ warm: !!game, airliner }, (percent, phase) => {
+    // Failed attempts can still have parallel requests finishing during a retry.
+    if (activeProgress !== progress) return;
+    loadTrack.setAttribute('aria-valuenow', percent);
+    loadTrack.style.setProperty('--progress', percent + '%');
+    byId('load-percent').textContent = percent + '%';
+    if (loadPhase.textContent !== phase) loadPhase.textContent = phase;
+  });
+  activeProgress = progress;
+  byId('load-title').textContent = title;
+  status.classList.remove('error');
+  status.textContent = '';
+  closePanel();
+  hud.hidden = byId('show-hud').hidden = true;
+  lobby.classList.add('is-loading');
+  lobby.hidden = false;
+  progress('lobby');
+  return progress;
+}
+async function ensureGame(progress) {
   if (game) return game;
   if (!loadingGame)
     loadingGame = import('./game.js')
@@ -448,9 +471,7 @@ async function ensureGame() {
               ' 公里。';
             openPanel('arrived');
           },
-          (message) => {
-            if (starting) status.textContent = message;
-          }
+          progress
         )
       )
       .then((value) => {
@@ -528,11 +549,13 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     for (const gesture of ['pointerup', 'keydown'])
       window.addEventListener(gesture, enableAudio, { signal: pending.signal });
   }
-  status.classList.remove('error');
-  status.textContent = helicopter ? '正在准备直升机低空巡游…' : independent ? '正在准备自由摄影…' : '正在准备飞行…';
+  const title = panoramic ? '厦门岛全景环绕' : helicopter ? '直升机低飞' :
+    independent ? cameraPoint?.station?.name || '自由飞行' :
+    station.airliner ? '波音 787 · ' + station.name : id === 'airport' ? '从高崎起飞' : station.name;
+  const progress = startLoading(title, station.airliner);
   for (const button of lobby.querySelectorAll('.depart-actions button')) button.disabled = true;
   try {
-    const sim = await ensureGame();
+    const sim = await ensureGame(progress);
     if (celestialEvent) {
       cameraPoint = celestialView(astronomyDay(), celestialEvent, sim.geo);
       if (!cameraPoint) {
@@ -550,11 +573,17 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     const departure = trafficDemo ? stations.find(stop => stop.id === 'wuyuan') :
       station.distance === undefined ? stations[0] : station;
     const light = lightPreset ?? (!inFlight ? station.entryLight : undefined);
+    if (independent) {
+      progress('camera');
+      await paintProgress();
+    }
     if (helicopter) sim.launchFree({helicopter:true}, lightPreset ?? '1615');
     else if (independent) sim.launchFree(cameraPoint ?? { station }, light, panoramic ? {
       seconds: Object.hasOwn(panoramaViews, panoramaView) ? panoramaViews[panoramaView] : 0, play: !still,
     } : undefined);
-    else await sim.launch(departure, restart || !inFlight, light, airline, { trafficDemo, initialView:station.view ? station : null });
+    else await sim.launch(departure, restart || !inFlight, light, airline, { trafficDemo, initialView:station.view ? station : null, progress });
+    progress('ready');
+    await paintProgress();
     const url = new URL(location.href);
     flightURL = null;
     lastPose = undefined;
@@ -623,6 +652,8 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
       ? '当前浏览器未能启用 WebGL 2，请打开硬件加速后重试。'
       : '场景加载未完成，请点起飞重试。';
   } finally {
+    activeProgress = null;
+    lobby.classList.remove('is-loading');
     starting = false;
     airlineSelect.disabled = routeSelect.disabled = false;
     for (const button of lobby.querySelectorAll('.depart-actions button')) button.disabled = false;
@@ -836,7 +867,7 @@ sheet.addEventListener('close', () => {
   if (sheet.open) return;
   activePanel = '';
   clearInput();
-  if (inFlight) {
+  if (inFlight && !starting) {
     game.setMapOpen(false);
     syncPause();
   }
@@ -1148,7 +1179,7 @@ const shortcuts = new Set([
 document.addEventListener('keydown', (event) => {
   const exploring = !!game?.rig.free.active;
   if (
-    !inFlight ||
+    !inFlight || starting ||
     sheet.open ||
     (!shortcuts.has(event.code) && !movementKeys.has(event.code) && !(exploring && exploreKeys.has(event.code))) ||
     event.metaKey ||
@@ -1245,6 +1276,7 @@ byId('touch-brake').addEventListener('lostpointercapture', (event) => {
 });
 let restoring = false;
 async function openDeepLink(entry) {
+  let requestedLaunch = true;
   const tour = entry.get('tour') === 'brt' ? 'brt-wenzao' : entry.get('tour');
   const requestedMap = entry.get('map');
   const event = entry.get('sky');
@@ -1268,6 +1300,8 @@ async function openDeepLink(entry) {
   } else if (tour === 'night') await launch('bridge', 'night', { deferAudio: true });
   else if (tour === 'panorama' || tour === 'helicopter' || tour === 'free' || (tour && allStops.some(station => station.id === tour)))
     await launch(tour, readViewTime(entry), { deferAudio: true, panoramaView: entry.get('view'), still: entry.get('still') === '1' });
+  else requestedLaunch = false;
+  if (requestedLaunch && !inFlight) return;
   if (requestedMap === 'city' || requestedMap === 'route') openPanel(requestedMap === 'city' ? 'city' : 'map');
 }
 async function restoreNavigation() {
@@ -1302,4 +1336,5 @@ async function restoreNavigation() {
   finally { restoring = false; }
 }
 window.addEventListener('popstate', restoreNavigation);
+lobby.classList.remove('is-loading');
 openDeepLink(entry);

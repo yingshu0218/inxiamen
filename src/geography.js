@@ -1,4 +1,5 @@
 import { bayTracks } from './coast/bay-tracks.js';
+import { loadBatch } from './launch-progress.js';
 import { shadeStreetLevel } from './city-relief.js';
 import { islandShadeGLSL } from './island-shade.js';
 import { hillField, hillDefaults, hillVertex } from './hill-light.js';
@@ -91,7 +92,7 @@ export function reliefCoverage(grid) {
   };
 }
 
-export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
+export async function loadGeography(renderer, runway, {packed=false,bake,onProgress}={}) {
   const textureLoader = new THREE.TextureLoader();
   const boundsRequest = resource('manifest.json', 'json');
   const [
@@ -104,7 +105,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     coastSource, terrainMasks,
     nightMap,
     islandGround, relief, reliefBuffer, ridgeBuffer, waterRecords, urbanSurface, districtGround, parcels, bridgeCourtGround, coastalLots,
-  ] = await Promise.all([
+  ] = await loadBatch([
     boundsRequest,
     boundsRequest.then((m) => resource(m.gulangyuDetail.file, 'arrayBuffer')),
     resource('terrain.bin', 'arrayBuffer'),
@@ -128,7 +129,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake}={}) {
     textureLoader.loadAsync('/geo/island-parcels.webp'),
     textureLoader.loadAsync('/scenery/bridge-court-ground.webp'),
     textureLoader.loadAsync('/geo/coast-lots-v2.webp'),
-  ]);
+  ], onProgress);
   const { xmin, xmax, zmin, zmax, width, height } = bounds;
   const samples = new Int16Array(terrainBuffer),
     cover = new Uint8Array(coverBuffer);

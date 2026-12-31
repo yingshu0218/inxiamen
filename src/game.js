@@ -1,4 +1,5 @@
 import {pageRenderer} from './page-renderer.js';
+import { loadBatch, paintProgress } from './launch-progress.js';
 import {regionalTerrain} from './regional-terrain.js';
 import {releaseBindings} from './render-memory.js';
 import * as THREE from 'three';
@@ -32,7 +33,12 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     if(sequence===1)Object.assign(stages,startup);
   }
   const context={lost:false,losses:0,restores:0,released:0};
-  const stage = name => { stages[name] = performance.now(); };
+  const stage = name => {
+    stages[name] = performance.now();
+    if (stages !== startup) return;
+    loading(name);
+    if (name === 'assetsReady' || name === 'skyline') return paintProgress();
+  };
   stage('module');
   const renderer = new THREE.WebGLRenderer({
     antialias: true,
@@ -62,18 +68,20 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   canvas.setAttribute('aria-label', '可拖动视角的厦门三维飞行场景');
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(55, 1, 0.55, 82000);
-  loading('正在加载厦门地形…');
   let geo, scenery, atmosphere, aircraft, flight;
   try {
     stage('renderer');
     // Overlap skyline decompression and district textures with terrain work.
-    const assets=prepareScenery(undefined,renderer.capabilities.maxTextureSize,mobile), skyAssets=prepareAtmosphere(scene,renderer);
+    const assets = prepareScenery(undefined, renderer.capabilities.maxTextureSize, mobile,
+      fraction => loading('cityFiles', fraction));
+    const skyAssets = prepareAtmosphere(scene,renderer);
     skyAssets.catch(()=>{});
     assets.catch(()=>{}); // createScenery awaits the same promise and reports the error.
-    geo = await loadGeography(renderer, runway,{packed:true});
+    geo = await loadGeography(renderer, runway, {
+      packed: true, onProgress: fraction => loading('terrainFiles', fraction),
+    });
     stage('terrain');
     scene.add(geo.group);
-    loading('正在准备地标、飞机与天空…');
     atmosphere=await createAtmosphere(scene,geo,renderer,skyAssets);
     stage('sky');
     function prepareMaterials(city,glass,facade){
@@ -89,7 +97,15 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       renderer.getContext().flush();
       stage('linkQueued');
     }
-    scenery=await createScenery({scene,geo,runway,mobile,assets,stage,prepareMaterials,
+    let lastPaint = performance.now();
+    function onLandmarks(fraction) {
+      // Report completed sites, not elapsed time. Only throttle the repaints.
+      loading('sites', fraction);
+      if (performance.now() - lastPaint < 120 && fraction < 1) return;
+      lastPaint = performance.now();
+      return paintProgress();
+    }
+    scenery=await createScenery({scene,geo,runway,mobile,assets,stage,prepareMaterials,onLandmarks,
       maxTextureSize:renderer.capabilities.maxTextureSize});
     stage('world');
     scenery.bindFacadeSky(atmosphere.facadeSky);
@@ -129,16 +145,17 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   const rig = new FlightCamera(camera, aircraft, geo, canvas, scenery.obstacleHeight),
     input = { roll: 0, pitch: 0, throttle: 0, brake: false };
   let touring, arrival;
-  async function selectAircraft(airliner, airline) {
+  async function selectAircraft(airliner, airline, progress) {
+    if (airliner) progress('approach');
     if (airliner && !arrival) {
-      loading('正在准备波音 787 与进场区域地形…');
-      const [plane]=await Promise.all([
+      const [plane]=await loadBatch([
         import('./dreamliner.js').then(({createDreamliner})=>createDreamliner(airline)),outer.ensure(),
-      ]);
+      ], fraction => progress('approachFiles', fraction));
       atmosphere.shadeSurfaces(plane.group);
       arrival={plane,flight:new AirlinerArrival(plane.groundClearance),airline};
     } else if(airliner){
       await outer.ensure();
+      progress('approachFiles');
     } else if (!airliner && !touring) {
       const plane = createAircraft();
       atmosphere.shadeSurfaces(plane.group);
@@ -571,14 +588,16 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     stage('submitted');
     renderer.setAnimationLoop(frame);
   }
-  async function launch(station, fresh = true, lightPreset, airline = 'xiamenair', { trafficDemo = false, initialView = null } = {}) {
+  async function launch(station, fresh = true, lightPreset, airline = 'xiamenair', { trafficDemo = false, initialView = null, progress = () => {} } = {}) {
     beginEntry();
     returnToFlight();
     rig.free.leave();
     watchMode = watchId = watched = null;
     mapOpen = false;
     orbiting = overviewWeather = false;
-    await selectAircraft(station.airliner, airline);
+    await selectAircraft(station.airliner, airline, progress);
+    progress('camera');
+    await paintProgress();
     setWeather(chosenWeather);
     if (fresh) {
       rig.free.rate = 1;

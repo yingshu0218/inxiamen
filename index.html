@@ -19,7 +19,7 @@
   <body>
     <main id="game" aria-label="鹭岛飞行">
       <div id="world"></div>
-      <section id="lobby" aria-label="起飞大厅">
+      <section id="lobby" class="is-loading" aria-label="起飞大厅">
         <picture>
           <source media="(max-aspect-ratio: 4/5)" srcset="/art/xiamen-portrait.webp" />
           <img class="cover-art" src="/art/xiamen-sunset.webp" alt="" fetchpriority="high" />
@@ -42,6 +42,22 @@
             </button>
           </nav>
         </header>
+        <div class="flight-loading">
+          <div class="load-heading">
+            <h2 id="load-title">鹭岛飞行</h2>
+            <span id="load-percent" aria-hidden="true"></span>
+          </div>
+          <div id="load-track" role="progressbar" aria-label="加载进度" aria-describedby="load-phase"
+               aria-valuemin="0" aria-valuemax="100">
+            <div class="load-fill">
+              <svg viewBox="0 0 32 28" fill="currentColor" aria-hidden="true">
+                <path d="M31 14q-.8-2-6-2h-5L11 1H8l5 11-8 .6-3-4H.5L2 14 .5 19.4H2l3-4 8 .6-5 11h3l9-11h5q5.2 0 6-2Z"/>
+              </svg>
+            </div>
+          </div>
+          <div id="load-phase" role="status">正在打开起飞大厅</div>
+          <a id="reload-lobby" href="" hidden>重新加载</a>
+        </div>
         <div class="flight-title">
           <h1>厦门岛全景环绕</h1>
           <p>自动环绕厦门岛 <i>·</i> 可环顾和缩放</p>
@@ -405,6 +421,16 @@
         </section>
       </dialog>
     </main>
+    <script>
+      // A failed entry module cannot run the in-game retry handler.
+      window.addEventListener('load', () => {
+        const track = document.querySelector('#lobby.is-loading #load-track:not([aria-valuenow])');
+        if (!track) return;
+        track.hidden = true;
+        document.getElementById('load-phase').textContent = '起飞大厅加载失败';
+        document.getElementById('reload-lobby').hidden = false;
+      }, { once: true });
+    </script>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
