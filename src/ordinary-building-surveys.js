@@ -6,7 +6,7 @@ const documents = import.meta.glob('./ordinary-surveys/*.json', {eager:true, imp
 export function ordinaryBuildingSurvey(canPlace) {
   const placed = new Map();
   const retirements = new Map();
-  const trimmed = new Set();
+  const trimmed = new Map();
   const ids = new Set();
   const surveys = Object.values(documents);
   for (const survey of surveys) {
@@ -66,7 +66,7 @@ export function ordinaryBuildingSurvey(canPlace) {
       if (retirements.has(key)) throw new Error('普通建筑测绘重复清退 ' + key);
       if (afterRoadTrim) {
         if (keep.length) throw new Error('路边修边后仅可清退完整轮廓');
-        trimmed.add(key);
+        trimmed.set(key,requires);
       }
       retirements.set(key,keep);
     }
@@ -77,7 +77,10 @@ export function ordinaryBuildingSurvey(canPlace) {
     // courtyard cut or a lane setback. Never match the uncut parent by extent.
     retiredAfterTrim(body) {
       if (!trimmed.size || body.lot || body.surveyedVolume || body.neicuoaoRoof) return false;
-      return trimmed.has((body.base??0) + ':' + shapeKey(body.rings));
+      // A successor may deliberately reuse the exact wall left by a road
+      // setback. Retire the old body, never that named replacement.
+      const replacements = trimmed.get((body.base??0) + ':' + shapeKey(body.rings));
+      return !!replacements && !replacements.includes(body.id);
     },
     replace(body) {
       if (body.lot || body.surveyedVolume || body.neicuoaoRoof) return;

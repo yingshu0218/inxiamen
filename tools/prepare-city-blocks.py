@@ -165,6 +165,10 @@ def bake(args):
                     row={k:source_volume[k] for k in ("x","z","height","base","roofTone","use","rings","ground","roof","datum") if k in source_volume}
                     if level=="mid" and "facade" in source_volume:
                         row["facade"]=source_volume["facade"]
+                    # Tower silhouettes include a recessed terrace and lift core.
+                    # Keep those on the shared mid-distance geometry as well.
+                    if level=="mid" and source_volume.get("roof") and source_volume.get("terrace") and source_volume.get("roofCore"):
+                        row.update(terrace=source_volume["terrace"], roofCore=source_volume["roofCore"])
                     if source_volume.get("residentialFinish",{}).get("roofs"):
                         row["residentialFinish"]={"roofs":source_volume["residentialFinish"]["roofs"]}
                     if source_volume.get("lot"):

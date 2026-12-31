@@ -88,6 +88,12 @@ def audit(args):
     parking, = [key(old) for case, old, use, parts in read(ROOT / "src/island-image-reviews.json")
                 if case == 15 and use == 1 and not parts]
     parking_hits = 0
+    # The north quay was rebuilt in the landmark layer (XM-038). Check
+    # its exact retirements and their physical successors in that export.
+    quay = read(ROOT / "src/ordinary-surveys/xm-038-shapowei.json")
+    quay_retired = {key(row["rings"]) for row in quay["retire"]
+                    if not row.get("keep") and not row.get("base")}
+    quay_hits = set()
     # Three profiled towers now live in the landmark layer. Verify the exact
     # outline, OSM id and mapped height even if both ordinary exports omit it.
     towers = {key([b["ring"]]): b for b in read(ROOT / "src/island-renewal.json")
@@ -150,6 +156,15 @@ def audit(args):
         for rings in item.get("replacement", [item["rings"]]):
             outline = key(rings)
             row = new_ground.get(outline)
+            if item.get("sample") == "shapowei-north" and outline in quay_retired:
+                assert not drawn[outline] and row is None and outline not in quay_hits
+                previous = shape(rings)
+                candidates = authored_index.query(previous, predicate="intersects")
+                coverage = union_all([authored[i] for i in candidates]).intersection(previous)
+                assert coverage.area > .4 * previous.area, ("missing quay houses", outline[0][0])
+                quay_hits.add(outline)
+                group["quayReplacements"] += 1
+                continue
             required = retirements.get(outline, [])
             if required and all(surveyed.get(ident) for ident in required):
                 # Some surveys keep the outline while replacing the old attributes.
@@ -228,6 +243,7 @@ def audit(args):
         }
     assert detection["after"]["corridorOccupiedM2"] < 1, detection
     assert detection["after"]["centrelineOccupiedM"] < .1, detection
+    assert len(quay_hits) == 16
     assert parking_hits == 1
     assert tower_hits == Counter(t["id"] for t in towers.values())
     report = {"landmarkReplacements":tower_hits,"byScope":stats, "surveySuccessors":successors,"unappliedSourceRecords":misses,

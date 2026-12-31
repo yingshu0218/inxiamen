@@ -19,6 +19,8 @@ npm run dev
 
 在城市地图搜索「世茂双塔」，可从海上看两座帆冠。在「演武大桥」的机位列表可切到塔顶、裙楼或滨海街区。也可直接访问 `?tour=shimao&time=1554&weather=cumulus`、`?tour=shimao-crown`、`?tour=shimao-podium` 或 `?tour=shimao-east`。
 
+想近看岛内楼群，可在城市地图搜索「高林塔楼」「筼筜湖南岸」或「枋钟路住宅」。[六处高楼机位与逐栋记录](docs/acceptance/island-14.md)附低空视角和影像日期。
+
 点击时间打开「时间与天气」。选择「无云」可清空所有云层。「随机天气」每次抽取另一种手动天气，结果会保持到下次选择。需要随飞行时间变化时，选择「自然演变」。直达链接可加 `&weather=cloudless`、`&weather=cumulus` 或 `&weather=random`，随机结果会写回当前链接，方便分享同一机位。
 
 从地图进入「观音山南」后，可在塔埔路沿街低飞，切换积云、无云、中雨或傍晚，观察玻璃反光、树影和路面的变化。[直接查看各个机位](docs/acceptance/visual-31.md)。

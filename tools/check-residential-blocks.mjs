@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 import workplaces from '../src/island-workplaces.json' with { type: 'json' };
 import winland from '../src/winland-ifc-layout.json' with { type: 'json' };
 import huizhi from '../src/torch-huizhi-layout.json' with { type: 'json' };
+import north from '../src/ordinary-surveys/xm-043-north.json' with { type: 'json' };
 import hongwen from '../src/ordinary-surveys/xm-029-hongwen.json' with { type: 'json' };
 import haiyue from '../src/ordinary-surveys/xm-029-haiyue.json' with { type: 'json' };
 
@@ -34,11 +35,11 @@ try {
   const modified = original.filter(row => byRings.has(row.rings) && byRings.get(row.rings) !== row);
   const footprint = rings => JSON.stringify(rings);
   const addedFootprints = new Set(added.map(row => footprint(row.rings)));
-  // The later roof survey supersedes six Shangcheng and four Haiyue
-  // approximations. Require every original or its verified replacement.
+  // Six Shangcheng, four Haiyue and one offset footprint beside
+  // Fangzhong Road were replaced. Require every new tower in both runs.
   const superseded = new Set();
   const required = new Set();
-  for (const [site,count] of [[hongwen,6],[haiyue,4]]) {
+  for (const [site,count] of [[hongwen,6],[haiyue,4],[north,1]]) {
     const keys=site.retire.map(row=>footprint(row.rings)).filter(key=>addedFootprints.has(key));
     assert.equal(keys.length,count);
     for (const key of keys) superseded.add(key);

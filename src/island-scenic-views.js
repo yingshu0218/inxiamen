@@ -105,4 +105,40 @@ export const islandScenicViews = [
     x:-4517,z:3473,focusHeight:15,fov:49,portraitFovBoost:22,
     view:{x:-4638,z:3189,y:81},portraitView:{x:-4663,z:3130,y:149},
   },
+  {
+    id:'gaolin-towers', name:'高林 · 仙岳路北侧', aliases:['高林塔楼'],
+    kind:'从仙岳路上方向北看成排高楼、凹阳台和顶层机房',
+    x:4852,z:-3448,focusHeight:56,fov:49,portraitFovBoost:22,
+    view:{x:4752,z:-3133,y:166},portraitView:{x:4752,z:-3133,y:222},
+  },
+  {
+    id:'yuandang-towers', name:'筼筜湖 · 南岸塔楼', aliases:['筼筜湖南岸'],
+    kind:'从湖面看滨水住宅的层次和内院间距',
+    x:-2900,z:370,focusHeight:34,fov:52,portraitFovBoost:22,
+    view:{x:-2886,z:97,y:120},portraitView:{x:-2886,z:97,y:176},
+  },
+  {
+    id:'jiahe-towers', name:'嘉禾路 · 吕厝一带', aliases:['嘉禾路高楼'],
+    kind:'沿高楼之间的街口望向岛中部',
+    x:158,z:-1482,focusHeight:48,fov:50,portraitFovBoost:22,
+    view:{x:75,z:-1156,y:165},portraitView:{x:75,z:-1156,y:221},
+  },
+  {
+    id:'lianhua-towers', name:'莲花路口 · 沿街高层', aliases:['莲花路口'],
+    kind:'从南侧看嘉禾路两侧的住宅楼',
+    x:-628,z:-656,focusHeight:44,fov:52,portraitFovBoost:22,
+    view:{x:-757,z:-361,y:141},portraitView:{x:-757,z:-361,y:197},
+  },
+  {
+    id:'gaoqi-homes', name:'枋钟路 · 临桥住宅', aliases:['高崎临桥住宅','枋钟路住宅'],
+    kind:'朝跨海桥看高架和运动场之间的两排住宅',
+    x:2807,z:-7019,focusHeight:39,fov:52,portraitFovBoost:22,
+    view:{x:2717,z:-6794,y:130},portraitView:{x:2717,z:-6794,y:186},
+  },
+  {
+    id:'wutong-towers', name:'五通 · 住宅楼群', aliases:['五通高层'],
+    kind:'从西南方向看五通北侧楼列与长立面',
+    x:5893,z:-5012,focusHeight:39,fov:45,portraitFovBoost:22,
+    view:{x:5614,z:-4770,y:146},portraitView:{x:5614,z:-4770,y:202},
+  },
 ];

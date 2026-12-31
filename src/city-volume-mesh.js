@@ -2,6 +2,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { curvedResidence, galleryWing } from './minzu-facades.js';
 import { drawCoastalTower } from './coastal-towers.js';
 import { drawPorch } from './haicang-avenue/porch.js';
+import { drawIslandHighrise } from './island-highrises.js';
 import { drawSiliHome } from './sili-community.js';
 import { box, litSurface, prism, signedArea, inRing, ringRect, supportsHipRoof } from './scenery-mesh.js';
 import { inIslandBounds } from './gulangyu-layout.js';
@@ -170,6 +171,15 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
     }
     // Keep the measured silhouette across levels, with the lift overrun
     // inside the surveyed roof instead of an extra storey above it.
+    if(level!=='far' && !rise && b.terrace && b.roofCore && h>=50 && !holes.length) {
+      drawIslandHighrise(batch,b,bottom,base,top,level,seed);
+      if(level==='near') {
+        index.add(b.roofCore,top);
+        index.add(ring,top-2.85+.48,[b.terrace]);
+        index.add(ring,top-2.85,holes);
+      }
+      return;
+    }
     if(level==='near' && !rise && b.terrace && b.roofCore) {
       const deck=top-2.85;
       prism(batch,ring,bottom,base+3.35,'#9b9487',null,litSurface.graniteFacing);

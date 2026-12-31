@@ -39,6 +39,9 @@ function recessedFacades(batch, outline, bottom, top) {
       for(let y=bottom+floorPitch;length>=8 && y<top-.2;y+=floorPitch){
         batch.face([point(left,.20,y-.16),point(left,.20,y),point(right,.20,y),
           point(right,.20,y-.16)],'#aab1af');
+        const railTop=Math.min(top,y+.82);
+        batch.face([point(left,.27,y),point(left,.27,railTop),point(right,.27,railTop),
+          point(right,.27,y)],'#68828b');
         batch.top([point(left,.20,y),point(left,depth,y),point(right,depth,y),
           point(right,.20,y)],'#c6cac3');
       }
@@ -56,7 +59,9 @@ export function drawSiliHome(batch, home, bottom, base, index) {
   prism(batch,ring,deck-.35,deck,'#d4cfc2','#969895',0,0,0,22);
   if(home.terrace){
     prism(batch,ring,deck,deck+.65,'#c9c5b9','#d6d3c8',0,0,0,22,[home.terrace]);
-    prism(batch,home.roofCore,deck,top,'#b7b6ac','#d4d0c3',0,0,0,22);
+    prism(batch,home.roofCore,deck,top-.76,'#b7b6ac',null);
+    prism(batch,home.roofCore,top-.76,top-.23,'#697878',null);
+    prism(batch,home.roofCore,top-.23,top,'#dedbcf','#d4d0c3',0,0,0,22);
     index.add(home.roofCore,top);
     index.add(ring,deck+.65,[home.terrace]);
   }
