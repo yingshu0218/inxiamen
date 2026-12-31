@@ -1,4 +1,5 @@
 import {shadeLoadingHomes} from '../residential/roof-shader.js';
+import {trackTransfer} from '../launch-progress.js';
 import {setSkylineRanges} from './skyline-ranges.js';
 import {BufferAttribute,BufferGeometry,Group,Mesh,MeshStandardMaterial,Sphere,Vector3} from 'three';
 import {readCityBlock} from '../city-blocks.js';
@@ -11,14 +12,15 @@ import {readVolume} from './volume-packet.js';
 import {packedHeights} from './packed-heights.js';
 import packet from './skyline.json' with {type:'json'};
 const noCollision={add(){}};
-export async function readCityBase() {
+export async function readCityBase(onProgress) {
   const response=await fetch('/geo/city-stream/manifest.json',{cache:'no-store'});
   if(!response.ok)throw Error('城市远景目录读取失败');
   const manifest=await response.json();
   if (manifest.url!==packet.source) throw Error('请运行 node tools/pack-skyline.mjs 更新天际线');
   const file=await fetch(packet.url);
   if(!file.ok)throw Error('城市远景轮廓读取失败');
-  let bytes=new Uint8Array(await file.arrayBuffer());
+  let bytes=new Uint8Array(await trackTransfer(file,onProgress).arrayBuffer());
+  onProgress?.(1);
   if(bytes[0]===31 && bytes[1]===139){
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     bytes=new Uint8Array(await new Response(stream).arrayBuffer());

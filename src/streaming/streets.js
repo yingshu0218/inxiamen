@@ -1,4 +1,5 @@
 import {addIslandLinks} from './island-links.js';
+import {trackTransfer} from '../launch-progress.js';
 import {islandStreetFloors} from './island-street-floors.js';
 import {buildOuterStreets,outerPavement} from './outer-streets.js';
 import {addBayStreets} from './bay-streets.js';
@@ -16,13 +17,14 @@ import { buildLocalLaneJoins, isPinnedStreetRecord, pinnedStreetRecords } from '
 const path = '/geo/street-stream/';
 const pavingFile='lanes-7b3d5707cdf2.gz';
 const text = new TextDecoder();
-async function packet(file, signal) {
+async function packet(file, signal, onProgress) {
   signal?.throwIfAborted();
   const response = await fetch(path + file, {signal});
   signal?.throwIfAborted();
   if (!response.ok) throw new Error('道路分块读取失败 ' + file);
   // Static hosts may serve .gz with Content-Encoding or as opaque bytes.
-  let data = new Uint8Array(await response.arrayBuffer());
+  let data = new Uint8Array(await trackTransfer(response,onProgress).arrayBuffer());
+  onProgress?.(1);
   signal?.throwIfAborted();
   if (data[0]===31 && data[1]===139) {
     const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
@@ -32,16 +34,17 @@ async function packet(file, signal) {
   return data;
 }
 
-export async function readStreetManifest(bake) {
+export async function readStreetManifest(bake, onProgress) {
   const res = await fetch(path + 'manifest.json', {cache:'no-store'});
   if(!res.ok) throw new Error('道路目录读取失败');
   const manifest=await res.json();
   if(manifest.version!==1)throw new Error('道路目录版本不兼容');
   if(!bake && base.core===manifest.core && base.mask===manifest.mask){
-    const [bytes,mask,bay,paving]=await Promise.all([packet(base.file),packet(manifest.mask),packet(bayRoad.file),packet(pavingFile)]);
+    const [bytes,mask,bay,paving]=await Promise.all([packet(base.file,undefined,onProgress),packet(manifest.mask),packet(bayRoad.file),packet(pavingFile)]);
     return {manifest,bytes,mask,bay,paving};
   }
   const [records, mask] = await Promise.all([packet(manifest.core), packet(manifest.mask)]);
+  onProgress?.(1);
   return {manifest,bake, core:JSON.parse(text.decode(records)), mask};
 }
 

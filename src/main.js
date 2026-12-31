@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { createLaunchProgress, paintProgress } from './launch-progress.js';
+import { createLaunchProgress, estimateDraw, paintProgress } from './launch-progress.js';
 import { clockText, lightPresetMinute, readViewTime, setViewTime } from './view-clock.js';
 import { cameraLink, decodeCamera, encodeCamera } from './camera-link.js';
 import { unproject, stations, tourStops, islandViews, sunlightView, crossingViews, airportViews, venueViews, nearbyStation, lightFlightPlace } from './route.js';
@@ -431,16 +431,26 @@ function clearInput() {
   stick.firstElementChild.style.transform = '';
   game?.rig.clearPointers();
 }
-const loadTrack = byId('load-track'), loadPhase = byId('load-phase');
-let activeProgress;
+const loadTrack = byId('load-track'), loadPhase = byId('load-phase'), estimate = byId('load-estimate');
+let activeProgress, cancelEstimate;
+function clearEstimate() {
+  cancelEstimate?.();
+  cancelEstimate = undefined;
+  estimate.hidden = true;
+}
 function startLoading(title, airliner) {
-  const progress = createLaunchProgress({ warm: !!game, airliner }, (percent, phase) => {
+  const progress = createLaunchProgress({ warm: !!game, airliner }, (percent, phase, limit) => {
     // Failed attempts can still have parallel requests finishing during a retry.
     if (activeProgress !== progress) return;
+    clearEstimate();
     loadTrack.setAttribute('aria-valuenow', percent);
     loadTrack.style.setProperty('--progress', percent + '%');
     byId('load-percent').textContent = percent + '%';
     if (loadPhase.textContent !== phase) loadPhase.textContent = phase;
+    if (limit > percent) {
+      cancelEstimate = estimateDraw(loadTrack.firstElementChild, estimate.firstElementChild, percent, limit);
+      estimate.hidden = !cancelEstimate;
+    }
   });
   activeProgress = progress;
   byId('load-title').textContent = title;
@@ -577,10 +587,10 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
       progress('camera');
       await paintProgress();
     }
-    if (helicopter) sim.launchFree({helicopter:true}, lightPreset ?? '1615');
-    else if (independent) sim.launchFree(cameraPoint ?? { station }, light, panoramic ? {
+    if (helicopter) await sim.launchFree({helicopter:true}, lightPreset ?? '1615', undefined, progress);
+    else if (independent) await sim.launchFree(cameraPoint ?? { station }, light, panoramic ? {
       seconds: Object.hasOwn(panoramaViews, panoramaView) ? panoramaViews[panoramaView] : 0, play: !still,
-    } : undefined);
+    } : undefined, progress);
     else await sim.launch(departure, restart || !inFlight, light, airline, { trafficDemo, initialView:station.view ? station : null, progress });
     progress('ready');
     await paintProgress();
@@ -653,6 +663,7 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
       : '场景加载未完成，请点起飞重试。';
   } finally {
     activeProgress = null;
+    clearEstimate();
     lobby.classList.remove('is-loading');
     starting = false;
     airlineSelect.disabled = routeSelect.disabled = false;

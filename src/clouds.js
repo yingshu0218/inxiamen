@@ -384,8 +384,9 @@ async function cloudNoise() {
   return { shape, banks, weather };
 }
 
-export async function createClouds(scene, renderer) {
+export async function createClouds(scene, renderer, signal) {
   const { shape, banks, weather } = await cloudNoise();
+  signal?.throwIfAborted();
   const compact = matchMedia('(pointer:coarse)').matches || navigator.hardwareConcurrency <= 4;
   const field = {
     airWeather: { value: weather },

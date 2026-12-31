@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { loadBatch } from './launch-progress.js';
+import { readResidentTrees } from './streaming/launch-base.js';
 import { cityRelief } from './city-relief.js';
 import { buildBayYards } from './coast/bay-yards.js';
 import { approachCityDarkness, updateStreetClimate } from './city-night-lighting.js';
@@ -59,16 +60,27 @@ async function readGroves(...paths) {
   return stems;
 }
 
-export function prepareScenery(bakeStreets, maxTextureSize, mobile=false, onProgress) {
-  const base=readCityBase();
+async function readTrees(optimized) {
+  if (optimized) {
+    const cells = await readResidentTrees().catch(() => null);
+    if (cells) return {cells};
+  }
+  const [packed, banks] = await Promise.all([
+    readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin',
+      '/geo/understorey-f11066b92fc1.bin','/geo/ridge-gardens.bin'),
+    readGroves('/geo/lake-canopies.bin','/geo/bay-canopies.bin'),
+  ]);
+  return {packed, banks};
+}
+
+export function prepareScenery(bakeStreets, maxTextureSize, mobile=false, onProgress, launch) {
+  const base=readCityBase(launch?.city);
   return loadBatch([
     base,
     readRoofRelief(maxTextureSize),
-    readStreetManifest(bakeStreets),
-    readGroves('/scenery/canopies.bin','/geo/hill-canopies-d8347b039aa8.bin',
-      '/geo/understorey-f11066b92fc1.bin','/geo/ridge-gardens.bin'),
+    readStreetManifest(bakeStreets, launch?.roads),
+    readTrees(launch?.optimized),
     readBinary('/scenery/gulangyu-cover.bin'),
-    readGroves('/geo/lake-canopies.bin','/geo/bay-canopies.bin'),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/island-shade.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/old-town-signs.webp'),
@@ -86,7 +98,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const climate={value:new THREE.Vector4(1,1,1,0)};
   const lamps = new LampBatch(),
     obstacles = new ObstacleIndex();
-  const [cityBase, roofAtlas, streets, trees, coastalCover, bankTrees, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail, relief] = await assets;
+  const [cityBase, roofAtlas, streets, trees, coastalCover, atlas, occlusion, signAtlas, reflection, inscriptionMask, graniteDetail, relief] = await assets;
   await stage('assetsReady');
   inscriptionMask.anisotropy = 4;
   graniteDetail.wrapS = graniteDetail.wrapT = THREE.RepeatWrapping;
@@ -113,7 +125,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
       mat.aoMapIntensity = 0.79;
       mat.needsUpdate = true;
     });
-  prepareMaterials?.(material,broadcastMaterial,facade);
+  prepareMaterials?.(material,broadcastMaterial,facade,occlusion,roofRelief?.texture);
   const frame = buildAirport(group, geo, runway, material, lamps, obstacles);
   buildGaoqiRoad(group, geo, material, lamps, obstacles);
   const signs = [], cliffPlantings = [];
@@ -130,6 +142,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const railwaySigns = addRailwaySigns(group);
   const districtSigns = addDistrictSigns(group, signs);
   const venueSigns = addVenueSigns(group, signs, maxTextureSize);
+  await stage('blocks');
   const brtSigns = buildBrtScenery(group, geo, material, lamps, obstacles);
   buildHuandao(group, geo, material, lamps, obstacles);
   buildBayYards(group, geo, material, obstacles);
@@ -137,7 +150,7 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const bridgeFootprint = bridgeCorridors(roads.filter((road) => road.carOffsets)
     .flatMap((road) => road.metro ? [road, road.metro, road.northernDeck] : [road]));
   const context = {group,geo,frame,material,roofRelief,obstacles,bridgeFootprint,lamps,roads,darkness,climate};
-  stage('landmarks');
+  await stage('landmarks');
   const { provider:streetProvider, blocks:roadVegetationBlocked } = await createStreetProvider(context,streets);
   stage('streets');
   const cityProvider=await createCityProvider(context,cityBase);
@@ -152,11 +165,11 @@ export async function createScenery({ scene, geo, runway, mobile = false, maxTex
   const rockGap=buildOutcrops(group,geo,material,obstacles);
   const vegetationBlocked=(x,z,padding)=>roadVegetationBlocked(x,z,padding) ||
     approachVegetationBlocked(x,z,padding) || portTreeGap(geo,x,z,padding) || rockGap(x,z);
-  context.groveMaterial = addGroves(group, geo, trees, islandCover, bankTrees, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked, relief);
+  context.groveMaterial = addGroves(group, geo, trees, islandCover, atlas, darkness, frame, obstacles, cliffPlantings, vegetationBlocked, relief);
   context.vegetationBlocked = vegetationBlocked;
   if(bakeCourts)await bakeCourts(context,cityProvider.tiles);
   vegetate(group, geo, frame, obstacles, material, vegetationBlocked);
-  stage('vegetation');
+  await stage('vegetation');
   const moveTraffic = maritime(group, geo, material, roads.filter(r => !commuteRoadNames.has(r.name) && !['湖滨北路双向车流', '湖东桥双向车流'].includes(r.name)), darkness);
   const roadTraffic = createRoadTraffic(group, geo, material, darkness);
   const commuteTraffic = createCommuteTraffic(group, geo, roads, material);

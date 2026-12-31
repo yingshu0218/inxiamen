@@ -34,8 +34,8 @@ npm test
 
 | 场景 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 开发自查 | `npm test` | 8 项，含 787 全程、航班观察、页面资源释放、渲染预算、天文时钟、建筑分块、本岛路网和环岛路 |
-| 提交前 | `npm run test:regression` | 34 个检查和道路审计。含核心组、[双塔造型与避障](twins-02.md)、[直升机航线与跟拍](helicopter-01.md)、[岛内平交口与接缝](roads-01.md)、[道路错位、重叠和断口](roads-02.md)、[客机外形与涂装](aircraft-01.md)、飞行与交通、天气和云层、场景切换、纹理、住宅轮廓、HTTP 及取消请求 |
+| 开发自查 | `npm test` | 10 项，含 787 全程、航班观察、页面资源释放、启动进度、启动资源包、渲染预算、天文时钟、建筑分块、本岛路网和环岛路 |
+| 提交前 | `npm run test:regression` | 42 个检查和道路审计。含核心组、[双塔造型与避障](twins-02.md)、[直升机航线与跟拍](helicopter-01.md)、[岛内平交口与接缝](roads-01.md)、[道路错位、重叠和断口](roads-02.md)、[客机外形与涂装](aircraft-01.md)、飞行与交通、天气和云层、场景切换、纹理、住宅轮廓、HTTP 及取消请求 |
 | 测绘或地块变更 | `npm run test:surveys` | 高崎进近楼体、普通楼增量、会展下穿网格和道路审计 |
 | 发布前离线回归 | `npm run test:all` | 自动发现 113 个可独立执行的检查，另加道路审计。其余 2 个辅助文件由环岛路主脚本调用，6 个专项脚本需要另备输入 |
 
@@ -76,6 +76,10 @@ node tools/audit-mainland-roads.mjs > "$work/roads.csv" 2> "$work/roads.json"
 | `check-787-cabin-mix.mjs` | 独立的 Web Audio 运行环境、匹配的输入及输出目录 |
 
 ## 发布前人工抽查
+
+加载进度可用 `/?tour=panorama&weather=clear&streamStats` 复查。在浏览器限速后观察地形、道路和远景大文件，确认数字和飞机同步，重试时上一轮的回调不会改变新进度。倒影和首帧若绘制较慢，会在“约”标记下估算进度，达到该步上限两秒后显示这一步的绘制用时。开启系统的减少动态效果后只显示实测节点。首帧提交前不能显示 100%。
+
+对照 `streamingStats().stages` 的 `firstScene - launch`、`firstReflection - firstScene` 和 `submitted - firstReflection` 分开记录场景准备、倒影和首帧提交。总时长用 `xm-controls` 与同轮 `xm-launch` 的时间差，注明是否使用软件渲染。
 
 1. `npm run build` 后运行 `npm run preview`，从打印的根地址打开 `/?streamStats`。核对大厅、地图和机型入口，检查控制台、静态资源响应与缓存。实际托管要验证 `.gz` 数据经过或未经过 HTTP 解压时都能正确读取。
 2. 从高崎起飞，按 **P** 切自动驾驶，**M** 打开地图，选筼筜湖。观察自由移动时原航班继续，按 **F** 回原机，**Esc** 暂停后返回大厅。再乘 787，用 **C** 切右侧舷窗。

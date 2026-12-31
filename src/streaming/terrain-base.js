@@ -1,13 +1,15 @@
 import {BufferAttribute,BufferGeometry,Mesh,Vector3,Sphere} from 'three';
 import packet from './terrain-base.json' with {type:'json'};
+import {trackTransfer} from '../launch-progress.js';
 
 const types={Float32Array,Int16Array,Uint16Array,Uint32Array,Uint8Array};
-export async function readTerrainBase(url=packet.url){
+export async function readTerrainBase(url=packet.url, onProgress){
   const response=await fetch(url);
   if(!response.ok)throw Error('地形网格读取失败');
-  let stream=response.body;
+  let stream=trackTransfer(response,onProgress).body;
   if(!response.headers.get('Content-Encoding'))stream=stream.pipeThrough(new DecompressionStream('gzip'));
   const buffer=await new Response(stream).arrayBuffer();
+  onProgress?.(1);
   return unpackTerrain(buffer);
 }
 

@@ -7,6 +7,7 @@ import { parcelGLSL } from './parcel-material.js';
 import { groundMaterials } from './ground-materials.js';
 import { lotSelection } from './coast/lot-sampling.js';
 import {readTerrainBase} from './streaming/terrain-base.js';
+import {readHeightFields} from './streaming/launch-base.js';
 import {packedNormal,redTexture,compactIndexed} from './render-memory.js';
 import { gradeGulangyuBays } from './gulangyu-coastal-ground.js';
 import { gradeGulangyuSports, gulangyuSportsGroundWeight } from './sports/gulangyu-ground.js';
@@ -56,7 +57,7 @@ export function readRidgeCells(grid, buffer) {
   return cells;
 }
 
-export function elevationField(bounds, samples, scale = 1, centers) {
+export function elevationField(bounds, samples, scale = 1, centers, prepareCell) {
   const { xmin, xmax, zmin, zmax, width, height } = bounds;
   const sx = (width - 1) / (xmax - xmin),
     sz = (height - 1) / (zmax - zmin);
@@ -71,6 +72,7 @@ export function elevationField(bounds, samples, scale = 1, centers) {
       a = u - col,
       b = v - row;
     // Use the same diagonal as the rendered triangles on steep slopes.
+    prepareCell?.(i, col, row);
     const opposite=samples[i+width+1];
     const y=a+b<=1
       ? samples[i]+a*(samples[i+1]-samples[i])+b*(samples[i+width]-samples[i])
@@ -92,9 +94,18 @@ export function reliefCoverage(grid) {
   };
 }
 
-export async function loadGeography(renderer, runway, {packed=false,bake,onProgress}={}) {
+export async function loadGeography(renderer, runway, {packed=false,bake,onProgress,launch}={}) {
   const textureLoader = new THREE.TextureLoader();
+  // Decode the first large map while the rest of the scene is still in
+  // transit. Avoid forcing all the high-resolution maps into RAM at once.
+  const groundImage = textureLoader.loadAsync('/geo/ground-materials.webp');
+  if (launch?.optimized) groundImage.then(map => map.image.decode?.()).catch(() => {});
   const boundsRequest = resource('manifest.json', 'json');
+  const fields = launch?.optimized && readHeightFields().catch(() => null);
+  async function field(index, name) {
+    const buffers = await fields;
+    return buffers?.[index] ?? resource(name, 'arrayBuffer');
+  }
   const [
     bounds,
     detailBuffer,
@@ -108,20 +119,23 @@ export async function loadGeography(renderer, runway, {packed=false,bake,onProgr
   ] = await loadBatch([
     boundsRequest,
     boundsRequest.then((m) => resource(m.gulangyuDetail.file, 'arrayBuffer')),
-    resource('terrain.bin', 'arrayBuffer'),
-    resource('landcover.bin', 'arrayBuffer'),
+    field(0, 'terrain.bin'),
+    field(1, 'landcover.bin'),
     resource('islands.json', 'json'),
-    textureLoader.loadAsync('/geo/ground-materials.webp'),
+    groundImage,
     textureLoader.loadAsync('/geo/bay-materials.webp'),
-    packed ? readTerrainBase().catch(error=>{
+    packed ? readTerrainBase(undefined, launch?.terrain).catch(error=>{
       console.warn('回退到原始高程网格',error);
-      return textureLoader.loadAsync('/geo/coast-distance.png');
+      return textureLoader.loadAsync('/geo/coast-distance.png').then(map => {
+        launch?.terrain?.(1);
+        return map;
+      });
     }) : textureLoader.loadAsync('/geo/coast-distance.png'),
     textureLoader.loadAsync('/scenery/terrain-masks.png'),
     textureLoader.loadAsync('/scenery/night-lights.webp'),
     textureLoader.loadAsync('/scenery/gulangyu-ground.webp'),
     resource('xiamen-relief.json','json'),
-    resource('xiamen-relief.bin','arrayBuffer'),
+    field(2, 'xiamen-relief.bin'),
     resource(ridgeFile,'arrayBuffer'),
     resource('inland-water.json','json'),
     textureLoader.loadAsync('/geo/urban-surface.webp'),
@@ -130,6 +144,7 @@ export async function loadGeography(renderer, runway, {packed=false,bake,onProgr
     textureLoader.loadAsync('/scenery/bridge-court-ground.webp'),
     textureLoader.loadAsync('/geo/coast-lots-v2.webp'),
   ], onProgress);
+  await launch?.stage?.('fields');
   const { xmin, xmax, zmin, zmax, width, height } = bounds;
   const samples = new Int16Array(terrainBuffer),
     cover = new Uint8Array(coverBuffer);
@@ -220,7 +235,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake,onProgr
   const outerRendered = elevationField(bounds, outerDisplay);
   const islandRendered = elevationField(relief, islandDisplay, 1, ridges);
   const renderedHeight = (x, z) => inXiamen(x, z) ? islandRendered(x, z) : outerRendered(x, z);
-  const refinements = refineShoreTerrain(lakes, coastDistance, renderedHeight, elevationField);
+  const refinements = refineShoreTerrain(lakes, coastDistance, renderedHeight, elevationField, !!base && !!launch?.optimized);
+  await launch?.stage?.('shores');
   const refinementAt = (x, z) => refinements.find(patch => patch.contains(x, z));
   const uncutHeightAt = (x, z) => refinementAt(x, z)?.sample(x, z) ?? baseHeightAt(x, z);
   const rawHeightAt = (x, z) => civicUnderpassRampHeight(x, z, uncutHeightAt(x, z), uncutHeightAt);
@@ -728,6 +744,9 @@ export async function loadGeography(renderer, runway, {packed=false,bake,onProgr
   for(const mat of materials)mat.defaultAttributeValues=hillDefaults;
   for(const mesh of group.children)if(mesh.name==='厦门本岛山地与平原')attachHills(mesh.geometry);
   const geography = {
+    // The renderer would otherwise upload every ground map in one draw call.
+    groundTextures: [ground, bayGround, coastTexture, islandGround, terrainMasks,
+      urbanSurface, districtGround, parcels, bridgeCourtGround, coastalLots],
     attachHills, inXiamen,
     bounds,
     islands,

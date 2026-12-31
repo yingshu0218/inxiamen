@@ -41,4 +41,6 @@ npm run dev
 
 ## 数据制作
 
+修改地形、地表覆盖、道路、海湾、远景建筑、人工树冠、植被禁种区或树木生成逻辑后，先更新对应的底图数据，再运行 `node tools/pack-launch.mjs` 和 `node tools/check-launch-base.mjs`。将 `src/streaming/launch-base.json` 和它引用的两个 `public/geo/` 压缩包一起提交。启动时会核对地形、道路、海湾和天际线的资源版本，缺包或版本不符时会读原始数据。只改种植规则和人工布点时，资源文件名可能保持不变，仍需重新生成。
+
 正常开发和构建直接使用仓库里的离线素材。数据制作脚本与依赖见 `tools/`，矢量输入、地形采样和回归夹具在 `tools/data/`。原始测绘元数据沿用各来源字段。查阅旧版机位、截图和测绘记录，请使用[历史验收与测绘索引](docs/acceptance/history.md)。

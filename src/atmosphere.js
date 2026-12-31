@@ -99,11 +99,9 @@ function splitWaterPlane(geo) {
   });
 }
 
-export function prepareAtmosphere(scene, renderer) {
-  return createClouds(scene, renderer);
-}
-export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmosphere(scene,renderer)) {
-  const clouds = await assets;
+export async function prepareAtmosphere(scene, renderer, signal) {
+  const clouds = await createClouds(scene, renderer, signal);
+  signal?.throwIfAborted();
   const fill = skyFillTexture();
   // Generate before any material binds samplers. Lazy PMREM would run a
   // nested draw inside the first terrain draw, leaving its three slots in use.
@@ -116,6 +114,12 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     } finally { generator.dispose(); }
   }
   refreshEnvironment();
+  const releaseEnvironment = () => environment?.dispose();
+  signal?.addEventListener('abort', releaseEnvironment, {once:true});
+  return { clouds, refreshEnvironment, releaseEnvironment };
+}
+export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmosphere(scene,renderer)) {
+  const { clouds, refreshEnvironment, releaseEnvironment } = await assets;
   const fog = new THREE.FogExp2(0xb9b4ab, 0.000042);
   scene.fog = fog;
   const uniforms = {
@@ -663,11 +667,18 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       sea.getRenderTarget().dispose();
       sun.shadow.dispose();
       sun.shadow.map=null;
-      environment?.dispose();
+      releaseEnvironment();
       lastMirror=-1;
       mirrorMinute=-2000;
     },
     refreshEnvironment,
+    // During entry capture the same planar reflection ahead of the main
+    // pass. Its normal camera/time guard reuses it when drawing the sea.
+    prepareReflection(camera) {
+      scene.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      sea.onBeforeRender(renderer, scene, camera);
+    },
     mirrorStats:()=>({frames:mirrorFrames,passes:mirrorPasses}),
     clouds,
     update,

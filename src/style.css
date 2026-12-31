@@ -260,7 +260,7 @@ h1 {
 }
 .load-heading {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
 }
@@ -270,12 +270,26 @@ h1 {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-#load-percent {
-  font: 500 clamp(1.35rem, 5.6vw, 2rem)/1 var(--sans);
+#load-percent, #load-estimate {
+  font: 500 clamp(1.35rem, 5.6vw, 2rem)/1.25 var(--sans);
   font-variant-numeric: tabular-nums;
   color: #ffdfa1;
 }
+#load-estimate:not([hidden]) + #load-percent { display: none; }
+#load-estimate {
+  flex: none;
+  display: grid;
+  overflow: hidden;
+  height: 1.25em;
+  text-align: right;
+  white-space: pre;
+}
+#load-estimate > span { grid-area: 1 / 1; height: 1.25em; }
+#draw-clock { display: flex; align-items: center; opacity: 0; }
+#draw-clock small { font-size: .6em; margin-right: .35em; }
+#draw-clock i { height: 100%; font-style: normal; }
 #load-track {
+  position: relative;
   height: 5px;
   margin: 1.4rem 0 1.15rem;
   border-radius: 5px;
@@ -283,24 +297,22 @@ h1 {
 }
 .load-fill {
   position: relative;
+  transform-origin: left;
   height: 100%;
   width: var(--progress, 0%);
   color: #ffda94;
   border-radius: inherit;
   background: linear-gradient(90deg, #e7a960, currentColor);
   box-shadow: 0 0 12px #ffbf6355;
-  transition: width .18s ease-out;
 }
 .load-fill svg {
   position: absolute;
+  z-index: 1;
   right: 0;
   top: 50%;
   width: 1.9rem;
   transform: translate(50%, -50%);
   filter: drop-shadow(0 1px 3px #0d2b35);
-}
-#load-track[aria-valuenow="100"] .load-fill {
-  transition: none;
 }
 #reload-lobby {
   display: inline-block;
@@ -313,6 +325,26 @@ h1 {
   color: #f7f5ec;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Keep motion on the compositor while the GPU is uploading the next
+     batch. The aircraft itself always marks the reported percentage. */
+  #load-track:not([aria-valuenow="100"])::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 20%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, #fff1bbbd, transparent);
+    animation: load-trail 1.65s linear infinite;
+  }
+  #load-track:not([hidden]):not([aria-valuenow="100"]) + #load-phase::after {
+    content: '…';
+    animation: load-pulse .9s ease-in-out infinite alternate;
+  }
+  @keyframes load-trail {
+    from { transform: translateX(0); opacity: 0; }
+    20%, 75% { opacity: 1; }
+    to { transform: translateX(400%); opacity: 0; }
+  }
   #load-track:not([aria-valuenow]) .load-fill svg {
     animation: load-pulse 1s ease-in-out infinite alternate;
   }
@@ -320,7 +352,7 @@ h1 {
 }
 @media (max-height: 480px) {
   .flight-loading { bottom: max(5vh, env(safe-area-inset-bottom) + 10px); }
-  #load-title, #load-percent { font-size: 1.25rem; }
+  #load-title, #load-percent, #load-estimate { font-size: 1.25rem; }
   #load-track { margin: 1rem 0 .85rem; }
 }
 .load-status {

@@ -79,9 +79,7 @@ function canopyShadow(leaf) {
 
 // These positions were sampled from the optical tree cover and cleared of streets and footprints.
 // Distant individual crowns use a depth-tested cutout; nearby palms and large banyans remain meshes.
-export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, darkness, frame, obstacles, plantings, roadVegetationBlocked, relief) {
-  atlas.colorSpace = THREE.SRGBColorSpace;
-  atlas.anisotropy = 4;
+function sampleGroves(geo, packed, islandCover, bankTrees, frame, obstacles, plantings, roadVegetationBlocked) {
   const tileSize = 2050,
     cells = new Map();
   function place(x,y,z,size,form,shade) {
@@ -125,6 +123,14 @@ export function addGroves(parent, geo, packed, islandCover, bankTrees, atlas, da
     place(x,h,z,lowPlanting?Math.min(4.5,size):size,form,(island ? .37 : .24) + .28*tone + .13*se);
   }
   for(const planting of plantings) place(...planting);
+  return cells;
+}
+
+export function addGroves(parent, geo, trees, islandCover, atlas, darkness, frame, obstacles, plantings, roadVegetationBlocked, relief) {
+  const cells = trees.cells ?? sampleGroves(geo, trees.packed, islandCover, trees.banks,
+    frame, obstacles, plantings, roadVegetationBlocked);
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.anisotropy = 4;
   const uniform = THREE.UniformsUtils.merge([
     THREE.UniformsLib.fog,
     { uLeaf: { value: null }, uDark: { value: 0 } },

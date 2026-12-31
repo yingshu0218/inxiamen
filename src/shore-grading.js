@@ -63,7 +63,7 @@ function lakeBank(lake, connected = []) {
   };
 }
 
-export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationField) {
+export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationField, lazy = false) {
   // The source has an unnamed lake in Zhongshan Park. Locate it by a mapped point in open water.
   const parkLake=lakes.find(lake=>inRing(-4035,1995,lake.rings[0]) && !lake.rings.slice(1).some(r=>inRing(-4035,1995,r)));
   const sites = lakes.filter(lake => lake===parkLake || lake.name==='五缘湾迷宫湿地' || gradedLakes.includes(lake.name)).map(lake => {
@@ -107,20 +107,31 @@ export function refineShoreTerrain(lakes, coastDistance, baseHeight, elevationFi
     const width = (xmax - xmin) / step + 1, height = (zmax - zmin) / step + 1;
     const grid = { xmin, zmin, xmax, zmax, width, height };
     const data = new Float32Array(width * height);
-    for (let j = 0; j < height; j++) {
-      const z = zmin + j * step;
-      for (let i = 0; i < width; i++) {
-        const x = xmin + i * step;
-        const original = baseHeight(x, z);
-        const fade = smooth(0, 45, Math.min(x - xmin, xmax - x, z - zmin, zmax - z));
-        let surface=fade > 0 ? original + fade * (grade(x, z, original) - original) : original;
-        if(x>west && x<east && z>north && z<south) surface=exhibition.grade(x,z,surface);
-        data[j * width + i] = surface;
-      }
+    function vertex(index, i, j) {
+      const x = xmin + i * step, z = zmin + j * step;
+      const original = baseHeight(x, z);
+      const fade = smooth(0, 45, Math.min(x - xmin, xmax - x, z - zmin, zmax - z));
+      let surface=fade > 0 ? original + fade * (grade(x, z, original) - original) : original;
+      if(x>west && x<east && z>north && z<south) surface=exhibition.grade(x,z,surface);
+      data[index] = surface;
+    }
+    // The packed mesh already contains the full shoreline. Only collision
+    // and placement queries need the sampling grid. Cache the same Float32
+    // corners and let elevationField use the original triangle diagonal.
+    function prepare(index, i, j) {
+      if (Number.isNaN(data[index])) vertex(index, i, j);
+      if (Number.isNaN(data[index+1])) vertex(index+1, i+1, j);
+      if (Number.isNaN(data[index+width])) vertex(index+width, i, j+1);
+      if (Number.isNaN(data[index+width+1])) vertex(index+width+1, i+1, j+1);
+    }
+    if (lazy) data.fill(NaN);
+    else {
+      for (let j = 0; j < height; j++)
+        for (let i = 0; i < width; i++) vertex(j * width + i, i, j);
     }
     return {
       grid, data, nativeCoast, name,
-      sample: elevationField(grid, data),
+      sample: elevationField(grid, data, 1, undefined, lazy ? prepare : undefined),
       contains: (x, z) => x >= xmin && x < xmax && z >= zmin && z < zmax,
     };
   });

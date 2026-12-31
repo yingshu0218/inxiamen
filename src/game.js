@@ -37,7 +37,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     stages[name] = performance.now();
     if (stages !== startup) return;
     loading(name);
-    if (name === 'assetsReady' || name === 'skyline') return paintProgress();
+    if (['fields','shores','sky','assetsReady','blocks','landmarks','skyline','vegetation'].includes(name))
+      return paintProgress();
   };
   stage('module');
   const renderer = new THREE.WebGLRenderer({
@@ -69,24 +70,46 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(55, 1, 0.55, 82000);
   let geo, scenery, atmosphere, aircraft, flight;
+  const startupController = new AbortController();
   try {
     stage('renderer');
     // Overlap skyline decompression and district textures with terrain work.
+    const launch = {
+      optimized: true, stage,
+      terrain: fraction => loading('groundBytes', fraction),
+      city: fraction => loading('buildingBytes', fraction),
+      roads: fraction => loading('roadBytes', fraction),
+    };
     const assets = prepareScenery(undefined, renderer.capabilities.maxTextureSize, mobile,
-      fraction => loading('cityFiles', fraction));
-    const skyAssets = prepareAtmosphere(scene,renderer);
-    skyAssets.catch(()=>{});
+      fraction => loading('cityFiles', fraction), launch);
     assets.catch(()=>{}); // createScenery awaits the same promise and reports the error.
-    geo = await loadGeography(renderer, runway, {
-      packed: true, onProgress: fraction => loading('terrainFiles', fraction),
-    });
+    // The sky's environment convolution needs no terrain. Keep the GPU
+    // working while the larger ground and building packets are decoded.
+    const [terrain, skyAssets] = await Promise.all([
+      loadGeography(renderer, runway, {
+        packed: true, launch, onProgress: fraction => loading('terrainFiles', fraction),
+      }),
+      prepareAtmosphere(scene,renderer,startupController.signal),
+    ]);
+    geo = terrain;
     stage('terrain');
     scene.add(geo.group);
     atmosphere=await createAtmosphere(scene,geo,renderer,skyAssets);
-    stage('sky');
-    function prepareMaterials(city,glass,facade){
+    await stage('sky');
+    let uploadedAt = performance.now();
+    for (const [i, texture] of geo.groundTextures.entries()) {
+      renderer.initTexture(texture);
+      loading('textures', (i+1) / geo.groundTextures.length);
+      if (performance.now() - uploadedAt > 40) {
+        await paintProgress();
+        uploadedAt = performance.now();
+      }
+    }
+    function prepareMaterials(city,glass,facade,occlusion,roofs){
       // Start linking the largest programs while the CPU builds landmarks.
       // No draw, shader-status query or extra render target is needed here.
+      renderer.initTexture(occlusion);
+      if (roofs) renderer.initTexture(roofs);
       Object.assign(facade,atmosphere.facadeSky);
       const surfaces=new THREE.Group();
       surfaces.add(new THREE.Mesh(undefined,city),new THREE.Mesh(undefined,glass));
@@ -111,6 +134,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     scenery.bindFacadeSky(atmosphere.facadeSky);
     atmosphere.shadeSurfaces(scene);
   } catch (error) {
+    startupController.abort();
     renderer.dispose();
     throw error;
   }
@@ -274,7 +298,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       rig.update({ ...target, altitude: Math.max(surface + 24, roof + 6) });
     } else rig.update(target);
   }
-  function render(dt, lightSeconds = performance.now() / 1000) {
+  function render(dt, lightSeconds = performance.now() / 1000, prepareOnly = false) {
     if(context.lost || context.cached)return;
     if(diagnostics){
       phases.begin();
@@ -339,6 +363,9 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     aircraftLights.finish();
     if(diagnostics)phases.mark('lights');
     if(!stages.firstScene)stage("firstScene");
+    if (!prepareOnly) submitFrame();
+  }
+  function submitFrame() {
     renderScene(scene, camera, atmosphere.state.darkness, atmosphere.state.mist, atmosphere.clouds);
     if(diagnostics){
       phases.mark('submit');
@@ -346,7 +373,29 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       renderer.info.autoReset=true;
     }
   }
-  function prepareApproachViews() {
+  async function enterView(progress) {
+    // Settle the actual eye (including preset or helicopter) before sampling
+    // the view. Keep simulation time fixed across both render passes.
+    render(0, undefined, true);
+    progress('scene');
+    await paintProgress();
+    if (context.lost) throw Error('WebGL context lost');
+    atmosphere.prepareReflection(camera);
+    stage('firstReflection');
+    progress('reflection');
+    await paintProgress();
+    if (context.lost) throw Error('WebGL context lost');
+    submitFrame();
+    running = true;
+    onFrame();
+    stage('submitted');
+    // Let the submitted view reach the screen before queuing another
+    // full city draw behind the 100% panel.
+    requestAnimationFrame(() => {
+      if (running && !context.lost && !context.cached) renderer.setAnimationLoop(frame);
+    });
+  }
+  async function prepareApproachViews(progress) {
     // Facing the city for the first time uploads the coastal terrain, buildings and rail viaducts.
     // Visit the regular camera angles during loading so key input only changes the view.
     const scissor = renderer.getScissor(new THREE.Vector4());
@@ -354,9 +403,12 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     renderer.setScissor(0, 0, 1, 1);
     renderer.setScissorTest(true);
     try {
-      for (const mode of ['rightWindow', 'leftWindow', 'chase']) {
+      const modes = ['rightWindow', 'leftWindow', 'chase'];
+      for (const [i, mode] of modes.entries()) {
         rig.setMode(mode, flight);
         render(0);
+        progress('windows', (i + 1) / modes.length);
+        await paintProgress();
       }
       approachViewsReady = true;
     } finally {
@@ -549,7 +601,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     mapOpen = value;
     syncAutonomy();
   }
-  function launchFree(point, preset, panoramaStart) {
+  function launchFree(point, preset, panoramaStart, progress = () => {}) {
     beginEntry();
     if (aircraft) scene.remove(aircraft.group);
     aircraft = flight = rig.aircraft = returnView = null;
@@ -571,7 +623,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     rig.free.leave();
     rig.free.rate = 1;
     resize();
-    running = true;
+    running = false;
     overviewWeather = panoramaStart !== undefined;
     setWeather(chosenWeather);
     if (point.helicopter) {
@@ -583,10 +635,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       orbiting = panoramaStart.play;
       orbitTime = panoramaStart.seconds;
       placePanorama(true);
-      preview();
     }
-    stage('submitted');
-    renderer.setAnimationLoop(frame);
+    return enterView(progress);
   }
   async function launch(station, fresh = true, lightPreset, airline = 'xiamenair', { trafficDemo = false, initialView = null, progress = () => {} } = {}) {
     beginEntry();
@@ -619,7 +669,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     resize();
     if (station.airliner) {
       const mode = { '787-city': 'leftWindow', '787-harbor': 'rightWindow' }[station.id] || 'chase';
-      if (!approachViewsReady && mode === 'chase' && flight.phase === 'approach') prepareApproachViews();
+      if (!approachViewsReady && mode === 'chase' && flight.phase === 'approach') await prepareApproachViews(progress);
+      else progress('windows');
       rig.setMode(mode, flight);
       if (station.id === '787-full') rig.reset(flight.heading, -1.15);
       if (['787', '787-short', '787-final'].includes(station.id)) {
@@ -656,7 +707,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     }
     Object.assign(input, { roll: 0, pitch: 0, throttle: 0, brake: false });
     arrivalShown = false;
-    running = true;
+    running = false;
     paused = false;
     cabinOnly = false;
     lastTime = 0;
@@ -664,9 +715,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     // Set up the live flight for return-to-flight, without rendering and
     // requesting a full set of tiles at its spawn point before a preset.
     if(initialView) visit({station:initialView});
-    else { render(0); onFrame(); }
-    stage('submitted');
-    renderer.setAnimationLoop(frame);
+    await enterView(progress);
   }
   return {
     renderer,
