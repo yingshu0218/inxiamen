@@ -1,5 +1,6 @@
 import {shadeLoadingHomes} from '../residential/roof-shader.js';
 import {trackTransfer} from '../launch-progress.js';
+import {decodePlanes} from './byte-planes.js';
 import {setSkylineRanges} from './skyline-ranges.js';
 import {BufferAttribute,BufferGeometry,Group,Mesh,MeshStandardMaterial,Sphere,Vector3} from 'three';
 import {readCityBlock} from '../city-blocks.js';
@@ -25,7 +26,7 @@ export async function readCityBase(onProgress) {
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     bytes=new Uint8Array(await new Response(stream).arrayBuffer());
   }
-  return {manifest,bytes};
+  return {manifest,bytes:decodePlanes(bytes)};
 }
 
 function makeSkyline(context,base) {

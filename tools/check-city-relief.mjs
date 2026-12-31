@@ -9,6 +9,7 @@ import {litSurface} from '../src/scenery-mesh.js';
 import * as terminal from '../src/coast/terminal-surfaces.js';
 import {packedHeights} from '../src/streaming/packed-heights.js';
 import catalog from '../src/streaming/skyline.json' with {type:'json'};
+import {decodePlanes} from '../src/streaming/byte-planes.js';
 import {cityRelief,rasterizeHeights,reliefExtent} from '../src/city-relief.js';
 import {apron,garden,courtFinish,packetFinish} from '../src/residential/court-finish.js';
 
@@ -35,7 +36,7 @@ for(const shapes of [[...first,...wing],[...wing,...first]]){
   }
 }
 
-const bytes=gunzipSync(readFileSync('public'+catalog.url));
+const bytes=Buffer.from(decodePlanes(gunzipSync(readFileSync('public'+catalog.url))));
 const saved=Buffer.from(bytes);
 const n=bytes.readUInt32LE(0);
 const info=JSON.parse(bytes.subarray(4,4+n));

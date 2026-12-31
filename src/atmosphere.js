@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { snapShadowTarget } from './shadow-placement.js';
 import { createShadowRefresh } from './shadow-refresh.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { captureSea, mirrorFootprint } from './mirror-detail.js';
 import { clamp, damp } from './flight.js';
 import { createClouds, cloudShadowGLSL } from './clouds.js';
 import { cloudViewGLSL } from './cloud-view.js';
@@ -460,9 +461,9 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     clearColor = new THREE.Color(),
     lastMirrorPos = new THREE.Vector3();
   const lastMirrorRotation = new THREE.Quaternion();
-  let mirrorFrames=0,mirrorPasses=0;
+  let mirrorFrames=0,mirrorPasses=0,widePasses=0;
   let lastMirror = -1,
-    mirrorMinute = -2000, mirrorAspect=0, mirrorFov=0;
+    mirrorMinute = -2000, mirrorAspect=0, mirrorFov=0, wideMirror=false;
   sea.onBeforeRender = function (r, s, c) {
     mirrorFrames++;
     const time = uniforms.skyTime.value,
@@ -479,27 +480,50 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     const travel = .15 + 65 * altitude;
     const interval=still ? 1/12+altitude*.07 : (smallScreen ? 1/15 : 1/24) + altitude*.107;
     // A changed frustum needs a new projection even at a stationary eye.
-    if (!changedTime && mirrorAspect===c.aspect && mirrorFov===c.fov && time >= lastMirror &&
+    const fov = c.isPerspectiveCamera ? c.getEffectiveFOV() : c.fov;
+    const footprint = mirrorFootprint(c, mirrorWidth, mirrorHeight, state.darkness);
+    if (!changedTime && mirrorAspect===c.aspect && mirrorFov===fov && wideMirror===!!footprint && time >= lastMirror &&
         time - lastMirror < interval && dist2 < travel*travel && rotation < .00035 + altitude*.006) return;
     mirrorPasses++;
-    mirrorAspect=c.aspect; mirrorFov=c.fov;
+    mirrorAspect=c.aspect; mirrorFov=fov; wideMirror=!!footprint;
     lastMirror = time;
     mirrorMinute = state.minute;
     lastMirrorPos.copy(c.position);
     lastMirrorRotation.copy(c.quaternion);
     const clearAlpha = r.getClearAlpha(), showRain = rain.visible, showClouds = clouds.screen.visible;
+    const showSky = sky.visible, showLakes = lakes.visible, showSea = this.visible;
+    const target = r.getRenderTarget(), xr = r.xr.enabled, autoShadow = r.shadowMap.autoUpdate;
     r.getClearColor(clearColor);
     r.setClearColor(0x000000, 0);
     sky.visible = false;
     rain.visible = false;
     clouds.screen.visible = false;
     lakes.visible = false;
-    captureMirror.call(this, r, s, c);
-    r.setClearColor(clearColor, clearAlpha);
-    sky.visible = true;
-    rain.visible = showRain;
-    clouds.screen.visible = showClouds;
-    lakes.visible = true;
+    // A pending shadow refresh belongs to the unfiltered main camera.
+    const shadowUpdate = r.shadowMap.needsUpdate;
+    if (footprint) {
+      widePasses++;
+      r.shadowMap.needsUpdate = false;
+    }
+    try {
+      captureSea(s, footprint, () => captureMirror.call(this, r, s, c));
+    } catch (error) {
+      // Reflector restores these only after a successful nested render.
+      // Invalidate the capture so retrying the same view redraws it.
+      lastMirror = -Infinity;
+      this.visible = showSea;
+      r.xr.enabled = xr;
+      r.shadowMap.autoUpdate = autoShadow;
+      r.setRenderTarget(target);
+      throw error;
+    } finally {
+      if (footprint) r.shadowMap.needsUpdate = shadowUpdate;
+      r.setClearColor(clearColor, clearAlpha);
+      sky.visible = showSky;
+      rain.visible = showRain;
+      clouds.screen.visible = showClouds;
+      lakes.visible = showLakes;
+    }
   };
   const hemi = new THREE.HemisphereLight(0xffe3c5, 0x87949b, 1.28);
   scene.add(hemi);
@@ -679,7 +703,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       camera.updateMatrixWorld();
       sea.onBeforeRender(renderer, scene, camera);
     },
-    mirrorStats:()=>({frames:mirrorFrames,passes:mirrorPasses}),
+    mirrorStats:()=>({frames:mirrorFrames,passes:mirrorPasses,widePasses}),
     clouds,
     update,
     facadeSky: {

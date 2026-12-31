@@ -5,6 +5,7 @@ import {Group} from 'three';
 import {ObstacleIndex} from '../src/scenery-mesh.js';
 import {packedHeights} from '../src/streaming/packed-heights.js';
 import {bakeSkyline} from './bake-skyline.mjs';
+import {encodeCityPacket} from './encode-city-packet.mjs';
 import assert from 'node:assert/strict';
 
 const manifest=JSON.parse(read('public/geo/city-stream/manifest.json'));
@@ -65,7 +66,7 @@ let json=JSON.stringify(header);
 json=json.padEnd((json.length+3)&~3);
 const length=Buffer.alloc(4);
 length.writeUInt32LE(json.length);
-const packed=gzipSync(Buffer.concat([length,Buffer.from(json),...buffers]),{level:6});
+const packed=gzipSync(encodeCityPacket(Buffer.concat([length,Buffer.from(json),...buffers])),{level:6});
 const hash=createHash('sha256').update(packed).digest('hex');
 const url='/geo/city-stream/skyline-'+hash.slice(0,12)+'.gz';
 write('public'+url,packed);

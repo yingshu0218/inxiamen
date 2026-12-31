@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {gzipSync} from 'node:zlib';
 import {spawn} from 'node:child_process';
-import {closeSync, mkdtempSync, openSync, readdirSync, writeFileSync} from 'node:fs';
+import {closeSync, mkdtempSync, openSync, readdirSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {build, preview} from 'vite';
@@ -130,3 +130,11 @@ const failed=results.filter(r=>r.code!==0);
 console.log((results.length-failed.length)+'/'+results.length,'passed');
 if(suite==='all')console.log(helpers.length,'helpers via huandao,',external.length,'require separate inputs');
 if(failed.length)process.exitCode=1;
+else if(process.env.KEEP_CHECK_ARTIFACTS!=='1'){
+  // Only remove reproducible inputs in this run's private directory. Leave
+  // reports, logs and any failed or interrupted runs available for review.
+  rmSync(output('dist'),{recursive:true,force:true});
+  for(const name of ['city.json','gaoqi-survey.json','ordinary-surveys.json']){
+    rmSync(output(name),{force:true});
+  }
+}

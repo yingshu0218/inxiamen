@@ -1,4 +1,5 @@
 import {openWorld} from './streaming-headless-world.mjs';
+import {encodeCityPacket} from './encode-city-packet.mjs';
 import {writeFileSync as write} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gzipSync} from 'node:zlib';
@@ -68,7 +69,7 @@ try{
       }
     }
     assert(samples>1000);
-    const packed=gzipSync(bytes,{level:5});
+    const packed=gzipSync(encodeCityPacket(bytes),{level:5});
     const hash=createHash('sha256').update(packed).digest('hex');
     const file='roads-'+hash.slice(0,12)+'.gz';
     write('public/geo/street-stream/'+file,packed);

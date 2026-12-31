@@ -39,7 +39,9 @@ npm test
 | 测绘或地块变更 | `npm run test:surveys` | 高崎进近楼体、普通楼增量、会展下穿网格和道路审计 |
 | 发布前离线回归 | `npm run test:all` | 自动发现 113 个可独立执行的检查，另加道路审计。其余 2 个辅助文件由环岛路主脚本调用，6 个专项脚本需要另备输入 |
 
-以上组有重叠。后三组均先构建到新的临时目录，启动仅监听本机的随机端口预览，结束后关闭。`Logs` 行给出目录，内有逐项 `.log`、退出结果 `summary.json` 和构建清单 `build.json`。单项失败会让整组返回非零。临时导出的楼体、报告和构建不写回 `public/`。确认不再需要后可清理对应的临时目录。
+以上组有重叠。后三组均先构建到新的临时目录，启动仅监听本机的随机端口预览，结束后关闭。`Logs` 行给出目录，内有逐项 `.log`、退出结果 `summary.json` 和构建清单 `build.json`。单项失败会让整组返回非零。临时导出的楼体、报告和构建不写回 `public/`。
+
+全部通过后自动清理本次临时目录的 `dist/` 和可再生成的城市导出文件（`city.json`、`gaoqi-survey.json`、`ordinary-surveys.json`），保留日志、报告和构建清单。失败或中断时保留现场。如需复查成功构建，可用 `KEEP_CHECK_ARTIFACTS=1 npm run test:regression`。
 
 [GitHub Actions](../../.github/workflows/verify.yml) 在拉取请求与推送到 main 时执行 Linux 回归和 macOS 启动器隔离测试，可手动勾选 `full` 改跑全部离线检查。Linux 作业上传检查日志与清单，保留 14 天。启动器测试使用临时工程和真实本机 HTTP，替代了 npm 构建和浏览器打开动作。单独复查时确保 5187 空闲，执行 `zsh -n 开始飞行.command && python3 tools/test-launcher.py`。
 
@@ -80,6 +82,8 @@ node tools/audit-mainland-roads.mjs > "$work/roads.csv" 2> "$work/roads.json"
 加载进度可用 `/?tour=panorama&weather=clear&streamStats` 复查。在浏览器限速后观察地形、道路和远景大文件，确认数字和飞机同步，重试时上一轮的回调不会改变新进度。普通阶段连续 5 秒没有新进度时，百分比切换为本次等待时长，飞机留在已确认的位置。下一次更新恢复百分比。倒影和首帧若绘制较慢，会在“约”标记下估算进度，达到该步上限两秒后显示这一步的绘制用时。开启系统的减少动态效果后只显示实测节点。首帧提交前不能显示 100%。
 
 对照 `streamingStats().stages` 的 `firstScene - launch`、`firstReflection - firstScene` 和 `submitted - firstReflection` 分开记录场景准备、倒影和首帧提交。总时长用 `xm-controls` 与同轮 `xm-launch` 的时间差，注明是否使用软件渲染。
+
+白天全景可在 `streamingStats().mirror` 检查 `widePasses`。相机高度至少 3,000 米且倒影纹理每像素覆盖至少 10 米时，这个计数会随简化的倒影绘制增加。转入低空、夜间或放大至低于该覆盖范围后应恢复完整倒影，主视图始终保留原模型。用 `node tools/check-scene-weather.mjs` 复查倍率切换和绘制中断后的恢复，用 `node tools/check-launch-base.mjs` 复查道路与天际线数据。
 
 1. `npm run build` 后运行 `npm run preview`，从打印的根地址打开 `/?streamStats`。核对大厅、地图和机型入口，检查控制台、静态资源响应与缓存。实际托管要验证 `.gz` 数据经过或未经过 HTTP 解压时都能正确读取。
 2. 从高崎起飞，按 **P** 切自动驾驶，**M** 打开地图，选筼筜湖。观察自由移动时原航班继续，按 **F** 回原机，**Esc** 暂停后返回大厅。再乘 787，用 **C** 切右侧舷窗。

@@ -134,6 +134,7 @@ export function treeInstances(parent, places, palm, random = rnd) {
   }
   const g = leafGeometry(palm, random);
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  mat.userData.canopy = true;
   const tint = new THREE.Color();
   for (const group of groups.values()) {
     const instances = new THREE.InstancedMesh(g, mat, group.length);

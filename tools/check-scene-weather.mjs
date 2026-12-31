@@ -192,6 +192,66 @@ try {
   assert.equal(scene.environment,environment);
   assert.equal(atmosphere.sun.intensity,bright);
   assert.equal(skyLight.intensity,clearSky);
+  // Exercise the actual Three reflector, including the nested draw's failure
+  // path. Landing, changing zoom and dusk must bypass the overview filter.
+  const low = new THREE.Mesh(new THREE.BoxGeometry(110, 6, 80), wall.material);
+  const tower = new THREE.Mesh(low.geometry, wall.material);
+  low.geometry.setAttribute('surfaceData', new THREE.BufferAttribute(new Uint8Array(48), 2));
+  low.geometry.computeBoundingSphere();
+  tower.position.y = 120;
+  const leaves = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial());
+  leaves.material.userData.canopy = true;
+  scene.add(low, tower, leaves);
+  const marker = {}, clearColor = new THREE.Color(0x123456);
+  let alpha = 1, fail = false, filtered = true, captures = 0;
+  target = marker;
+  Object.assign(renderer, {
+    getClearColor: c => c.copy(clearColor), getClearAlpha: () => alpha,
+    setClearColor(c, a) { clearColor.set(c); alpha = a; },
+    state:{buffers:{depth:{setMask(){}}}},
+    render(_, eye) {
+      captures++;
+      assert.equal(low.layers.test(eye.layers), !filtered);
+      assert.equal(leaves.layers.test(eye.layers), !filtered);
+      assert(tower.layers.test(eye.layers) && wall.layers.test(eye.layers));
+      if (fail) throw Error('failed reflection');
+    }
+  });
+  camera.aspect = 16/9; // Return from the portrait cloud test to the wide flight view.
+  camera.position.y = 5200;
+  state.darkness = 0;
+  renderer.shadowMap.needsUpdate = true;
+  renderer.shadowMap.autoUpdate = renderer.xr.enabled = true;
+  sky.visible = false;
+  const capture = () => {
+    camera.updateProjectionMatrix();
+    atmosphere.prepareReflection(camera);
+  };
+  fail = true;
+  assert.throws(capture, /failed reflection/);
+  assert.equal(target, marker);
+  assert(renderer.xr.enabled && renderer.shadowMap.autoUpdate && renderer.shadowMap.needsUpdate);
+  assert(sea.visible && !sky.visible && low.layers.test(camera.layers) && leaves.layers.test(camera.layers));
+  assert.equal(clearColor.getHex(), 0x123456);
+  assert.equal(alpha, 1);
+  fail = false;
+  capture();
+  capture();
+  assert.equal(captures, 2);
+  filtered = false;
+  camera.zoom = 6;
+  capture();
+  camera.zoom = 1;
+  filtered = true;
+  capture();
+  state.darkness = .6;
+  filtered = false;
+  capture();
+  state.darkness = 0;
+  camera.position.y = 210;
+  capture();
+  assert.equal(captures, 6);
+  assert.equal(atmosphere.mirrorStats().widePasses, 3);
   console.log(JSON.stringify(rows,null,2));
 } finally {
   THREE.TextureLoader.prototype.loadAsync = originals.load;

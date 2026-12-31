@@ -31,12 +31,32 @@ def read(path):
     return json.loads(path.read_bytes())
 
 
+def decode_planes(raw):
+    """Undo the XMP1 transport layout before auditing original v1 triangles."""
+    if raw[:4] != b"XMP1":
+        return raw
+    n = int.from_bytes(raw[4:8], "little")
+    start = 8 + 12 * n
+    assert n and start < len(raw)
+    specs = np.frombuffer(raw, "<u4", count=n*3, offset=8).reshape(n, 3)
+    body = bytearray(raw[start:])
+    end = 0
+    for spec in specs:
+        offset, length, stride = map(int, spec)
+        assert end <= offset and offset + length <= len(body)
+        assert length and 1 <= stride <= 32 and length % stride == 0
+        lanes = np.frombuffer(body, "u1", count=length, offset=offset).reshape(stride, -1)
+        lanes.reshape(-1)[:] = lanes.cumsum(axis=1, dtype=np.uint8).T.ravel()
+        end = offset + length
+    return body
+
+
 def street_faces(surface):
     """Select the actual packed triangles, in local metres."""
     data = read(ROOT / "src/streaming/street-base.json")
     packet = (GEO / "street-stream" / data["file"]).read_bytes()
     assert hashlib.sha256(packet).hexdigest()[:12] in data["file"]
-    raw = gzip.decompress(packet)
+    raw = decode_planes(gzip.decompress(packet))
     size = int.from_bytes(raw[:4], "little")
     header = json.loads(raw[4:4 + size])
     body = memoryview(raw)[4 + size:]
