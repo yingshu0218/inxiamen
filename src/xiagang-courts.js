@@ -12,6 +12,7 @@ import {localFrame, rect, up} from './landmark-forms.js';
 const finish={
   joint:['#b7ab94',mat.graniteMall,.264],
   drive:['#777975',mat.streetAsphalt,.315],
+  median:['#646762',mat.streetAsphalt,.318],
   walk:['#b5aa93',mat.graniteMall,.235],
   side:['#ada590',mat.graniteMall,.268],
   edge:['#d4c7ae',apron,.192],
@@ -22,7 +23,13 @@ const finish={
 // The planar mesh is cut offline at the same grid lines and diagonals as
 // the DEM. Sample each shared vertex once, including the school terrace.
 export function courtPaving(batch,geo) {
-  for(const [key,[deltas,indices]] of Object.entries({...ground.paving,tile,edge})) {
+  drawCourtSurfaces(batch,geo,{...ground.paving,tile,edge});
+}
+
+export function drawCourtSurfaces(batch,geo,layers,options) {
+  for(const [key,[deltas,faces,ceiling]] of Object.entries(layers)) {
+    let index=0;
+    const indices=options?.deltaIndices ? faces.map(step=>index+=step) : faces;
     const [color,style,lift]=finish[key];
     const points=[], uv=[], normal=[0,1,0];
     let east=0,south=0;
@@ -30,7 +37,9 @@ export function courtPaving(batch,geo) {
       east+=deltas[i];
       south+=deltas[i+1];
       const x=east/100,z=south/100;
-      points.push([x,geo.roadTerrainAt(x,z)+lift,z]);
+      const level=geo.roadTerrainAt(x,z)+lift;
+      const y=ceiling ? Math.min(level,ceiling[i/2]/1000) : level;
+      points.push([x,options?.grade ? options.grade(x,z,y,key) : y,z]);
       uv.push([(x+z)*Math.SQRT1_2,(z-x)*Math.SQRT1_2]);
     }
     batch.indexedSurface(points,Array(points.length).fill(normal),indices,color,style,0,uv);

@@ -1,4 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three';
+import { curvedResidence, galleryWing } from './minzu-facades.js';
 import { drawCoastalTower } from './coastal-towers.js';
 import { drawPorch } from './haicang-avenue/porch.js';
 import { drawSiliHome } from './sili-community.js';
@@ -122,7 +123,9 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
     for (const tri of triangles) batch.face(tri.map(i => lower[i]), '#8b877f');
   }
   if (b.roof?.crown) {
-    drawCoastalTower(batch, b, bottom, base, top, level, seed);
+    const curved = b.roof.crown === 'balcony' || b.roof.crown === 'fan';
+    const draw = curved ? curvedResidence : drawCoastalTower;
+    draw(batch, b, bottom, base, top, level, seed);
     index.add(ring, top);
     return;
   }
@@ -178,7 +181,9 @@ export function drawCityVolume(batch,b,geo,index,level='near') {
       index.add(ring,deck,holes);
       return;
     }
-    if (level==='near' && rise && b.facade?.porch) {
+    if (rise && b.roof.gallery) {
+      galleryWing(batch,b,bottom,base,eaves,level,seed);
+    } else if (level==='near' && rise && b.facade?.porch) {
       drawPorch(batch,b,bottom,base,eaves,roof,seed,style,wallUvHeight);
     } else {
       prism(batch,ring,bottom,eaves,wall,rise?null:roof,style,seed,0,22,holes,0,wallUvHeight);

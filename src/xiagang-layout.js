@@ -9,10 +9,9 @@ export const xiagangWalks = plan.walks.map(([name, width, points]) =>
   ({ name, width, points, path: measuredPath(points) }));
 const paths = [...xiagangStreets, ...xiagangWalks];
 const plantingBeds = [
-  [[-4939, 3480], [-4924, 3485], [-4908, 3504], [-4916, 3524], [-4925, 3516]],
   [[-4880, 3500], [-4873, 3492], [-4841, 3501], [-4857, 3513], [-4869, 3500]],
 ];
-const plantedTrees = [[-4924, 3498, 4.8], [-4917, 3510, 4.5], [-4869, 3496, 4.6], [-4856, 3504, 4.3]];
+const plantedTrees = [[-4869, 3496, 4.6], [-4856, 3504, 4.3]];
 const inXiagang = (x, z) => x > -4990 && x < -4075 && z > 3310 && z < 4460;
 
 export const xiagangGradeBounds = [-5050, 3250, -4025, 4575];
@@ -34,8 +33,22 @@ export function shapoweiGrade(x, z, y) {
   return y + (grade - y) * weight * weight * (3 - 2 * weight);
 }
 
+// The nearshore height samples straddle the seawall. In the three yards
+// behind Yanwu Bridge some land samples still contain the seabed. Confine
+// the lower bound to the land side and fade it before the two road joins.
+export function minzuBank(x, z, height, shore) {
+  if (shore <= 0 || x < -4970 || x > -4620 || z < 3550 || z > 3980) return height;
+  const dx = x + 4720, dz = z - 3550;
+  const u = .838671*dx - .544639*dz, v = .544639*dx + .838671*dz;
+  const weight = Math.min(1, (v+63)/24, (353-v)/24, (-133-u)/15);
+  if (weight <= 0) return height;
+  const bank = Math.min(2.64, .43 + shore * .105);
+  return height + Math.max(0, bank-height) * weight * weight * (3-2*weight);
+}
+
 export function xiagangGrade(x, z, height, originalHeight, coastDistance) {
   if (!inXiagang(x, z) || coastDistance(x, z) < -.5 || inRing(x, z, plan.basin)) return height;
+  height = minzuBank(x, z, height, coastDistance(x, z));
   let best = 0, target = height;
   for (const { path, width } of paths) {
     const { s, distance } = path.nearest(x, z);
@@ -71,6 +84,15 @@ export function xiagangPavingLevel(geo, x, z) {
   return geo.heightAt(x,z) + .71 - .32*t*t*(3-2*t);
 }
 
+// The park path crosses both Siming South carriageways between stations
+// 410 and 425. Leave the asphalt visible and taper into the two kerbs.
+export function westWalkLevel(geo,x,z,s) {
+  const y=xiagangPavingLevel(geo,x,z)-.035;
+  const t=Math.min(1, Math.max(0,(Math.abs(s-417.5)-10.5)/5.5));
+  const low=geo.roadTerrainAt(x,z)+.266;
+  return low+(y-low)*t*t*(3-2*t);
+}
+
 export function buildXiagang(batch, geo, lamps, obstacles, signs, plantings) {
   const height = (x, z) => xiagangPavingLevel(geo, x, z);
   for (const { path, width } of xiagangStreets) {
@@ -84,8 +106,9 @@ export function buildXiagang(batch, geo, lamps, obstacles, signs, plantings) {
   for (const { name, path, width } of xiagangWalks) {
     const approach = name === xiagangRailSeam.name ? xiagangRailSeam.approach : path;
     // Keep the existing asphalt visible where the park meets public streets.
-    ribbon(batch, approach.sections(2.5), -width / 2, width / 2,
-      (x, z) => height(x, z) - .035, '#b7a48c', 17);
+    const surface = approach === path ? (x,z) => height(x,z)-.035 :
+      (x,z,s) => westWalkLevel(geo,x,z,s);
+    ribbon(batch, approach.sections(2.5), -width / 2, width / 2, surface, '#b7a48c', 17);
   }
   for (const bed of plantingBeds) {
     // Fan the bed from a point on the same grade; narrow shoulders follow the slope.

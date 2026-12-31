@@ -84,4 +84,25 @@ export const islandScenicViews = [
     x:-4081,z:3504,focusHeight:32,fov:39,portraitFovBoost:27,
     view:{x:-4138,z:3573,y:48},portraitView:{x:-4169,z:3606,y:65},
   },
+  {
+    id:'minzu-coast', name:'民族路 · 演武大桥北岸',
+    aliases:['民族路','民族路海侧','演武大桥北岸'],
+    kind:'从海上越过桥面，看沿岸院落和两座弧形阳台高楼',
+    x:-4695,z:3663,focusHeight:18,fov:46,portraitFovBoost:23,
+    view:{x:-5040,z:3782,y:153},portraitView:{x:-5110,z:3813,y:205},
+  },
+  {
+    id:'shoushan-rail', name:'寿山路 · 铁路文化公园西段',
+    aliases:['寿山路','铁路文化公园西口','厦港旧铁轨'],
+    kind:'从路口沿着旧铁轨，看两侧的红瓦、院墙和支巷',
+    x:-4730,z:3544,focusHeight:13,fov:51,portraitFovBoost:24,
+    view:{x:-4900,z:3600,y:76},portraitView:{x:-4945,z:3615,y:126},
+  },
+  {
+    id:'hongshan-street', name:'鸿山脚下 · 思明南路',
+    aliases:['鸿山脚下','思明南路西侧','鸿山街巷'],
+    kind:'从山脚俯看思明南路沿街楼列和坡地背巷',
+    x:-4517,z:3473,focusHeight:15,fov:49,portraitFovBoost:22,
+    view:{x:-4638,z:3189,y:81},portraitView:{x:-4663,z:3130,y:149},
+  },
 ];

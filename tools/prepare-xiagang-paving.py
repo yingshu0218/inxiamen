@@ -6,6 +6,7 @@ from the same runtime ground sampler as the neighbouring streets.
 """
 import json
 import math
+import runpy
 from pathlib import Path
 
 import numpy as np
@@ -68,7 +69,76 @@ def append_faces(area, step, vertices, indices):
                 indices.append(vertices.setdefault(tuple(point), len(vertices)))
 
 
+def median_caps(coords, indices, tie_points):
+    """Fit the separator to the two packed shoulders on Siming South Road."""
+    street_faces = runpy.run_path(str(SOURCE.parents[1] / 'audit-island-clearance.py'))['street_faces']
+    road = street_faces('shoulder').astype(float)
+    xy = np.cumsum(np.reshape(coords, (-1, 2)), axis=0) / 100
+    faces = np.reshape(indices, (-1, 3))
+    triangles = road[:, :, [0, 2]]
+    mask = ((triangles.min(axis=1) < xy.max(axis=0) + 10) &
+            (triangles.max(axis=1) > xy.min(axis=0) - 10)).all(axis=1)
+    road = road[mask]
+    footprint = sh.polygons(triangles[mask])
+    tree = sh.STRtree(footprint)
+
+    def height(tris, point):
+        a, b, c = tris.transpose(1, 0, 2)
+        n = np.cross(b - a, c - a)
+        return a[:, 1] - np.sum((point - a[:, [0, 2]]) * n[:, [0, 2]], axis=1) / n[:, 1]
+
+    points = sh.points(xy)
+    nearest = tree.nearest(points)
+    projected = sh.get_coordinates(sh.shortest_line(points, footprint[nearest]))[1::2]
+    caps = height(road[nearest], projected)
+    tiles = sh.polygons(xy[faces])
+    i, j = tree.query(tiles, predicate='intersects')
+    cross = sh.intersection(tiles[i], footprint[j])
+    points, idx = sh.get_coordinates(cross, return_index=True)
+    corners = faces[i[idx]]
+    shoulder = height(road[j[idx]], points)
+
+    def ceiling(y):
+        sheet = np.column_stack([xy[:, 0], y, xy[:, 1]])
+        return height(sheet[corners], points)
+
+    # The shoulder and DEM use different diagonals. For each overlap
+    # the maximum difference between their planes occurs at a corner.
+    # Lower all three contributing vertices and leave 12 mm of clearance.
+    shift = np.zeros(len(xy))
+    np.maximum.at(shift, corners, (ceiling(caps) - shoulder)[:, None])
+    limit = np.floor((caps - shift - .012) * 1000).astype(int)
+    # At the steepest diagonal the shoulder skims the DEM. Tie three
+    # points to the local section so neither edge cuts into the other.
+    for x, z, y in tie_points:
+        vertex, = np.flatnonzero((xy == [x, z]).all(axis=1))
+        limit[vertex] = round(y * 1000)
+    assert np.max(ceiling(limit / 1000) - shoulder) < -.0079
+    return limit.tolist()
+
+
+def prepare_minzu():
+    plan = json.loads((SOURCE.parent / 'minzu-courts.json').read_bytes())
+    layers = {}
+    for key, areas in plan['paving'].items():
+        coords, indices = mesh(areas)
+        # Adjacent paving triangles usually reference neighbouring vertices.
+        # Delta indices keep the long kerb strips in one module per material.
+        layers[key] = [coords, np.diff(indices, prepend=0).tolist()]
+        if key == 'median':
+            layers[key].append(median_caps(coords, indices, plan['medianTiePoints']))
+        print('minzu', key, len(coords)//2, 'vertices', len(indices)//3, 'triangles')
+    def save(name, data):
+        text = json.dumps(data, separators=(',', ':')) + '\n'
+        OUTPUT.with_name('minzu-' + name + '.json').write_text(text)
+
+    for key in ['tile', 'edge', 'lawn']:
+        save(key, layers.pop(key))
+    save('courts', dict(paving=layers, trees=plan['trees'], fixtures=plan['fixtures'], stairs=plan['stairs']))
+
+
 if __name__ == '__main__':
+    prepare_minzu()
     plan = json.loads(SOURCE.read_bytes())
     layers = {}
     for key, areas in plan['paving'].items():

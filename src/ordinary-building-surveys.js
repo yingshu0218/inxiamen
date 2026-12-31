@@ -23,8 +23,12 @@ export function ordinaryBuildingSurvey(canPlace) {
       }
       if (roof?.crown != null && (roof.kind !== 'flat' || rings.length !== 1 ||
           !Number.isFinite(roof.axisDeg) || height < 10 || base || roof.openBays != null ||
-          !['band','grid','round','square','slab','school'].includes(roof.crown))) {
+          !['band','grid','round','square','slab','school','balcony','fan'].includes(roof.crown))) {
         throw new Error('沿海楼顶数据无效 ' + id);
+      }
+      if ((roof?.crown === 'fan' && (rings[0].length < 8 || rings[0].length%2)) ||
+          (roof?.gallery && (roof.kind !== 'hip' || rings[0].length !== 4 || base || height < 12))) {
+        throw new Error('沿街建筑轮廓无效 ' + id);
       }
       if (roof?.openBays != null && (roof.kind !== 'flat' || rings.length !== 1 ||
           rings[0].length !== 4 || base <= 0 || !Number.isInteger(roof.openBays) || roof.openBays < 1)) {

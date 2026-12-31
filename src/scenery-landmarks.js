@@ -51,6 +51,7 @@ import { buildBailuzhou, parkReserved } from './landmark-bailuzhou.js';
 import { buildZhongshan } from './landmark-zhongshan.js';
 import { corridorReserved } from './yundang-corridor-layout.js';
 import { buildYundangPaths } from './yundang-paths.js';
+import { buildMinzuStreets } from './minzu-streets.js';
 import { buildXiagang } from './xiagang-layout.js';
 import { buildXiagangCourts } from './xiagang-courts.js';
 import { buildShapoweiBank } from './shapowei-bank.js';
@@ -163,6 +164,7 @@ const sites = [
   ['鹭江道 · 滨海大道与海滨公园', buildLujiang],
   ['鹭江道 · 轮渡商务街坊', buildLujiangBusiness],
   ['厦港街道与铁路文化公园西口', buildXiagang],
+  ['民族路、寿山路与鸿山脚下的街坊', buildMinzuStreets],
   ['厦港 · 思明南路与蜂巢山路', buildXiagangCourts],
   ['沙坡尾避风坞内岸', buildShapoweiBank],
   ['沙坡尾艺术西区', buildShapoweiArtWest],

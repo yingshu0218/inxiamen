@@ -11,7 +11,7 @@ const core = ['full-descent','air-observers','page-renderer','budget','celestial
   'city-blocks','island-road-network','huandao'];
 const http = ['city-block-abort','city-block-http','city-provider-http'];
 const regression = [...core,'island-crossings','air-traffic','air-traffic-clearance','airport-flight-motion',
-  'aircraft-lights','helicopter','twin-towers','shapowei','xiagang','dreamliner','public-transport','scene-weather','coastal-light','orbit-cloud-history','gulangyu-neicuoao',
+  'aircraft-lights','helicopter','twin-towers','shapowei','xiagang','minzu','dreamliner','public-transport','scene-weather','coastal-light','orbit-cloud-history','gulangyu-neicuoao',
   'jinyuan-street','nanhu-neighborhood','yunhai-trail','xiangan-approach','street-transects',
   'spatial-stream','island-links','residential-roofs','venue-signs','streamed-approach',...http].map(name=>'check-'+name+'.mjs');
 regression.push('check-island-residential-profiles.py','check-residential-alleys.py');
