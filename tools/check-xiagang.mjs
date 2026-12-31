@@ -1,6 +1,8 @@
 // Inspect the actual indexed paving, including the ten previously unpaved
 // ends. Using generic road-width buffers alone misses the divided street.
 import assert from 'node:assert/strict';
+import {gunzipSync} from 'node:zlib';
+import base from '../src/streaming/street-base.json' with {type:'json'};
 import {openWorld} from './streaming-headless-world.mjs';
 import {buildXiagangCourts} from '../src/xiagang-courts.js';
 import {frontageSection,streetSection} from '../src/island-street-repairs.js';
@@ -15,11 +17,73 @@ import survey from '../src/ordinary-surveys/xm-039-xiagang.json' with {type:'jso
 
 const world=await openWorld('.',false,{packed:true});
 try {
-  const {geo}=world;
-  // One trunk was below the ramp. The other was outside the asphalt,
+  const {geo,three,load,read}=world;
+  // Probe the shipped road mesh separately from the bridge. If we looked up
+  // both surfaces at once, a short deck could hide a missing street panel.
+  const {unpackStreetBase}=await load('src/streaming/street-base.js');
+  const {pavementHeightAt}=await load('src/road-pavement.js');
+  const {yanwuRoadNetwork}=await load('src/landmark-yanwu.js');
+  const {merges}=yanwuRoadNetwork(geo);
+  unpackStreetBase(gunzipSync(read('public/geo/street-stream/'+base.file)),base.core,{
+    group:new three.Group(),geo,material:new three.MeshBasicMaterial(),lamps:new LampBatch(),
+    vegetation:{seedCore(){}},furniture(){},
+  });
+  // At grade, the north frontage passes below the flyover reserve. Check
+  // the elevation as well as coverage so a bridge cannot mask a gap.
+  const {chenggongLayer}=await load('src/yanwu-layout.js');
+  const core=JSON.parse(gunzipSync(read('public/geo/street-stream/'+base.core)));
+  const groundRows=core.filter(row=>chenggongLayer(row)===0);
+  assert.equal(groundRows.length,1);
+  assert.equal(core.filter(row=>chenggongLayer(row)===1).length,4);
+  const [, , ,...frontage]=groundRows[0];
+  for(let i=2;i<frontage.length;i+=2){
+    const x=frontage[i-2],z=frontage[i-1],dx=frontage[i]-x,dz=frontage[i+1]-z;
+    const steps=Math.ceil(Math.hypot(dx,dz)*2);
+    for(let k=0;k<=steps;k++){
+      const u=x+dx*k/steps,v=z+dz*k/steps;
+      const h=geo.roadTerrainAt(u,v)+.39,street=pavementHeightAt(geo,u,v,h);
+      assert(street!==null && Math.abs(street-h)<.3,'Missing lower carriageway at '+[u,v]);
+    }
+  }
+  const links=divided.filter(([, , , , ,deck])=>deck?.approach && deck.mouth.startsWith('chenggong'));
+  assert.equal(links.length,4);
+  let samplesOnDeck=0;
+  for(const [row,width,count,,,deck] of links){
+    const section=streetSection(row);
+    const {detached,mainAtStart,width:w}=merges.find(m=>m.key===deck.mouth);
+    const p=detached.step(mainAtStart ? 1 : 0);
+    assert.equal(w,width);
+    assert.equal(mainAtStart,deck.joint==='start');
+    const {ux,uz}=section.axis;
+    assert(Math.hypot(p.rx+uz,p.rz-ux)<.001);
+    for(let i=-12;i<=12;i++){
+      const [x,y,z]=detached.at(p,(width/2-.4)*i/12);
+      const level=pavementHeightAt(geo,x,z,y);
+      assert(level!==null && Math.abs(y-level)<.006,deck.mouth+' elevation');
+    }
+    const a=section.alignment;
+    let length=0;
+    for(let j=2;j<a.length;j+=2){
+      const x=a[j-2],z=a[j-1],dx=a[j]-x,dz=a[j+1]-z;
+      const span=Math.hypot(dx,dz),n=Math.ceil(span/.5);
+      length+=span;
+      for(let k=0;k<n;k++)for(const offset of [-1.35,0,1.35]){
+        const t=(k+.5)/n;
+        const u=x+t*dx-offset*dz/span,v=z+t*dz+offset*dx/span;
+        const h=pavementHeightAt(geo,u,v,geo.heightAt(u,v)+5.59);
+        assert(h!==null,deck.mouth+' missing pavement at '+[u,v]);
+        samplesOnDeck++;
+      }
+    }
+    assert(deck.rampAxis);
+    const s=mainAtStart?length:0;
+    assert(Math.abs(frontageSection(section,s).width-(count===1?4.2:8.3))<.001);
+  }
+  console.log('Yanwu bridge joins',links.length,'lane samples',samplesOnDeck);
+  // Two trunks were below the ramps. Another was outside the asphalt,
   // but its 5.7 m crown reached the elevated edge at mid-canopy height.
   const {clearedIslandStem}=await world.load('src/scenery-groves.js');
-  for(const [x,z] of [[-4248,3689],[-4431,3839]]) {
+  for(const [x,z] of [[-4248,3689],[-4431,3839],[-4478,3862]]) {
     assert(clearedIslandStem(x,z), `Tree intersects bridge deck at ${x},${z}`);
   }
   const {drawCityVolume}=await world.load('src/city-volume-mesh.js');

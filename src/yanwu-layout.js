@@ -34,6 +34,24 @@ export function replacesYanwuPlatformTile(way) {
     (way[0]===ex && way[1]===ez && way.at(-2)===x && way.at(-1)===z));
 }
 
+// The four legacy continuations are already drawn by the Yanwu model.
+// Keep the independent ground-level road under them, including its west
+// end where the ground and bridge centre lines briefly run parallel.
+const chenggongRows=[
+  [5,3,1,-4658,3987,-4631,3969,-4607,3950,-4578,3930,-4532,3904,-4470,3878],
+  [5,3,1,-4644,4001,-4633,3987,-4606,3964,-4562,3935,-4501,3899,-4470,3878],
+  [5,3,1,-4448,3852,-4533,3891,-4589,3914,-4654,3932,-4691,3934],
+  [5,3,1,-4448,3852,-4480,3872,-4524,3893,-4612,3930],
+  [3,0,0,-4301,3720,-4311,3733,-4357,3773,-4420,3819,-4448,3835,-4485,3855,-4540,3881],
+];
+export function chenggongLayer(row){
+  if(row.way || (row[0]!==5 && row[0]!==3))return;
+  for(const r of chenggongRows) {
+    if(r[3]===row[3] && row.length===r.length && r.every((n,i)=>n===row[i]))
+      return r[2];
+  }
+}
+
 export function reachesYanwuFromLujiang(way) {
   const [a,b] = plan.northEnds;
   return [way.slice(0,2),way.slice(-2)].some(([x,z])=>[a,b].some(([ex,ez])=>Math.hypot(x-ex,z-ez)<1));

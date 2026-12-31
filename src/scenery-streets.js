@@ -42,7 +42,7 @@ import { gulangyuReserved } from './landmark-gulangyu.js';
 import { drawShoreFork } from './gulangyu-shore-junctions.js';
 import { gulangyuStreetPoints, islandPaving } from './gulangyu-street-surface.js';
 import { inIslandBounds } from './gulangyu-layout.js';
-import { reachesYanwuFromLujiang, replacesYanwuPlatformTile } from './yanwu-layout.js';
+import { chenggongLayer, reachesYanwuFromLujiang, replacesYanwuPlatformTile } from './yanwu-layout.js';
 
 const roadTones = ['#a2957d', '#787a71', '#777d73', '#737a72', '#717775', '#6f7472', '#67706e'];
 // Local streets used by the service vehicles also provide wheel contact heights.
@@ -163,7 +163,9 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     if (replacesWucunFootbridge(record) || replacedStageFootway(record)) continue;
     if (replacesJinbangFootbridge(kind,flags,source) || replacesTalentFootbridge(kind,flags,layer,source)) continue;
     if (replacesMuseumEntranceFootway(record)) continue;
-    const flat = withLulingJunctions(kind, flags, layer, source);
+    const approachLayer=chenggongLayer(record);
+    if(approachLayer===1)continue;
+    const flat = section?.alignment ?? withLulingJunctions(kind, flags, layer, source);
     const bridge=Boolean(flags&1)||layer>0;
     const frontage = bridge || options.visualOnly ? [] : streetFrontageProfiles(way);
     const frontageSections = [];
@@ -221,7 +223,13 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
     const sidewalkSector = sidewalk ? sidewalkSectors.get(key) : null;
     let sidewalkLength = 0;
     const span=bridge ? points.slice(1).reduce((d,p,i)=>d+Math.hypot(p[0]-points[i][0],p[1]-points[i][1]),0) : 0;
-    const head=junctions.get(flat[0]+','+flat[1]),tail=junctions.get(flat.at(-2)+','+flat.at(-1));
+    const seaEnd=section?.landing;
+    const fromSea=seaEnd && section.deck.joint==='start';
+    // The modelled bridge ends 5.2 m above the terrain datum. Blend into
+    // the same junction height used by the other end of each street.
+    const seaHeight=seaEnd && geo.heightAt(...seaEnd)+5.2;
+    const head=fromSea ? seaHeight : junctions.get(flat[0]+','+flat[1]);
+    const tail=seaEnd && !fromSea ? seaHeight : junctions.get(flat.at(-2)+','+flat.at(-1));
     let station=0, nextPier=20;
     let prev,
       along = 0;
@@ -246,7 +254,7 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       if(i)station+=Math.hypot(p[0]-last[0],p[1]-last[1]);
       // The ground-level Fangzhong carriageway continues under the
       // Xiang'an Approach, over 7 m below the registered bridge corridor.
-      const underpass = (section?.through && station>=section.through[0] && station<=section.through[1])
+      const underpass = approachLayer===0 || (section?.through && station>=section.through[0] && station<=section.through[1])
         || separateApproaches.has(way?.id) ||
         (!bridge && way?.id===127162492 && p[0]>2934 && p[0]<2976) ||
         (way?.id===1132589719 && p[0]>3755 && p[0]<3840);
@@ -277,6 +285,10 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
         if(section?.deck?.lift)deck+=deckProfile(section.deck.lift,station);
         if (mainland) deck = Math.max(deck, bridgeWaterFloor(geo, ...p));
       }
+      if(seaEnd){
+        const distance=fromSea?station:span-station;
+        deck=mix(seaHeight-.026,deck,Math.min(1,distance/36));
+      }
       const tie=way && rampJoint(geo,way.id,station);
       if(tie && bridge)deck=mix(deck,tie.h-.39,tie.grade);
       const westMouth=westBridgeMouth(way,station);
@@ -293,10 +305,15 @@ export function* buildStreetBatches(parent, geo, records, material, frame, light
       const outward=medianOffset(way,station)+(local?.offset??0);
       const joint=xianyueDesign.endFrame(way,i===0,i===points.length-1)
         ?? deckJoint(section,i===0,i===points.length-1);
-      const ux=p.axis?.[0]??joint?.ux??dx/l,uz=p.axis?.[1]??joint?.uz??dz/l;
+      const groundAxis=section?.deck?.rampAxis && (fromSea?i===points.length-1:i===0)
+        ? section.deck.rampAxis : null;
+      const ux=groundAxis ? groundAxis[0]/Math.hypot(...groundAxis) : p.axis?.[0]??joint?.ux??dx/l;
+      const uz=groundAxis ? groundAxis[1]/Math.hypot(...groundAxis) : p.axis?.[1]??joint?.uz??dz/l;
       const at = (r, extra = 0) => {
         let x = p[0] - uz * (r+outward), z = p[1] + ux * (r+outward);
-        if(joint && section?.deck?.mouth){
+        // Match layMainlandStrip on both sides of the shoulder seam.
+        if(groundAxis)return [x,geo.roadTerrainAt(x,z)+.39,z];
+        if(joint && !seaEnd && section?.deck?.mouth){
           const [mx,mz,my]=section.deck.mouth;
           return [mx-uz*r,my+extra-.026,mz+ux*r];
         }

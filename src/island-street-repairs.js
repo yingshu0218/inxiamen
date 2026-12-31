@@ -1,3 +1,4 @@
+import yanwu from './yanwu-plan.json' with { type: 'json' };
 import passageLanes from './island-passage-lanes.json' with {type:'json'};
 import laneAlignments from './island-lane-alignments.json' with {type:'json'};
 import divided from './island-divided-sections.json' with { type: 'json' };
@@ -67,6 +68,19 @@ for(const [row,width,lanes,offsets,through,deck] of divided){
   const section={width,lanes,offsets,through,deck,exit:!!deck?.height && end,slip};
   sections.set(row.join(','),section);
   if(!deck?.joint)continue;
+  if(deck.approach){
+    // The modelled Yanwu ramps and the four directed Chenggong decks
+    // share a transverse section. Keep the original row as the lookup key.
+    const ramp=yanwu[deck.mouth];
+    const [x,z]=end?ramp[0]:ramp.at(-1);
+    const [a,b]=end?ramp[1]:ramp.at(-2);
+    const sign=end?-1:1, length=Math.hypot(x-a,z-b);
+    section.axis={ux:sign*(x-a)/length,uz:sign*(z-b)/length};
+    const path=deck.approach.flat();
+    section.alignment=end?[...path,x,z]:[x,z,...path];
+    section.landing=[x,z];
+    continue;
+  }
   if(deck.mouth){
     // Meet the two halves of the Xiamen Bridge abutment with the
     // bridge's tangent, extending only the terminal paving section.
@@ -103,7 +117,8 @@ export function deckProfile(samples,station){
 
 export function frontageSection(section,station){
   const points=section?.offsets;
-  if (!points || station<=points[0][0]) return;
+  // The first station can specify the width of a narrow ramp landing.
+  if (!points || station<points[0][0]) return;
   for(let i=1;i<points.length;i++){
     const [end,right,w1=section.width]=points[i];
     if(station>end)continue;
