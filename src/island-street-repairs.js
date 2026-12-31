@@ -53,7 +53,8 @@ export function passageLane(row) {
 // Opposing traces from the anonymous tiles were both given a full road
 // width. Match the complete directed record, including bridge and layer.
 // Optional [station, offset, width?] controls move only the paving beside
-// close frontages on Dianqian 3rd Road and the Gaoqi approach.
+// close frontages on Dianqian 3rd Road and the Gaoqi approach. At Xiagang
+// taper the two single-lane ramps independently into the split road mouths.
 // Keep the surveyed paving at the ends of the bridge models. through
 // is a closed station interval along this one directed row, in metres.
 // The two Haicang exit traces share an absolute deck profile. The

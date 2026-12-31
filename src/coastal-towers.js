@@ -18,6 +18,8 @@ export function drawCoastalTower(batch, building, bottom, base, top, level, seed
   }
 
   const near = level === 'near';
+  if (school && building.id?.startsWith('xm-039-'))
+    return teachingWing(batch,building,bottom,base,top,near,seed);
   const lobby = base + (school ? 2.6 : 4.6);
   const deck = top - (court ? .82 : school ? 1.25 : 2.84);
   const shoulder = deck - (school ? .48 : 1.55);
@@ -90,4 +92,64 @@ export function drawCoastalTower(batch, building, bottom, base, top, level, seed
       box(batch,a,b,width*.075,depth*.079,deck+1.24,deck+1.32,'#717d7d','#6c7778',0,0,angle);
     }
   }
+}
+
+
+// Recess the infill behind the outer frame. The parapet, piers, stair
+// enclosure and landings all remain inside the surveyed roof and height.
+function teachingWing(batch, building, bottom, base, top, near, seed) {
+  const {x,z,roof,rings:[ring]}=building;
+  const angle=roof.axisDeg*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
+  const projected=ring.map(([a,b])=>[(a-x)*c+(b-z)*s,(b-z)*c-(a-x)*s]);
+  const span=2*Math.min(...projected.map(([u])=>Math.abs(u)));
+  const depth=2*Math.min(...projected.map(([,v])=>Math.abs(v)));
+  const panel=(u,v,w,d,y,h,wall,cap=wall,style=0)=>
+    box(batch,x+c*u-s*v,z+s*u+c*v,w,d,y,y+h,wall,cap,style,seed,angle);
+  const trim='#ece1cb', stone='#a99983', accent=seed>.5?'#a96e58':'#ac805e';
+  const cornice=top-1.31, start=base+.34;
+  const floors=Math.max(2,Math.round((cornice-start)/3.53)), pitch=(cornice-start)/floors;
+  const modules=Math.max(2,Math.round(span/6.15)), bay=span/modules;
+  const recess=near ? .64 : .3;
+  prism(batch,ring,bottom,start,stone,'#958875',litSurface.graniteFacing,seed);
+  const inner=projected.map(([u,v])=>{
+    u-=Math.sign(u)*.21;
+    v-=Math.sign(v)*recess;
+    return [x+c*u-s*v,z+s*u+c*v];
+  });
+  prism(batch,inner,start,cornice,'#cdbfac',null,litSurface.studioRibbon,seed,0,0,[],0,4.45*floors);
+  for(const sign of [-1,1]){
+    const outer=sign*(depth/2-recess/2);
+    for(let i=0;i<=modules;i++){
+      const w=i===0||i===modules ? .54 : .33;
+      const axis=(i/modules-.5)*(span-w);
+      panel(axis,outer,w,recess,start,cornice-start,trim);
+    }
+    for(let i=1;i<floors;i++){
+      const y=start+i*pitch;
+      panel(0,outer-sign*.068,span-.12,recess,y-.24,.35,'#c3ad93',trim);
+      if(near)panel(0,sign*(depth/2-.105),span-.48,.092,y+.11,.23,trim);
+    }
+    // The opaque end walls and stair bay interrupt the long rows of glazing.
+    panel(sign*(span/2-.16),0,.32,depth-.17,start,cornice-start,stone,stone,litSurface.graniteFacing);
+    if(modules>=4){
+      const u=sign*(span/2-bay*1.53);
+      panel(u,sign*(depth/2-recess/2-.09),bay*.72,recess-.04,start,cornice-start,accent);
+      if(near)for(let i=0;i<floors;i++)
+        panel(u,sign*(depth/2-.022),bay*.44,.042,start+(i+.26)*pitch,pitch*.46,'#516974');
+    }
+  }
+  panel(0,0,span,depth,cornice-.08,.39,trim,'#99938a');
+  const rim=projected.map(([u,v])=>{
+    u-=Math.sign(u)*.18;
+    v-=Math.sign(v)*.18;
+    return [x+c*u-s*v,z+s*u+c*v];
+  });
+  prism(batch,ring,cornice+.31,cornice+.74,trim,trim,0,0,0,0,[rim]);
+  const stair=Math.min(7,span*.39);
+  for(const sign of (modules>=5?[-1,1]:[1])) {
+    const u=sign*(modules<4 ? 0 : span/2-bay*1.5);
+    panel(u,0,stair,depth*.48,cornice+.3,1,'#b3aba0','#e2d5be');
+  }
+  if(near && span>24)for(let i=-1;i<=1;i++)
+    panel(i*2.26,-.12*depth,1.66,1.18,cornice+.31,.55,'#757e7b','#c5c7bf');
 }

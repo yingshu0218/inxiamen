@@ -63,4 +63,25 @@ export const islandScenicViews = [
     x:-4310,z:4432,focusHeight:7,fov:50,portraitFovBoost:24,
     view:{x:-4257,z:4452,y:42},portraitView:{x:-4257,z:4452,y:53},
   },
+  {
+    id:'xiagang-schools', name:'思明南路 · 思明小学总校',
+    aliases:['厦港街道','思明小学','思明南路','厦港校舍'],
+    kind:'从架空运动场越过两进校舍，看思明南路两侧的街坊',
+    x:-4262,z:3857,focusHeight:13,fov:53,portraitFovBoost:23,
+    view:{x:-4372,z:3937,y:81},portraitView:{x:-4402,z:3973,y:124},
+  },
+  {
+    id:'fengchaoshan', name:'蜂巢山路 · 山脚街坊',
+    aliases:['蜂巢山路','蜂巢山','厦港新村'],
+    kind:'沿坡看临街长楼、巷里的红瓦与山脚的路口',
+    x:-4134,z:3961,focusHeight:12,fov:52,portraitFovBoost:24,
+    view:{x:-4311,z:4176,y:104},portraitView:{x:-4311,z:4176,y:165},
+  },
+  {
+    id:'xiagang-portals', name:'厦港 · 公路与旧铁路洞口',
+    aliases:['厦港隧道口','鸿山旧铁路洞口'],
+    kind:'沿分幅车道看两个公路洞口和西侧铁路文化公园的旧线',
+    x:-4081,z:3504,focusHeight:32,fov:39,portraitFovBoost:27,
+    view:{x:-4138,z:3573,y:48},portraitView:{x:-4169,z:3606,y:65},
+  },
 ];

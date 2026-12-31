@@ -29,6 +29,12 @@ function clipRoof(points, signedDistance) {
   });
 }
 
+function degenerateStart(ring) {
+  const cross=(a,b,c)=>(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);
+  const up=cross(ring[0],ring[1],ring[2]);
+  return Math.abs(up<0 ? cross(ring.at(-1),ring.at(-2),ring.at(-3)) : up)<1e-5;
+}
+
 // Intersect each roof plane with the surveyed footprint. This also covers L-shaped
 // houses without extending the roof across their open courtyards.
 export function tiledRoof(batch, ring, cx, cz, ax, az, eaves, rise, color, seed, hip, raisedGable, ridgeCap=true) {
@@ -76,13 +82,15 @@ export function tiledRoof(batch, ring, cx, cz, ax, az, eaves, rise, color, seed,
         if (i !== j) polygon = clipRoof(polygon, (p) => planes[j](p) - planes[i](p));
       }
       if (polygon.length < 3) continue;
-      batch.top(
-        polygon.map((p) => xyz(p, planes[i](p))),
-        color,
-        16,
-        seed,
-        polygon
-      );
+      // A rounded wall can leave a micrometre-wide sliver on the hip.
+      // Check the actual first fan triangle after winding, not the first
+      // two points before winding. Keep every original edge and UV.
+      const corners=polygon.map(p=>xyz(p,planes[i](p)));
+      if (polygon.length>3 && degenerateStart(corners)) {
+        for(let j=2;j<corners.length;j++)
+          batch.top([corners[0],corners[j-1],corners[j]],color,16,seed,
+            [polygon[0],polygon[j-1],polygon[j]]);
+      } else batch.top(corners,color,16,seed,polygon);
       // Cap the actual shared crest on each occupied roof segment, including split wings.
       if (i === 0) {
         const ridge = polygon.filter((p) => planes[0](p) > 0.9998);

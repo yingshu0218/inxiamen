@@ -83,7 +83,7 @@ function courtFrame(corners) {
   return {xy:localFrame(center,edges[b>a?1:0].angle),length:Math.max(a,b),width:Math.min(a,b)};
 }
 
-function pitchPaint(batch,part,y,tier){
+export function pitchPaint(batch,part,y,tier){
   const {xy,length,width}=courtFrame(part.corners);
   const {kind}=part, end=length/2-.65, side=width/2-.65;
   const draw=(a,b,w=.09)=>flatStroke(batch,xy,a,b,y+.021,w);

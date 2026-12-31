@@ -52,6 +52,7 @@ import { buildZhongshan } from './landmark-zhongshan.js';
 import { corridorReserved } from './yundang-corridor-layout.js';
 import { buildYundangPaths } from './yundang-paths.js';
 import { buildXiagang } from './xiagang-layout.js';
+import { buildXiagangCourts } from './xiagang-courts.js';
 import { buildShapoweiBank } from './shapowei-bank.js';
 import { buildShapoweiArtWest } from './shapowei-art-west.js';
 import { buildSucculents } from './parks/south/succulents.js';
@@ -162,6 +163,7 @@ const sites = [
   ['鹭江道 · 滨海大道与海滨公园', buildLujiang],
   ['鹭江道 · 轮渡商务街坊', buildLujiangBusiness],
   ['厦港街道与铁路文化公园西口', buildXiagang],
+  ['厦港 · 思明南路与蜂巢山路', buildXiagangCourts],
   ['沙坡尾避风坞内岸', buildShapoweiBank],
   ['沙坡尾艺术西区', buildShapoweiArtWest],
   ['厦门园林植物园 · 多肉植物区', buildSucculents],
@@ -215,7 +217,7 @@ const sites = [
 // Streamed pieces register collision, lamps and signs in their first build.
 const streamed = new Set([buildIslandRenewal, buildCommercialSites, buildIslandSignatures, ...islandMuseumSites.map(([,build])=>build), buildCultureCentre, buildExhibition, buildRailwayStation, buildExpo, buildYanwu, buildXiangan, buildJimei, buildXiamenBridge, buildGaoji,
   buildHaicang, buildHaicangAvenue, buildTowers, buildSeaWorld, buildHubinSports, buildWetland, buildWuyuanBusiness,
-  buildNanputuo, buildShapoweiBank, buildShapoweiArtWest, buildSucculents, buildBinbeiSkyline, buildLinhai, buildYunhai,
+  buildNanputuo, buildXiagangCourts, buildShapoweiBank, buildShapoweiArtWest, buildSucculents, buildBinbeiSkyline, buildLinhai, buildYunhai,
   buildHuliCreativeDistrict, buildXianganExpo, buildJimeiCivicSquare, buildGardenExpoGround, buildNanhuDistrict, buildTalentCenter, buildLujiangBusiness]);
 
 export function buildLandmarks(parent, geo, material, lamps, obstacles, signs, broadcastMaterial = material, plantings) {
