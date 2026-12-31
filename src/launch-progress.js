@@ -61,37 +61,38 @@ export function createLaunchProgress({ warm, airliner }, display) {
   };
 }
 
-// Both animations run on the compositor. A timer on the main thread would
-// freeze during the very calls we're measuring. The real milestone and
-// accessible progress value are never overwritten by an estimate.
-export function estimateDraw(fill, reel, start, limit) {
+// A main-thread timer would freeze during the calls we're measuring.
+// Only estimate a WebGL draw. Elsewhere keep the confirmed value and
+// time the wait for the next update, including a silent network request.
+export function animateProgress(fill, reel, start, limit) {
   const count = limit - start;
-  if (count < 1 || !fill?.animate || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-  const rows = Array.from({length: count + 1}, (_, i) => i);
-  reel.textContent = rows.map(i => (i ? '约' : '') + (start + i) + '%').join('\n');
-  // Gradually slow the estimate during a cold shader compilation. Neither
-  // a fast draw nor a failed draw ever waits for the animation to finish.
-  const time = i => 700 * i + 145 * i * (i - 1);
-  const duration = time(count);
-  const animate = (element, transform) => element.animate(rows.map(i => ({
-    transform: transform(i), offset: time(i) / duration, easing: 'steps(1, end)',
-  })), {duration, fill: 'forwards'});
-  const digits = animate(reel, i => 'translateY(' + -100 * i + '%)');
-  const bar = animate(fill, i => 'scaleX(' + (start + i) / start + ')');
-  const plane = animate(fill.firstElementChild, i =>
-    'translate(50%, -50%) scaleX(' + start / (start + i) + ')');
-  const animations = [digits, bar, plane];
-  // A particularly slow renderer can outlast the estimated range. Replace
-  // the stalled number with the elapsed time for this draw, in mm:ss.
+  if (start >= 100 || !fill?.animate || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+  const animations = [];
+  const duration = count * 1500;
+  if (count > 0) {
+    reel.textContent = Array.from({length: count + 1}, (_, i) => (i ? '约' : '') + (start + i) + '%').join('\n');
+    // Translate the fill and icon together to avoid rescaling the aircraft.
+    const options = {duration, easing:'steps('+count+', end)', fill:'forwards'};
+    animations.push(
+      reel.animate([{transform:'translateY(0)'}, {transform:'translateY(' + -100 * count + '%)'}], options),
+      fill.animate([{transform:'translateX(0)'}, {transform:'translateX(' + 100 * count / start + '%)'}], options));
+  } else {
+    reel.textContent = start + '%';
+  }
   const clock = reel.nextElementSibling;
-  const handoff = {delay: duration + 2000, duration: 150, fill: 'forwards'};
+  clock.firstElementChild.textContent = count ? '绘制' : '等待';
+  const handoff = {delay: count ? duration + 2000 : 5000, duration: 150, fill: 'forwards'};
   animations.push(reel.animate([{opacity:1}, {opacity:0}], handoff),
     clock.animate([{opacity:0}, {opacity:1}], handoff));
+  // Don't composite four invisible scrolling digits. Start them only at
+  // handoff, at the actual elapsed time of this pass.
   clock.querySelectorAll('i').forEach((digit, i) => {
     const base = i === 2 ? 6 : 10;
-    digit.textContent = Array.from({length:base}, (_, k) => k).join('\n');
+    const cycle = [6000000,600000,60000,10000][i];
+    if (!digit.textContent) digit.textContent = Array.from({length:base}, (_, k) => k).join('\n');
     animations.push(digit.animate([{transform:'translateY(0)'}, {transform:'translateY(-'+100*base+'%)'}],
-      {duration:[6000000,600000,60000,10000][i], easing:'steps('+base+', end)', iterations:Infinity}));
+      {delay:handoff.delay, iterationStart:handoff.delay / cycle, duration:cycle,
+        easing:'steps('+base+', end)', iterations:Infinity}));
   });
   return () => animations.forEach(animation => animation.cancel());
 }

@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { createLaunchProgress, estimateDraw, paintProgress } from './launch-progress.js';
+import { createLaunchProgress, animateProgress, paintProgress } from './launch-progress.js';
 import { clockText, lightPresetMinute, readViewTime, setViewTime } from './view-clock.js';
 import { cameraLink, decodeCamera, encodeCamera } from './camera-link.js';
 import { unproject, stations, tourStops, islandViews, sunlightView, crossingViews, airportViews, venueViews, nearbyStation, lightFlightPlace } from './route.js';
@@ -437,6 +437,7 @@ function clearEstimate() {
   cancelEstimate?.();
   cancelEstimate = undefined;
   estimate.hidden = true;
+  loadTrack.classList.remove('drawing');
 }
 function startLoading(title, airliner) {
   const progress = createLaunchProgress({ warm: !!game, airliner }, (percent, phase, limit) => {
@@ -447,10 +448,9 @@ function startLoading(title, airliner) {
     loadTrack.style.setProperty('--progress', percent + '%');
     byId('load-percent').textContent = percent + '%';
     if (loadPhase.textContent !== phase) loadPhase.textContent = phase;
-    if (limit > percent) {
-      cancelEstimate = estimateDraw(loadTrack.firstElementChild, estimate.firstElementChild, percent, limit);
-      estimate.hidden = !cancelEstimate;
-    }
+    cancelEstimate = animateProgress(loadTrack.firstElementChild, estimate.firstElementChild, percent, limit);
+    estimate.hidden = !cancelEstimate;
+    if (cancelEstimate && limit > percent) loadTrack.classList.add('drawing');
   });
   activeProgress = progress;
   byId('load-title').textContent = title;

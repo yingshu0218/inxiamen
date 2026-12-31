@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createLaunchProgress, estimateDraw, loadBatch, trackTransfer } from '../src/launch-progress.js';
+import { createLaunchProgress, animateProgress, loadBatch, trackTransfer } from '../src/launch-progress.js';
 
 // The final resource can be from either group. The first usable frame, not
 // download completion, is the finish line even if the world is already cached.
@@ -65,30 +65,40 @@ for (const warm of [false, true]) {
         animations.push(record);
         return {cancel(){record.cancelled=true;}};
       }
-      const clock = {animate, querySelectorAll:() => Array.from({length:4}, () => ({animate}))};
+      const clock = {animate, firstElementChild:{}, querySelectorAll:() => Array.from({length:4}, () => ({animate}))};
       const fill = {animate, firstElementChild:{animate}}, reel = {animate, nextElementSibling:clock};
       globalThis.matchMedia = () => ({matches:false});
-      assert.equal(estimateDraw(fill, reel, value, limit), undefined);
+      assert.equal(animateProgress(fill, reel, value, limit), undefined);
       assert.equal(animations.length, 0);
       globalThis.matchMedia = () => ({matches:true});
-      const stop = estimateDraw(fill, reel, value, limit);
+      assert.equal(animateProgress(fill, reel, 100, 100), undefined);
+      const resume = animateProgress(fill, reel, 8, 8);
+      assert.equal(reel.textContent,'8%');
+      assert.equal(clock.firstElementChild.textContent,'等待');
+      assert.equal(animations.length,6);
+      assert.ok(animations.every(a => a.options.delay === 5000));
+      resume();
+      assert.ok(animations.every(a => a.cancelled));
+      animations.length = 0;
+      const stop = animateProgress(fill, reel, value, limit);
+      assert.equal(clock.firstElementChild.textContent,'绘制');
       delete globalThis.matchMedia;
-      const [digits, bar, plane] = animations;
+      const [digits, bar, fade, reveal, ...wheels] = animations;
       const rows = reel.textContent.split('\n');
       assert.equal(rows.length, limit-value+1);
-      assert.equal(animations.length, 9);
-      assert.equal(animations[4].options.delay, digits.options.duration + 2000);
-      assert.deepEqual(animations.slice(5).map(a => a.options.duration), [6000000,600000,60000,10000]);
-      for (const a of animations.slice(0,3)) {
-        assert.deepEqual(a.options, digits.options);
-        assert.deepEqual(a.frames.map(f=>f.offset), digits.frames.map(f=>f.offset));
+      const count = limit - value;
+      assert.deepEqual(bar.options, digits.options);
+      assert.equal(bar.options.easing, 'steps('+count+', end)');
+      assert.equal(digits.frames[1].transform, 'translateY('+(-100*count)+'%)');
+      assert.equal(bar.frames[1].transform, 'translateX('+100*count/value+'%)');
+      assert.deepEqual(fade.options, reveal.options);
+      assert.equal(reveal.options.delay, digits.options.duration + 2000);
+      assert.deepEqual(wheels.map(a => a.options.duration), [6000000,600000,60000,10000]);
+      for (const {options} of wheels) {
+        assert.equal(options.delay, reveal.options.delay);
+        assert.ok(Math.abs(options.iterationStart * options.duration - options.delay)<1e-6);
       }
-      rows.forEach((text,i) => {
-        assert.equal(text, (i?'约':'')+(value+i)+'%');
-        assert.equal(digits.frames[i].transform, 'translateY('+(-100*i)+'%)');
-        assert.equal(bar.frames[i].transform, 'scaleX('+(value+i)/value+')');
-        assert.ok(plane.frames[i].transform.endsWith('scaleX('+value/(value+i)+')'));
-      });
+      rows.forEach((text,i) => assert.equal(text, (i?'约':'')+(value+i)+'%'));
       stop();
       assert.ok(animations.every(a=>a.cancelled));
     }

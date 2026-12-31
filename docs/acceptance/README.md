@@ -77,7 +77,7 @@ node tools/audit-mainland-roads.mjs > "$work/roads.csv" 2> "$work/roads.json"
 
 ## 发布前人工抽查
 
-加载进度可用 `/?tour=panorama&weather=clear&streamStats` 复查。在浏览器限速后观察地形、道路和远景大文件，确认数字和飞机同步，重试时上一轮的回调不会改变新进度。倒影和首帧若绘制较慢，会在“约”标记下估算进度，达到该步上限两秒后显示这一步的绘制用时。开启系统的减少动态效果后只显示实测节点。首帧提交前不能显示 100%。
+加载进度可用 `/?tour=panorama&weather=clear&streamStats` 复查。在浏览器限速后观察地形、道路和远景大文件，确认数字和飞机同步，重试时上一轮的回调不会改变新进度。普通阶段连续 5 秒没有新进度时，百分比切换为本次等待时长，飞机留在已确认的位置。下一次更新恢复百分比。倒影和首帧若绘制较慢，会在“约”标记下估算进度，达到该步上限两秒后显示这一步的绘制用时。开启系统的减少动态效果后只显示实测节点。首帧提交前不能显示 100%。
 
 对照 `streamingStats().stages` 的 `firstScene - launch`、`firstReflection - firstScene` 和 `submitted - firstReflection` 分开记录场景准备、倒影和首帧提交。总时长用 `xm-controls` 与同轮 `xm-launch` 的时间差，注明是否使用软件渲染。
 

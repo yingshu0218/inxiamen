@@ -293,11 +293,10 @@ h1 {
   height: 5px;
   margin: 1.4rem 0 1.15rem;
   border-radius: 5px;
-  background: #fff5de47;
+  background: linear-gradient(90deg, #e7a960 var(--progress, 0%), #fff5de47 var(--progress, 0%));
 }
 .load-fill {
   position: relative;
-  transform-origin: left;
   height: 100%;
   width: var(--progress, 0%);
   color: #ffda94;
@@ -327,7 +326,7 @@ h1 {
 @media (prefers-reduced-motion: no-preference) {
   /* Keep motion on the compositor while the GPU is uploading the next
      batch. The aircraft itself always marks the reported percentage. */
-  #load-track:not([aria-valuenow="100"])::after {
+  #load-track:not(.drawing):not([aria-valuenow="100"])::after {
     content: '';
     position: absolute;
     inset: 0 auto 0 0;
@@ -336,7 +335,7 @@ h1 {
     background: linear-gradient(90deg, transparent, #fff1bbbd, transparent);
     animation: load-trail 1.65s linear infinite;
   }
-  #load-track:not([hidden]):not([aria-valuenow="100"]) + #load-phase::after {
+  #load-track:not(.drawing):not([hidden]):not([aria-valuenow="100"]) + #load-phase::after {
     content: '…';
     animation: load-pulse .9s ease-in-out infinite alternate;
   }
@@ -349,6 +348,7 @@ h1 {
     animation: load-pulse 1s ease-in-out infinite alternate;
   }
   @keyframes load-pulse { to { opacity: .4; } }
+  #load-track.drawing .load-fill svg { filter: none; }
 }
 @media (max-height: 480px) {
   .flight-loading { bottom: max(5vh, env(safe-area-inset-bottom) + 10px); }
