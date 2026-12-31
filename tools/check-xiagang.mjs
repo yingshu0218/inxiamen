@@ -16,6 +16,12 @@ import survey from '../src/ordinary-surveys/xm-039-xiagang.json' with {type:'jso
 const world=await openWorld('.',false,{packed:true});
 try {
   const {geo}=world;
+  // One trunk was below the ramp. The other was outside the asphalt,
+  // but its 5.7 m crown reached the elevated edge at mid-canopy height.
+  const {clearedIslandStem}=await world.load('src/scenery-groves.js');
+  for(const [x,z] of [[-4248,3689],[-4431,3839]]) {
+    assert(clearedIslandStem(x,z), `Tree intersects bridge deck at ${x},${z}`);
+  }
   const {drawCityVolume}=await world.load('src/city-volume-mesh.js');
   const ground=new MeshBatch(), obstacles=new ObstacleIndex(), lamps=new LampBatch();
   const plants=[], solids=[], faces=[0,0,0];
