@@ -31,12 +31,10 @@ export function createLaunchProgress({ warm, airliner }, display) {
     ...(airliner && {
       approach: [1, '正在加载波音 787 与进场地形'],
       approachFiles: [16, '正在准备客机与涂装'],
-      windows: [6, '正在校准进场视角'],
     }),
     camera: [3, '正在设置飞行视角'],
-    scene: [4, '正在绘制海面倒影'],
-    reflection: [warm ? 8 : 15, '正在绘制第一帧'],
-    ready: [warm ? 6 : 23, '加载完成'],
+    scene: [4, '正在绘制第一帧'],
+    ready: [warm ? 3 : 23, '加载完成'],
   };
   const total = Object.values(steps).reduce((sum, [weight]) => sum + weight, 0);
   const completed = new Map();
@@ -53,10 +51,9 @@ export function createLaunchProgress({ warm, airliner }, display) {
     if (percent === shown && next === label) return;
     shown = percent;
     label = next;
-    // Only these two synchronous WebGL calls have no finer-grained events.
-    // Keep the next confirmed percentage (especially 100) out of reach.
-    const pending = name === 'scene' ? 'reflection' : name === 'reflection' ? 'ready' : null;
-    const limit = pending ? Math.min(99, Math.round(100 * (work + steps[pending][0]) / total) - 1) : percent;
+    // First submission is the last blocking draw. Only its completion
+    // can report 100%, regardless of later background refinements.
+    const limit = name==='scene' ? 99 : percent;
     display(percent, label, limit);
   };
 }

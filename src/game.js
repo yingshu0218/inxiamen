@@ -1,5 +1,6 @@
 import {pageRenderer} from './page-renderer.js';
 import { loadBatch, paintProgress } from './launch-progress.js';
+import { flightDetails, parcelsInReach } from './streaming/flight-details.js';
 import {regionalTerrain} from './regional-terrain.js';
 import {releaseBindings} from './render-memory.js';
 import * as THREE from 'three';
@@ -27,8 +28,14 @@ const trafficStartMinute = 14 * 60 + 44;
 
 export async function createGame(host, sound, onFrame, onArrival, loading, startInPanorama=false) {
   const startup = {};
+  const details=flightDetails();
+  let handedOff=false, liveFrames=0;
   let stages=startup, sequence=0;
   function beginEntry(){
+    renderer.setAnimationLoop(null);
+    details.suspend();
+    running=handedOff=false;
+    liveFrames=0;
     const launch=performance.getEntriesByName('xm-launch').at(-1)?.startTime;
     stages={launch,entry:performance.now(),sequence:++sequence,reused:sequence>1};
     if(sequence===1)Object.assign(stages,startup);
@@ -77,7 +84,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     stage('renderer');
     // Overlap skyline decompression and district textures with terrain work.
     const launch = {
-      optimized: true, stage,
+      optimized: true, stage, details,
+      wantParcels:()=>parcelsInReach(camera,canvas.height),
       terrain: fraction => loading('groundBytes', fraction),
       city: fraction => loading('buildingBytes', fraction),
       roads: fraction => loading('roadBytes', fraction),
@@ -163,7 +171,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
       ...scenery.streaming.stats(), terrain:geo.terrainStats?.(),outer:outer.stats(), mirror:atmosphere.mirrorStats(), context:{...context}, stages:{...stages}, startup:{...startup}, frames:samples.read(), callbackFrames:callbackFrames.read(), stampFrames:stampFrames.read(),
       phases:phases.read(), budget:budget.read(),
       documentStart:performance.timeOrigin,navigation:performance.getEntriesByType('navigation')[0]?.type,
-      overviewPasses, shadows:renderer.shadowMap.enabled, ratio:renderer.getPixelRatio(), maxTextures:renderer.capabilities.maxTextures,
+      overviewPasses, details:details.stats(), liveFrames, shadows:renderer.shadowMap.enabled, ratio:renderer.getPixelRatio(), maxTextures:renderer.capabilities.maxTextures,
       direction:camera.rotation.toArray(), minute:atmosphere.state.minute,
       localDate:atmosphere.state.day.localDate,seconds:localSeconds(),target:watched?.id,
       camera:camera.position.toArray(), fov:camera.getEffectiveFOV(),
@@ -221,7 +229,6 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     lastEntry = 0,
     tick = 0;
   let flybyEnd=0, flybyRate=1, departureStation=null;
-  let approachViewsReady = false;
   let orbiting = false, orbitTime = 0, orbitHeading = 0, overviewWeather = false;
   // Arrival and panorama have different defaults. An explicit selection
   // (including a random draw) follows the viewer across route changes.
@@ -283,6 +290,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
   const lifecycle=pageRenderer(canvas,context,{
     release(){
       renderer.setAnimationLoop(null);
+      details.suspend();
       scenery.releaseView();
       const count=releaseBindings([scene,touring?.plane.group,arrival?.plane.group]);
       // Outside a draw the shared overview material is detached.
@@ -300,9 +308,10 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
       budget.reset();
       resetStats();
       lastTime=0;
-      if(running){
+      if(running && handedOff){
         resize();
         preview();
+        details.resume();
         renderer.setAnimationLoop(frame);
       }
     },
@@ -364,7 +373,9 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     }
     if(diagnostics){phases.trafficPart('follow');phases.mark('traffic');}
     helicopter.detail(camera.position, watched?.rotorcraft && rig.mode === 'nose');
-    scenery.updateView(dt,camera,canvas.height);
+    // The resident skyline, roads and collision surfaces already cover
+    // the whole map. Start near-tile requests only for the live camera.
+    if(handedOff)scenery.updateView(dt,camera,canvas.height);
     if(diagnostics)phases.mark('stream');
     const darkness = atmosphere.state.darkness;
     aircraft?.update(dt, flight, darkness);
@@ -402,47 +413,22 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     }
   }
   async function enterView(progress) {
-    // Settle the actual eye (including preset or helicopter) before sampling
-    // the view. Keep simulation time fixed across both render passes.
+    atmosphere.setCityReflection(false);
     render(0, undefined, true);
     progress('scene');
-    await paintProgress();
-    if (context.lost) throw Error('WebGL context lost');
-    drawCity(() => atmosphere.prepareReflection(camera));
-    stage('firstReflection');
-    progress('reflection');
     await paintProgress();
     if (context.lost) throw Error('WebGL context lost');
     submitFrame();
     running = true;
     onFrame();
     stage('submitted');
-    // Let the submitted view reach the screen before queuing another
-    // full city draw behind the 100% panel.
-    requestAnimationFrame(() => {
-      if (running && !context.lost && !context.cached) renderer.setAnimationLoop(frame);
-    });
   }
-  async function prepareApproachViews(progress) {
-    // Facing the city for the first time uploads the coastal terrain, buildings and rail viaducts.
-    // Visit the regular camera angles during loading so key input only changes the view.
-    const scissor = renderer.getScissor(new THREE.Vector4());
-    const scissorTest = renderer.getScissorTest();
-    renderer.setScissor(0, 0, 1, 1);
-    renderer.setScissorTest(true);
-    try {
-      const modes = ['rightWindow', 'leftWindow', 'chase'];
-      for (const [i, mode] of modes.entries()) {
-        rig.setMode(mode, flight);
-        render(0);
-        progress('windows', (i + 1) / modes.length);
-        await paintProgress();
-      }
-      approachViewsReady = true;
-    } finally {
-      renderer.setScissor(scissor);
-      renderer.setScissorTest(scissorTest);
-    }
+  function startFrames() {
+    if(!running || handedOff)return;
+    handedOff=true;
+    if(context.lost || context.cached)return;
+    details.resume();
+    renderer.setAnimationLoop(frame);
   }
   function frame(now) {
     // A browser can deliver an old rAF timestamp after a long main-thread
@@ -464,6 +450,11 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     }
     const dt = Math.min(0.13, Math.max(0, raw));
     if (!cabinOnly) {
+      // Leave the first interactive frame for navigation. Do not combine
+      // the first mirror capture with an optional texture replacement.
+      liveFrames++;
+      if(liveFrames===2)atmosphere.setCityReflection(true);
+      else if(liveFrames>2)details.advance();
       // setPixelRatio resizes the backing canvas and discards its pixels.
       // Never change it after the only draw of this animation callback.
       const ratio=renderer.getPixelRatio();
@@ -697,8 +688,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     resize();
     if (station.airliner) {
       const mode = { '787-city': 'leftWindow', '787-harbor': 'rightWindow' }[station.id] || 'chase';
-      if (!approachViewsReady && mode === 'chase' && flight.phase === 'approach') await prepareApproachViews(progress);
-      else progress('windows');
+      // Window cameras load their visible tiles on the first actual switch.
       rig.setMode(mode, flight);
       if (station.id === '787-full') rig.reset(flight.heading, -1.15);
       if (['787', '787-short', '787-final'].includes(station.id)) {
@@ -768,6 +758,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     scenery,
     launch,
     launchFree,
+    startFrames,
     get orbiting() { return orbiting; },
     takeOverPanorama,
     visit,
@@ -813,7 +804,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading, start
     },
     stop({retarget=false}={}) {
       orbiting = overviewWeather = false;
-      running = false;
+      running = handedOff = false;
+      details.suspend();
       renderer.setAnimationLoop(null);
       if(retarget)scenery.streaming.retarget();
       else scenery.releaseView();

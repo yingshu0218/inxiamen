@@ -44,9 +44,7 @@ for (const warm of [false, true]) {
       progress('approachFiles');
     }
     progress('camera');
-    if (airliner) progress('windows');
     progress('scene');
-    progress('reflection');
     assert.ok(seen.at(-1).value >= 75);
     assert.ok(seen.every(item => item.value < 100));
     assert.equal(seen.some(item => item.label.includes('787')), airliner);
@@ -55,9 +53,9 @@ for (const warm of [false, true]) {
     progress('ready');
     progress('cityFiles');
     assert.deepEqual(seen.filter(item => item.value === 100), [{ value: 100, label: '加载完成' }]);
-    assert.deepEqual(estimates.map(e => e.label), ['正在绘制海面倒影', '正在绘制第一帧']);
-    assert.equal(estimates[0].limit, estimates[1].value - 1);
-    assert.equal(estimates[1].limit, 99);
+    assert.deepEqual(estimates.map(e => e.label), ['正在绘制第一帧']);
+    assert(!seen.some(item=>/海面倒影|校准进场/.test(item.label)));
+    assert.equal(estimates[0].limit, 99);
     for (const {value, limit} of estimates) {
       const animations = [];
       function animate(frames, options) {

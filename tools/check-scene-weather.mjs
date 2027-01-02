@@ -282,6 +282,26 @@ try {
   capture();
   capture();
   assert.equal(captures, 7);
+  // An entry renders the moving sky and waves alone. The two water
+  // surfaces must share the disabled sampler and subsequent fade.
+  const coast=sea.children.find(node=>node.material?.name==='岸带水面');
+  for(let attempt=0;attempt<2;attempt++){
+    const before=atmosphere.mirrorStats().passes;
+    atmosphere.setCityReflection(false);
+    capture();
+    assert.equal(atmosphere.mirrorStats().passes,before);
+    assert.equal(atmosphere.mirrorStats().blend,0);
+    assert.equal(coast.material.uniforms.tDiffuse.value,null);
+    assert.equal(coast.material.uniforms.cityReflection,sea.material.uniforms.cityReflection);
+    atmosphere.setCityReflection(true);
+    assert.equal(coast.material.uniforms.tDiffuse.value,sea.getRenderTarget().texture);
+    sample('cloudless',.016);
+    capture();
+    assert.equal(atmosphere.mirrorStats().passes,before+1);
+    assert(atmosphere.mirrorStats().blend>0 && atmosphere.mirrorStats().blend<1);
+    for(let i=0;i<8;i++)sample('cloudless',.05);
+    assert.equal(atmosphere.mirrorStats().blend,1);
+  }
   distant.dispose();
   shade.dispose();
   console.log(JSON.stringify(rows,null,2));

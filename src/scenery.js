@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { loadBatch } from './launch-progress.js';
 import { readResidentTrees } from './streaming/launch-base.js';
+import { entryShade } from './streaming/flight-details.js';
 import { cityRelief } from './city-relief.js';
 import { buildBayYards } from './coast/bay-yards.js';
 import { approachCityDarkness, updateStreetClimate } from './city-night-lighting.js';
@@ -79,11 +80,11 @@ export function prepareScenery(bakeStreets, maxTextureSize, mobile=false, onProg
   return loadBatch([
     base,
     readRoofRelief(maxTextureSize),
-    readStreetManifest(bakeStreets, launch?.roads),
+    readStreetManifest(bakeStreets, launch?.roads, launch?.details),
     readTrees(launch?.optimized),
     readBinary('/scenery/gulangyu-cover.bin'),
     new THREE.TextureLoader().loadAsync('/scenery/canopy-atlas.webp'),
-    new THREE.TextureLoader().loadAsync('/scenery/island-shade.webp'),
+    launch?.details ? entryShade(launch.details) : new THREE.TextureLoader().loadAsync('/scenery/island-shade.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/old-town-signs.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/hubin-reflection.webp'),
     new THREE.TextureLoader().loadAsync('/scenery/sunlight-inscriptions.png'),

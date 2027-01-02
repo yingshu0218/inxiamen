@@ -641,7 +641,10 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
     updateHUD();
     status.textContent = '';
     performance.mark('xm-controls');
-    requestAnimationFrame(()=>performance.mark('xm-next-frame'));
+    requestAnimationFrame(()=>{
+      performance.mark('xm-next-frame');
+      sim.startFrames();
+    });
     if (celestialEvent) showCelestialHint(celestialEvent, cameraPoint.eventMinute);
     else if (sim.orbiting) showHint(coarse.matches
       ? '单指环顾 · 双指缩放 · 自动环绕持续进行'

@@ -1,5 +1,6 @@
 import { bayTracks } from './coast/bay-tracks.js';
 import { loadBatch } from './launch-progress.js';
+import { parcelTexture } from './streaming/flight-details.js';
 import { shadeStreetLevel } from './city-relief.js';
 import { islandShadeGLSL } from './island-shade.js';
 import { hillField, hillDefaults, hillVertex } from './hill-light.js';
@@ -140,7 +141,8 @@ export async function loadGeography(renderer, runway, {packed=false,bake,onProgr
     resource('inland-water.json','json'),
     textureLoader.loadAsync('/geo/urban-surface.webp'),
     textureLoader.loadAsync('/geo/district-paving.webp'),
-    textureLoader.loadAsync('/geo/island-parcels.webp'),
+    launch?.details ? parcelTexture(launch.details,'/geo/island-parcels.webp',launch.wantParcels)
+      : textureLoader.loadAsync('/geo/island-parcels.webp'),
     textureLoader.loadAsync('/scenery/bridge-court-ground.webp'),
     textureLoader.loadAsync('/geo/coast-lots-v2.webp'),
   ], onProgress);

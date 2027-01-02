@@ -34,10 +34,10 @@ npm test
 
 | 场景 | 命令 | 覆盖 |
 | --- | --- | --- |
-| 开发自查 | `npm test` | 10 项，含 787 全程、航班观察、页面资源释放、启动进度、启动资源包、渲染预算、天文时钟、建筑分块、本岛路网和环岛路 |
-| 提交前 | `npm run test:regression` | 42 个检查和道路审计。含核心组、[双塔造型与避障](twins-02.md)、[直升机航线与跟拍](helicopter-01.md)、[岛内平交口与接缝](roads-01.md)、[道路错位、重叠和断口](roads-02.md)、[客机外形与涂装](aircraft-01.md)、飞行与交通、天气和云层、场景切换、纹理、住宅轮廓、HTTP 及取消请求 |
+| 开发自查 | `npm test` | 11 项，含 787 全程、航班观察、页面资源释放、启动进度、进入后分批加载、启动资源包、渲染预算、天文时钟、建筑分块、本岛路网和环岛路 |
+| 提交前 | `npm run test:regression` | 43 个检查和道路审计。含核心组、[双塔造型与避障](twins-02.md)、[直升机航线与跟拍](helicopter-01.md)、[岛内平交口与接缝](roads-01.md)、[道路错位、重叠和断口](roads-02.md)、[客机外形与涂装](aircraft-01.md)、飞行与交通、天气和云层、场景切换、纹理、住宅轮廓、HTTP 及取消请求 |
 | 测绘或地块变更 | `npm run test:surveys` | 高崎进近楼体、普通楼增量、会展下穿网格和道路审计 |
-| 发布前离线回归 | `npm run test:all` | 自动发现 113 个可独立执行的检查，另加道路审计。其余 2 个辅助文件由环岛路主脚本调用，6 个专项脚本需要另备输入 |
+| 发布前离线回归 | `npm run test:all` | 自动发现 123 个可独立执行的检查，另加道路审计。其余 2 个辅助文件由环岛路主脚本调用，6 个专项脚本需要另备输入 |
 
 以上组有重叠。后三组均先构建到新的临时目录，启动仅监听本机的随机端口预览，结束后关闭。`Logs` 行给出目录，内有逐项 `.log`、退出结果 `summary.json` 和构建清单 `build.json`。单项失败会让整组返回非零。临时导出的楼体、报告和构建不写回 `public/`。
 
@@ -79,9 +79,13 @@ node tools/audit-mainland-roads.mjs > "$work/roads.csv" 2> "$work/roads.json"
 
 ## 发布前人工抽查
 
-加载进度可用 `/?tour=panorama&weather=clear&streamStats` 复查。在浏览器限速后观察地形、道路和远景大文件，确认数字和飞机同步，重试时上一轮的回调不会改变新进度。普通阶段连续 5 秒没有新进度时，百分比切换为本次等待时长，飞机留在已确认的位置。下一次更新恢复百分比。倒影和首帧若绘制较慢，会在“约”标记下估算进度，达到该步上限两秒后显示这一步的绘制用时。开启系统的减少动态效果后只显示实测节点。首帧提交前不能显示 100%。
+加载进度可用 `/?tour=panorama&weather=clear&streamStats` 复查。在浏览器限速后观察地形、道路和远景大文件，确认数字和飞机同步，重试时上一轮的回调不会改变新进度。普通阶段连续 5 秒没有新进度时，百分比切换为本次等待时长，飞机留在已确认的位置。下一次更新恢复百分比。首帧若绘制较慢，会在“约”标记下估算进度，达到该步上限两秒后显示这一步的绘制用时。开启系统的减少动态效果后只显示实测节点。首帧提交前不能显示 100%。
 
-对照 `streamingStats().stages` 的 `firstScene - launch`、`firstReflection - firstScene` 和 `submitted - firstReflection` 分开记录场景准备、倒影和首帧提交。总时长用 `xm-controls` 与同轮 `xm-launch` 的时间差，注明是否使用软件渲染。
+对照 `streamingStats().stages` 的 `firstScene - launch` 和 `submitted - firstScene` 分开记录场景准备和首帧提交。总时长用 `xm-controls` 与同轮 `xm-launch` 的时间差，注明是否使用软件渲染。冷启动进入前只绘制目标机位，787 进场不再预绘两侧舷窗。海面保留天光、云和波浪。初次进入时 `mirror.passes` 应为 0，第二个活动帧启用城市倒影，在海面可见时按当前机位捕获，`mirror.blend` 渐增到 1。
+
+在 `?streamStats` 下读取 `document.querySelector('#world canvas').streamingStats()`。冷启动时核对 `details.firstRequest` 晚于 `xm-controls`。支巷铺面、高清地面阴影和地块细节通过 `details.waiting`、`active`、`ready`、`finished` 和 `failed` 查看。地块数据供近处使用，4.6 米投影不足半个物理像素时可留在等待队列，降低高度或放大后应读取。每帧最多替换一张纹理或补 12 个支巷地块，按约 2 毫秒的预算在地块之间让出执行权。进入后立即返回大厅再进入，确认未发生过期回调、支巷重叠或进度回退。`node tools/check-flight-details.mjs` 复查分批安装、取消重试、投影阈值及远近切换。
+
+如更新 `public/scenery/island-shade.webp`，在安装有 ImageMagick 的环境中运行 `node tools/pack-entry-shade.mjs` 重建首屏三通道阴影数据并同步提交目录。保留完整分辨率原文件，移除旧目录指向的过时首屏包。原始阴影、预制包及目录之间的对应关系由核心检查核对。
 
 白天全景可在 `streamingStats().mirror` 检查 `widePasses`。相机高度至少 3,000 米且倒影纹理每像素覆盖至少 10 米时，这个计数会随简化的倒影绘制增加。转入低空、夜间或放大至低于该覆盖范围后应恢复完整倒影，主视图始终保留原模型。用 `node tools/check-scene-weather.mjs` 复查倍率切换和绘制中断后的恢复，用 `node tools/check-launch-base.mjs` 复查道路与天际线数据。
 

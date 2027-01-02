@@ -175,6 +175,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     chartBounds: { value: new THREE.Vector4(xmin, zmin, xmax - xmin, zmax - zmin) },
     waveDrift: {value:new THREE.Vector2()},
     bridgeGain: {value:1},
+    cityReflection: {value:1},
     rough: { value: 0.5 },
     fogDensity: { value: 0 },
     waves: { value: waterSlopes() },
@@ -222,7 +223,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     varying vec3 wp; varying vec4 mirrorCoord; uniform float moonIllumination; uniform sampler2D tDiffuse; uniform sampler2D shoreMap; uniform sampler2D waves; uniform vec2 waveDrift; uniform vec4 chartBounds; uniform float rough; uniform float fogDensity;
     uniform sampler2D urbanSurface; uniform vec4 urbanBounds;
     float noise2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash21(i),hash21(i+vec2(1,0)),f.x),mix(hash21(i+vec2(0,1)),hash21(i+vec2(1,1)),f.x),f.y);}
-    uniform vec2 mirrorTexel; uniform mat4 textureMatrix; uniform float bridgeGain;
+    uniform vec2 mirrorTexel; uniform mat4 textureMatrix; uniform float bridgeGain; uniform float cityReflection;
     // Integrate a rough reflection over its footprint. All taps share one slowly
     // advecting swell; a subpixel cable or window keeps its energy when it moves.
     vec4 harborReflection(vec2 uv,vec2 along,float radius,float lod){
@@ -330,7 +331,10 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       proj+=mirrorTexel*(vertical*dot(mirrorSwell,radial)*4.8+horizontal*dot(mirrorSwell,crosswater)*1.4);
       float spread=mix(1.29,5.9,night)*(.88+.30*rough)*(1.-.32*sheltered);
       float lod=mix(.31,1.60,night)+.36*rough-.32*sheltered;
-      vec4 mirror=harborReflection(proj,vertical*mirrorTexel,spread,lod);
+      // The sky, moving waves and sun are available before the first city
+      // capture. Don't sample an uninitialised target in either water pass.
+      vec4 mirror=vec4(0.);
+      if(cityReflection>0.)mirror=harborReflection(proj,vertical*mirrorTexel,spread,lod)*cityReflection;
       float edge=smoothstep(0.,.032,min(min(proj.x,proj.y),min(1.-proj.x,1.-proj.y)));
       // The capture is over transparent black. Its filtered colour already contains coverage.
       sky=sky*(1.-edge*mirror.a)+mirror.rgb*edge;
@@ -461,10 +465,11 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     clearColor = new THREE.Color(),
     lastMirrorPos = new THREE.Vector3();
   const lastMirrorRotation = new THREE.Quaternion();
-  let mirrorFrames=0,mirrorPasses=0,widePasses=0;
+  let mirrorFrames=0,mirrorPasses=0,widePasses=0,reflectCity=true;
   let lastMirror = -1,
     mirrorMinute = -2000, mirrorAspect=0, mirrorFov=0, wideMirror=false;
   sea.onBeforeRender = function (r, s, c) {
+    if(!reflectCity)return;
     mirrorFrames++;
     const time = uniforms.skyTime.value,
       changedTime = Math.abs(state.minute - mirrorMinute) > 1;
@@ -580,6 +585,8 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
   let lastWeatherMode, lastForecast, weatherStart = 0;
   function update(dt, camera, aircraft, viewer, overview,region=geo) {
     state.time += dt;
+    if(reflectCity && waterUniforms.cityReflection.value<1)
+      waterUniforms.cityReflection.value=Math.min(1,waterUniforms.cityReflection.value+Math.min(dt,.05)*3);
     const celestial = advanceCelestialClock(state, dt);
     const m = state.time;
     const weatherWave = 0.5 + 0.33 * Math.sin(m / 127 - 0.9) + 0.17 * Math.sin(m / 57 + 0.6);
@@ -697,14 +704,21 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
     },
     refreshEnvironment,
     invalidateReflection() { lastMirror=-Infinity; },
-    // During entry capture the same planar reflection ahead of the main
-    // pass. Its normal camera/time guard reuses it when drawing the sea.
+    setCityReflection(enabled) {
+      reflectCity=enabled;
+      lastMirror=-Infinity;
+      waterUniforms.cityReflection.value=0;
+      sea.material.uniforms.tDiffuse.value=enabled ? mirrorTexture : null;
+    },
+    // Explicit capture for offline views. In flight the sea captures the
+    // current eye automatically, only when it actually enters the frustum.
     prepareReflection(camera) {
       scene.updateMatrixWorld();
       camera.updateMatrixWorld();
       sea.onBeforeRender(renderer, scene, camera);
     },
-    mirrorStats:()=>({frames:mirrorFrames,passes:mirrorPasses,widePasses}),
+    mirrorStats:()=>({frames:mirrorFrames,passes:mirrorPasses,widePasses,enabled:reflectCity,
+      blend:waterUniforms.cityReflection.value}),
     clouds,
     update,
     facadeSky: {
