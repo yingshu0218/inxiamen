@@ -696,6 +696,7 @@ export async function createAtmosphere(scene, geo, renderer, assets=prepareAtmos
       mirrorMinute=-2000;
     },
     refreshEnvironment,
+    invalidateReflection() { lastMirror=-Infinity; },
     // During entry capture the same planar reflection ahead of the main
     // pass. Its normal camera/time guard reuses it when drawing the sea.
     prepareReflection(camera) {

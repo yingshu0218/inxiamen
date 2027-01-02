@@ -72,6 +72,7 @@ mapSiteType.onchange = () => {
   renderCharts();
 };
 let chartAirliner = false, chartKind = 'route', selection, terrainBounds;
+let drawExpoChart, loadingExpoChart;
 const mapSelections = new Map();
 let mapWeatherService, sceneWeatherService, appliedWeatherPoint, queriedSelection;
 const sameWeatherPoint = (a,b) => a && b && a.lat === b.lat && a.lon === b.lon && a.name === b.name;
@@ -192,7 +193,7 @@ function renderCharts() {
     const sites = services ? citySites.filter(site => serviceTypeById.get(site.id) === services) :
       brtDetails.open ? [...cityOverview, ...brtViews] : cityOverview;
     drawChart(chart, islands, marker, true, chartAirliner ? regionalChart : reliefChart, chartAirliner, inFlight,
-      chartKind === 'city' && brtDetails.open, mapNavigation.view, {kind:chartKind, sites, selection});
+      chartKind === 'city' && brtDetails.open, mapNavigation.view, {kind:chartKind, sites, selection, drawExpoChart});
   }
 }
 function aircraftLabel(aircraft) {
@@ -243,6 +244,17 @@ function selectChart(kind, airliner = false) {
   chartKind = kind;
   const city = kind === 'city';
   chartAirliner = !city && !!airliner;
+  // Only the full island charts draw the detailed Expo Garden paths. Repaint
+  // the current viewport on arrival, never an old selection or a closed map.
+  if (!chartAirliner && !drawExpoChart && !loadingExpoChart) {
+    loadingExpoChart = import('./parks/yuanbo-ground/chart.js').then(module => {
+      drawExpoChart = module.drawExpoChart;
+      if (mapIsOpen() && !chartAirliner) renderCharts();
+    }, () => {
+      // The base map remains usable. Retry when opening the island map again.
+      loadingExpoChart = undefined;
+    });
+  }
   selection = mapSelections.get(viewKey());
   if (chartAirliner && !regionalChart.src) regionalChart.src = '/geo/arrival-coast.webp';
   byId('city-tab').setAttribute('aria-pressed', String(city));
@@ -463,7 +475,7 @@ function startLoading(title, airliner) {
   progress('lobby');
   return progress;
 }
-async function ensureGame(progress) {
+async function ensureGame(progress, panoramic) {
   if (game) return game;
   if (!loadingGame)
     loadingGame = import('./game.js')
@@ -481,7 +493,7 @@ async function ensureGame(progress) {
               ' 公里。';
             openPanel('arrived');
           },
-          progress
+          progress, panoramic
         )
       )
       .then((value) => {
@@ -565,7 +577,7 @@ async function launch(id, lightPreset, { deferAudio = false, restart = false, ca
   const progress = startLoading(title, station.airliner);
   for (const button of lobby.querySelectorAll('.depart-actions button')) button.disabled = true;
   try {
-    const sim = await ensureGame(progress);
+    const sim = await ensureGame(progress, panoramic);
     if (celestialEvent) {
       cameraPoint = celestialView(astronomyDay(), celestialEvent, sim.geo);
       if (!cameraPoint) {

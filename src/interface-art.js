@@ -1,7 +1,6 @@
 import { crossingViews, mapRoute, stations, runway, sunlightView, venueViews } from './route.js';
 import { arrivalMap, arrivalStops } from './airliner-arrival.js';
 import { brtChartLines, brtViews } from './brt-layout.js';
-import { drawExpoChart } from './parks/yuanbo-ground/chart.js';
 
 const symbols = {
   shuffle: '<path d="M3 6h2.3c5.6 0 7.2 12 13 12H21m-3-3 3 3-3 3M3 18h2.3c2 0 3.3-1.6 4.8-3.7m3.7-5C15.2 7.5 16.6 6 18.3 6H21m-3-3 3 3-3 3"/>',
@@ -204,7 +203,7 @@ export function drawChart(canvas, islands, flight = null, large = false, relief 
     ctx.lineWidth = large ? 1.45 : 1.25;
     ctx.stroke();
   }
-  if(large&&!airliner)drawExpoChart(ctx,tx,ty,scale,w,h,display?.kind==='city');
+  if(large&&!airliner)display?.drawExpoChart?.(ctx,tx,ty,scale,w,h,display.kind==='city');
   const circuit = flight?.rotorcraft && (!large || display?.kind === 'city');
   const line = circuit ? flight.track : display?.kind === 'city' ? null : airliner ? arrivalMap : mapRoute;
   if (line) {

@@ -1,9 +1,11 @@
 import { BufferAttribute, BufferGeometry, Mesh } from 'three';
+import { decodePlanes } from './byte-planes.js';
 
 // One visible owner per face. Retain the actual dry, terrain-following
 // triangles (including their surveyed widths and UVs) while a more detailed
 // street tile is absent, outside the streaming radius, or loading.
-export function islandStreetFloors(bytes, manifest, group, material) {
+export function islandStreetFloors(packet, manifest, group, material) {
+  const bytes=decodePlanes(packet);
   const data=new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const start=4+data.getUint32(0,true);
   const info=JSON.parse(new TextDecoder().decode(bytes.subarray(4,start)));

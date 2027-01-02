@@ -16,6 +16,9 @@ export default defineConfig({
         codeSplitting: {
           includeDependenciesRecursively: false,
           groups: [
+            // The tower layout reads the glass dimensions at module scope.
+            // Keep those constants out of the cyclic scene/landmark chunks.
+            {name: 'straits', priority: 11, test: /\/src\/straits-glass\.js$/},
             // The hill attributes share a GPU buffer. Keep its three classes
             // with the renderer instead of the lobby's maths and geometry.
             {name: 'interleaved', priority: 11, test: /\/three\/src\/core\/(?:Instanced)?InterleavedBuffer(?:Attribute)?\.js$/},

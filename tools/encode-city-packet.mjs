@@ -25,6 +25,14 @@ export function encodeCityPacket(bytes) {
       if (mesh.attributes.uv) field(...mesh.attributes.uv);
       field(mesh.index);
     }
+  } else if (meta.mask && meta.tiles) {
+    // The fallback alleys store unique vertices per tile, unlike the
+    // repeated quads of the main road network.
+    for (const tile of meta.tiles) {
+      add(tile.xyz, 4, 3);
+      add(tile.uv, 4, 2);
+      add(tile.index, 2);
+    }
   } else {
     add(meta.cells, 4);
     add(meta.shapes, 4);
@@ -36,6 +44,7 @@ export function encodeCityPacket(bytes) {
     for (const tile of meta.tiles) add(tile[4], 4, 2);
   }
   ranges.sort((a, b) => a[0] - b[0]);
+  if (!ranges.length) return bytes;
   const header = Buffer.alloc(8 + ranges.length * 12);
   header.write('XMP1');
   header.writeUInt32LE(ranges.length, 4);

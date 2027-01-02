@@ -104,6 +104,16 @@ try {
       for(const dep of chunk.imports)visit(chunks.get(dep));
     }
     for(const chunk of chunks.values())if(chunk.isEntry)visit(chunk);
+    for(const chunk of chunks.values()){
+      const modules=Object.keys(chunk.modules).map(id=>id.replaceAll('\\','/'));
+      if(initial.has(chunk))for(const id of modules){
+        assert(!/\/src\/(architecture-material\.js|parks\/yb\.json)$/.test(id),
+          id+' must remain outside the lobby');
+      }
+      if(modules.some(id=>id.endsWith('/src/straits-glass.js'))){
+        assert.equal(chunk.imports.length,0,'Tower dimensions must load without a scene dependency');
+      }
+    }
     const sizes=[...chunks.values()].map(c=>({file:c.fileName,lobby:initial.has(c),
       bytes:Buffer.byteLength(c.code),gzip:gzipSync(c.code).length}));
     const lobby=sizes.filter(s=>s.lobby).reduce((sum,s)=>sum+s.bytes,0);

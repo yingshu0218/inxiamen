@@ -85,6 +85,10 @@ node tools/audit-mainland-roads.mjs > "$work/roads.csv" 2> "$work/roads.json"
 
 白天全景可在 `streamingStats().mirror` 检查 `widePasses`。相机高度至少 3,000 米且倒影纹理每像素覆盖至少 10 米时，这个计数会随简化的倒影绘制增加。转入低空、夜间或放大至低于该覆盖范围后应恢复完整倒影，主视图始终保留原模型。用 `node tools/check-scene-weather.mjs` 复查倍率切换和绘制中断后的恢复，用 `node tools/check-launch-base.mjs` 复查道路与天际线数据。
 
+同一机位可用 `streamingStats().overviewPasses` 复查远景建筑材质。仅白天、高度至少 3,000 米、按海拔 600 米处估算的 4 米宽窗格投影不超过 1 个实际像素时计数增加。放大或切换夜间后，建筑恢复精细材质，原始顶点和碰撞面不变。若仅改变画布尺寸跨过阈值，倒影也应立即更新。
+
+大厅的静态依赖检查会拒绝提前引入建筑近景材质和园博苑测绘数据，并检查世茂双塔尺寸模块不反向依赖场景。首次打开城市或环岛航线大地图时核对园博苑岸线和游路，加载中关闭面板、切换到 787 航图后不得绘制到旧视口。支巷包无损复原和 156 个地块的远中近切换可用 `node tools/check-island-links.mjs` 复查。
+
 1. `npm run build` 后运行 `npm run preview`，从打印的根地址打开 `/?streamStats`。核对大厅、地图和机型入口，检查控制台、静态资源响应与缓存。实际托管要验证 `.gz` 数据经过或未经过 HTTP 解压时都能正确读取。
 2. 从高崎起飞，按 **P** 切自动驾驶，**M** 打开地图，选筼筜湖。观察自由移动时原航班继续，按 **F** 回原机，**Esc** 暂停后返回大厅。再乘 787，用 **C** 切右侧舷窗。
 3. 在目标 Mac 和移动设备上各测一次冷启动、横竖屏、夜景、跨区、返航和长时间飞行。控制台用 `document.querySelector('#world canvas').streamingStats()` 记录上下文、错误、队列、驻留量和帧耗。固定机位、天气、时钟，再做前后对比。

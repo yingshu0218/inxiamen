@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
+import {encodeCityPacket} from './encode-city-packet.mjs';
 
 export function floorWriter() {
   const blocks=[], tiles=[];
@@ -70,7 +71,7 @@ export function floorWriter() {
       const prefix=Buffer.alloc(4+((header.length+3)&~3),32);
       prefix.writeUInt32LE(prefix.length-4);
       header.copy(prefix,4);
-      const data=gzipSync(Buffer.concat([prefix,...blocks]),{level:9});
+      const data=gzipSync(encodeCityPacket(Buffer.concat([prefix,...blocks])),{level:9});
       writeFileSync(file,data,{flag:'wx'});
       const report=tiles.map(({id,index,midCount})=>[id,index[1]/3,midCount/3]);
       const sum=i=>report.reduce((n,r)=>n+r[i],0);

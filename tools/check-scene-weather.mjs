@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { createServer } from 'vite';
 import { weatherModes, randomWeather, readViewWeather } from '../src/weather-presets.js';
 import { manualWeather } from '../src/weather-patterns.js';
+import { drawOverview, overviewAvailable, overviewMaterial } from '../src/overview-material.js';
 
 // Every manual preset (including clear sky) must be reachable in a single
 // draw. Do not repeat the current choice or enable networking implicitly.
@@ -227,6 +228,29 @@ try {
     camera.updateProjectionMatrix();
     atmosphere.prepareReflection(camera);
   };
+  const near = wall.material;
+  const shade = new THREE.Texture(), distant = overviewMaterial(shade);
+  atmosphere.shadeSurfaces(new THREE.Mesh(undefined,distant));
+  const aerial = {
+    uniforms:{}, vertexShader:THREE.ShaderLib.standard.vertexShader,
+    fragmentShader:THREE.ShaderLib.standard.fragmentShader,
+  };
+  distant.onBeforeCompile(aerial,renderer);
+  assert.equal(aerial.uniforms.islandShade.value, shade);
+  assert.match(aerial.fragmentShader,/coastalAir\(airWorld-cameraPosition/);
+  assert.match(aerial.fragmentShader,/directSunAt\(airWorld\)/);
+  assert(overviewAvailable(camera,320,0));
+  assert(!overviewAvailable(camera,2400,0));
+  assert(!overviewAvailable(camera,320,.01));
+  assert(!overviewAvailable(new THREE.OrthographicCamera(),320,0));
+  assert.throws(() => drawOverview(scene,near,distant,() => {
+    assert.equal(tower.material,distant);
+    assert.equal(low.material,distant);
+    assert.equal(wall.material,near);
+    throw Error('interrupted overview');
+  }), /interrupted overview/);
+  assert.equal(low.material,near);
+  assert.equal(tower.material,near);
   fail = true;
   assert.throws(capture, /failed reflection/);
   assert.equal(target, marker);
@@ -240,6 +264,7 @@ try {
   assert.equal(captures, 2);
   filtered = false;
   camera.zoom = 6;
+  assert(!overviewAvailable(camera,320,0));
   capture();
   camera.zoom = 1;
   filtered = true;
@@ -249,9 +274,16 @@ try {
   capture();
   state.darkness = 0;
   camera.position.y = 210;
+  assert(!overviewAvailable(camera,320,0));
   capture();
   assert.equal(captures, 6);
   assert.equal(atmosphere.mirrorStats().widePasses, 3);
+  atmosphere.invalidateReflection();
+  capture();
+  capture();
+  assert.equal(captures, 7);
+  distant.dispose();
+  shade.dispose();
   console.log(JSON.stringify(rows,null,2));
 } finally {
   THREE.TextureLoader.prototype.loadAsync = originals.load;

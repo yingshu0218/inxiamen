@@ -8,6 +8,7 @@ import { createAtmosphere, prepareAtmosphere, lightPresetMinute } from './atmosp
 import { createAircraft } from './aircraft.js';
 import { resolutionBudget, frameSamples, phaseSamples } from './render-budget.js';
 import { createScenery, prepareScenery } from './scenery.js';
+import { drawOverview, overviewAvailable, overviewMaterial } from './overview-material.js';
 import { Flight } from './flight.js';
 import { AirlinerArrival } from './airliner-arrival.js';
 import { FlightCamera } from './view.js';
@@ -24,7 +25,7 @@ import { engageDetachedFlight } from './airport-flight-motion.js';
 
 const trafficStartMinute = 14 * 60 + 44;
 
-export async function createGame(host, sound, onFrame, onArrival, loading) {
+export async function createGame(host, sound, onFrame, onArrival, loading, startInPanorama=false) {
   const startup = {};
   let stages=startup, sequence=0;
   function beginEntry(){
@@ -69,7 +70,8 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
   canvas.setAttribute('aria-label', '可拖动视角的厦门三维飞行场景');
   const scene = new THREE.Scene(),
     camera = new THREE.PerspectiveCamera(55, 1, 0.55, 82000);
-  let geo, scenery, atmosphere, aircraft, flight;
+  let geo, scenery, atmosphere, aircraft, flight, panorama;
+  let streetFinish, distantFinish, usingOverview=false, overviewPasses=0;
   const startupController = new AbortController();
   try {
     stage('renderer');
@@ -92,6 +94,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       prepareAtmosphere(scene,renderer,startupController.signal),
     ]);
     geo = terrain;
+    panorama = createIslandPanorama(geo.islands.xiamen, geo.bounds);
     stage('terrain');
     scene.add(geo.group);
     atmosphere=await createAtmosphere(scene,geo,renderer,skyAssets);
@@ -106,15 +109,28 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       }
     }
     function prepareMaterials(city,glass,facade,occlusion,roofs){
+      streetFinish=city;
+      distantFinish=overviewMaterial(occlusion);
       // Start linking the largest programs while the CPU builds landmarks.
       // No draw, shader-status query or extra render target is needed here.
       renderer.initTexture(occlusion);
       if (roofs) renderer.initTexture(roofs);
       Object.assign(facade,atmosphere.facadeSky);
       const surfaces=new THREE.Group();
-      surfaces.add(new THREE.Mesh(undefined,city),new THREE.Mesh(undefined,glass));
+      const local=new THREE.Mesh(undefined,city), distant=new THREE.Mesh(undefined,distantFinish);
+      surfaces.add(local,distant,new THREE.Mesh(undefined,glass));
       atmosphere.shadeSurfaces(scene);
       atmosphere.shadeSurfaces(surfaces);
+      // Compile only the likely first variant. This is just a warm-up, the
+      // real eye, backing size and daylight are rechecked at every draw.
+      let warmDistant=false;
+      if (startInPanorama && host.clientHeight && host.clientWidth) {
+        const aspect=host.clientWidth/host.clientHeight;
+        const eye=new THREE.PerspectiveCamera(panorama.frameFov(aspect),aspect);
+        eye.position.copy(panorama.sample(0,aspect).position);
+        warmDistant=overviewAvailable(eye,host.clientHeight*baseRatio,0);
+      }
+      surfaces.remove(warmDistant ? local : distant);
       renderer.compile(scene,camera);
       renderer.compile(surfaces,camera,scene);
       renderer.getContext().flush();
@@ -147,7 +163,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       ...scenery.streaming.stats(), terrain:geo.terrainStats?.(),outer:outer.stats(), mirror:atmosphere.mirrorStats(), context:{...context}, stages:{...stages}, startup:{...startup}, frames:samples.read(), callbackFrames:callbackFrames.read(), stampFrames:stampFrames.read(),
       phases:phases.read(), budget:budget.read(),
       documentStart:performance.timeOrigin,navigation:performance.getEntriesByType('navigation')[0]?.type,
-      shadows:renderer.shadowMap.enabled, ratio:renderer.getPixelRatio(), maxTextures:renderer.capabilities.maxTextures,
+      overviewPasses, shadows:renderer.shadowMap.enabled, ratio:renderer.getPixelRatio(), maxTextures:renderer.capabilities.maxTextures,
       direction:camera.rotation.toArray(), minute:atmosphere.state.minute,
       localDate:atmosphere.state.day.localDate,seconds:localSeconds(),target:watched?.id,
       camera:camera.position.toArray(), fov:camera.getEffectiveFOV(),
@@ -206,7 +222,6 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     tick = 0;
   let flybyEnd=0, flybyRate=1, departureStation=null;
   let approachViewsReady = false;
-  const panorama = createIslandPanorama(geo.islands.xiamen, geo.bounds);
   let orbiting = false, orbitTime = 0, orbitHeading = 0, overviewWeather = false;
   // Arrival and panorama have different defaults. An explicit selection
   // (including a random draw) follows the viewer across route changes.
@@ -270,11 +285,13 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
       renderer.setAnimationLoop(null);
       scenery.releaseView();
       const count=releaseBindings([scene,touring?.plane.group,arrival?.plane.group]);
+      // Outside a draw the shared overview material is detached.
+      distantFinish.dispose();
       renderScene.releaseTargets();
       atmosphere.releaseTargets();
       renderer.renderLists.dispose();
       lastTime=0;
-      return count;
+      return count + 1;
     },
     restore(){
       // Three installs its restore listener before our own.
@@ -365,8 +382,19 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     if(!stages.firstScene)stage("firstScene");
     if (!prepareOnly) submitFrame();
   }
-  function submitFrame() {
+  function drawCity(draw) {
+    const overview=overviewAvailable(camera, canvas.height, atmosphere.state.darkness);
+    if (overview !== usingOverview) atmosphere.invalidateReflection();
+    usingOverview=overview;
+    if (!overview) return draw();
+    overviewPasses++;
+    return drawOverview(scenery.group, streetFinish, distantFinish, draw);
+  }
+  function drawScene() {
     renderScene(scene, camera, atmosphere.state.darkness, atmosphere.state.mist, atmosphere.clouds);
+  }
+  function submitFrame() {
+    drawCity(drawScene);
     if(diagnostics){
       phases.mark('submit');
       phases.end(renderer);
@@ -380,7 +408,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     progress('scene');
     await paintProgress();
     if (context.lost) throw Error('WebGL context lost');
-    atmosphere.prepareReflection(camera);
+    drawCity(() => atmosphere.prepareReflection(camera));
     stage('firstReflection');
     progress('reflection');
     await paintProgress();
@@ -430,7 +458,7 @@ export async function createGame(host, sound, onFrame, onArrival, loading) {
     if (paused) {
       if (!cabinOnly && scenery.streaming.busy) {
         scenery.updateView(0,camera,canvas.height);
-        renderScene(scene,camera,atmosphere.state.darkness,atmosphere.state.mist,atmosphere.clouds);
+        drawCity(drawScene);
       }
       return;
     }

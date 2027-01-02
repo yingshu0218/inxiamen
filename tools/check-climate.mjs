@@ -1,6 +1,6 @@
 import {updateSeaWeather} from '../src/sea-weather.js';
 import {updateStreetClimate} from '../src/city-night-lighting.js';
-import {archMaterial} from '../src/scenery-mesh.js';
+import {archMaterial} from '../src/architecture-material.js';
 import {Vector4,ShaderLib} from 'three';
 import assert from 'node:assert/strict';
 function at(minute,rain=0){
